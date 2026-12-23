@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Law of the Wild: specials test</title>
-<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw, cast specials and chain combos as plain colored blocks on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
+<title>Law of the Wild: playtest</title>
+<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw, cast specials and chain combos as animal fighters on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
 <style>
@@ -28,6 +28,9 @@ button{font:inherit;color:var(--ink);background:var(--deep);border:3px solid tra
 .pick2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pick2 button[aria-pressed=true]{background:#a83a1c;border-color:var(--ink)}
 .moves{margin-top:18px}
+.how{margin-top:10px;grid-template-columns:1fr!important}
+.how b{display:inline-block;border:2px solid #2f5b52;padding:0 7px;margin-right:4px}
+p b,.how b{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:16px;color:var(--ink)}
 dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 32px}
 dt{color:var(--sun)}
 dd{margin:0;color:var(--soft)}
@@ -48,7 +51,7 @@ b{color:var(--ink)}
     </div>
   </header>
   <div class="stage">
-    <canvas id="game" aria-label="The arena with two block fighters"></canvas>
+    <canvas id="game" aria-label="The arena with two fighters"></canvas>
     <div id="menu">
       <strong id="menuTitle">Law of the Wild</strong>
       <div class="tools">
@@ -62,25 +65,27 @@ b{color:var(--ink)}
       <h2>Player 1</h2>
       <div class="pick" data-player="0"></div>
       <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block, <b>T</b> special</p>
-      <p id="how0"></p>
+      <dl id="how0" class="how"></dl>
     </section>
     <section>
       <h2 id="who2">Player 2</h2>
       <div class="pick" data-player="1"></div>
       <div class="pick2" id="dummy" hidden></div>
       <p id="keys2"><b>← →</b> run, <b>↑</b> jump, <b>↓</b> down, <b>/</b> roll<br><b>.</b> light, <b>,</b> heavy, <b>M</b> block, <b>L</b> special (or number pad 1, 2, 3, 5 and 0 to roll)</p>
-      <p id="how1"></p>
+      <dl id="how1" class="how"></dl>
     </section>
   </div>
   <section class="moves">
     <h2>Moves</h2>
     <dl>
       <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
-      <div><dt>Special in a combo</dt><dd>press special right after a hit lands</dd></div>
+      <div><dt>Special in a combo</dt><dd>press any special right after a hit lands, or when they block it</dd></div>
       <div><dt>Beat the dung ball</dt><dd>light sends it back, heavy breaks it. Heavies and throws also knock it loose</dd></div>
-      <div><dt>Beat webs and traps</dt><dd>hit them with any attack</dd></div>
+      <div><dt>Beat webs, mines, clones and turrets</dt><dd>hit them with any attack</dd></div>
       <div><dt>Chase</dt><dd>jump right after a heavy lands, then light in the air</dd></div>
       <div><dt>Spike</dt><dd>heavy in the air</dd></div>
+      <div><dt>Wild cancel</dt><dd>roll in the middle of any move to stop it and act again. Costs 1 part of your energy</dd></div>
+      <div><dt>Super</dt><dd>heavy + special with full energy. You gain energy by hitting and by getting hit</dd></div>
       <div><dt>Big move</dt><dd>down, then forward, then heavy</dd></div>
       <div><dt>Throw</dt><dd>hold block, press light. Beats blocking</dd></div>
       <div><dt>Charged heavy</dt><dd>hold heavy until it flashes, then let go</dd></div>
@@ -89,6 +94,7 @@ b{color:var(--ink)}
     </dl>
   </section>
 </main>
+<script src="js/specials.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/render.js"></script>
 <script src="js/main.js"></script>

@@ -20,14 +20,47 @@
     },
     special: {
       name: 'Uses specials',
-      press: (s, to) => (s.frame % 100 === 0 ? IN.SPECIAL | to : s.frame % 400 === 250 ? IN.SPECIAL | IN.BLOCK | to : 0),
+      press(s, to) {
+        const n = Math.floor(s.frame / 95), at = s.frame % 95;
+        if (at === 0) return n % 8 === 7 ? IN.SPECIAL | IN.HEAVY | to : IN.SPECIAL | [to, IN.DOWN | to, IN.JUMP | to, IN.BLOCK, 0][n % 5];
+        return at === 1 || at > 40 ? 0 : n % 5 === 4 && at < 30 ? IN.SPECIAL : 0;
+      },
     },
   };
+  // How to use each special, in the order of Sim.SLOTS, then the super.
   const HOW = {
-    victor: ['throws a star. In the air it flies down at an angle', 'vanishes and comes out behind them. Nothing can hit you on the way'],
-    evenfall: ['fires an orb that follows their height. Hold for a bigger one', 'sets a trap that launches whoever touches it. You can have two'],
-    defeater: ['tap to throw the ball, hold to make it bigger. With no ball, makes a new one', 'slams the ball down on both sides'],
-    narendra: ['fires a quick bolt for one silk', 'spins a sticky web for one silk. Melee hits refill one silk, bolts half'],
+    victor: [
+      'leaves a clone that copies your lights and heavies. Press again to swap places with it',
+      'dash through them; the cuts open a moment later. Press again to go back, up to 3 times',
+      'spin upward and drag them with you',
+      'let them hit you: a log takes the hit and you strike from behind. In the air: a belly dive that cracks the ground',
+      'throw 3 tagged knives that stick to anything. Press again to blow them up',
+      'vanish and cut from every side, then drop from the sky',
+    ],
+    evenfall: [
+      'hold it to fly the orb yourself with the arrows, let go to blow it up',
+      '5 feathers stop in the air, then all dart at them',
+      'a tornado that lifts you and traps them',
+      'a mine that launches whoever touches it, up to 3, on the ground or in the air',
+      'warp to your nearest mine to them and set it off. With no mine, blink the way you hold',
+      'night falls: every mine goes off and moonbeams hunt them while you keep fighting',
+    ],
+    defeater: [
+      'tap to throw, hold to grow it. At full size it burns. With no ball, makes a new one',
+      'ride the ball over them. Press again to kick it ahead, or jump to leave it rolling. With no ball, a horn rush',
+      'horn launcher that tosses the ball up, so it lands on them later',
+      'rock spikes burst out on both sides. In the air: crash down on the ball',
+      'soak up hits, then blast all of it back',
+      'a giant ball flattens the whole field',
+    ],
+    narendra: [
+      'tap for a quick bolt. Hold to aim up or down; fully charged it pierces and pins them to the wall. 1 silk',
+      'reel them in, or pull yourself to a wall or web',
+      'spin up on a thread. Press again to drill back down',
+      'a sticky web, on the ground or in the air. It also gives you your jumps back. 1 silk',
+      'a small ballista that shoots by itself. 2 silk',
+      'a beam across the whole field that pins them to the wall',
+    ],
   };
   const held = new Set();
   const tapped = new Set(); // so a very quick tap between two steps still counts
@@ -50,9 +83,15 @@
     return r;
   }
   function help(i) {
-    const s = Sim.SPECIALS[kinds[i]], how = HOW[kinds[i]], key = i ? 'L' : 'T', block = i ? 'M' : 'R';
-    const line = (keys, name, text) => { const b = document.createElement('b'); b.textContent = keys; return [b, ` ${name}: ${text}.`]; };
-    $('how' + i).replaceChildren(...line(key, s.name, how[0]), document.createElement('br'), ...line(`${block} + ${key}`, s.name2, how[1]));
+    const kind = kinds[i], [special, fwd, up, down, block, heavy] = i ? ['L', '← or →', '↑', '↓', 'M', ','] : ['T', 'A or D', 'W', 'S', 'R', 'H'];
+    const keys = [special, `${fwd} + ${special}`, `${up} + ${special}`, `${down} + ${special}`, `${block} + ${special}`, `${heavy} + ${special}`];
+    const names = [...Sim.SLOTS[kind].map(([ground, air]) => (ground === air ? Sim.SPECIALS[ground].name : `${Sim.SPECIALS[ground].name} / ${Sim.SPECIALS[air].name}`)), `Super: ${Sim.SPECIALS[Sim.SUPERS[kind]].name}`];
+    $('how' + i).replaceChildren(...names.map((name, k) => {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'), key = document.createElement('b');
+      key.textContent = keys[k]; dt.append(key, ` ${name}`); dd.textContent = HOW[kind][k][0].toUpperCase() + HOW[kind][k].slice(1) + '.';
+      row.append(dt, dd);
+      return row;
+    }));
   }
   function press(buttons, on) { buttons.forEach((b) => b.setAttribute('aria-pressed', b === on)); }
   function choices(box, list, first, pick) {
@@ -97,9 +136,8 @@
   $('reset').addEventListener('click', (e) => { e.currentTarget.blur(); reset(); });
 
   reset();
-  const img = new Image();
-  img.onload = () => {
-    view = Render.create($('game'), img);
+  Render.loadAll().then((art) => {
+    view = Render.create($('game'), art);
     const STEP = 1000 / 60;
     let last = performance.now(), owed = 0;
     function frame(now) {
@@ -110,15 +148,13 @@
         prev = structuredClone(state);
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
-        view.react(events); view.tick(state);
+        view.react(events, state); view.tick(state);
         if (state.phase === 3) menu(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
       }
       view.draw(prev, state, playing ? owed / STEP : 1);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  };
-  img.onerror = () => { $('menuTitle').textContent = 'The map picture did not load. Refresh to try again.'; };
-  img.src = 'assets/first-map.png';
+  }).catch(() => { $('menuTitle').textContent = 'The pictures did not load. Refresh to try again.'; });
   window.game = { get state() { return state; } }; // for tests
 })();

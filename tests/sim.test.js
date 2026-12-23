@@ -146,73 +146,119 @@ test('two attacks landing at the same moment both count', () => {
   assert.deepStrictEqual(r.of('hit').map((e) => e.player).sort(), [0, 1]);
 });
 
-// Specials. Player 2 stands far enough away that only the special can reach.
-const S = IN.SPECIAL, BS = IN.SPECIAL | IN.BLOCK;
-const at = (gap, more) => (i, s) => { if (i === 0) { s.players[1].x = s.players[0].x + gap * ONE; Object.assign(s.players[0], more); } };
-function special(kind, frames, gap, one, two, more) {
-  const place = at(gap, more);
-  return duel([kind, 'victor'], frames, (i, s) => { place(i, s); return one(i, s); }, two);
+// Specials: the button with a direction. Player 1 starts at `from` with player 2 `gap` away.
+const S = IN.SPECIAL, fwd = S | IN.RIGHT, up = S | IN.JUMP, down = S | IN.DOWN, block = S | IN.BLOCK, both = S | IN.HEAVY;
+function special(kind, o) {
+  return duel([kind, o.foe || 'victor'], o.frames || 90, (i, s) => {
+    if (i === 0) {
+      const [p, q] = s.players;
+      p.x = 262 * ONE; q.x = (262 + o.gap) * ONE;
+      if (o.high) Object.assign(p, { y: (MAP.ground - o.high) * ONE, ground: 0, coyote: 0 });
+      Object.assign(p, o.me);
+    }
+    return o.one(i, s) | 0;
+  }, o.two);
 }
-const once = (bits, until) => (i) => (i <= (until || 0) ? bits : 0);
-const thingHits = (r, type) => r.events.filter((e) => e.type === 'hit' && e.thing === type).length;
+const press = (...pairs) => (i) => pairs.reduce((v, [from, bits, length]) => (i >= from && i < from + (length || 1) ? v | bits : v), 0);
+const hitsBy = (r, name) => r.events.filter((e) => ['hit', 'break'].includes(e.type) && e.player === 1 && (e.thing === name || e.move === M[name])).length;
+const things = (r, type) => r.s.things.filter((o) => o.type === type).length;
 
-test('stars, orbs, bolts and thrown dung hit from far away', () => {
-  for (const [kind, type] of [['victor', 'star'], ['evenfall', 'orb'], ['narendra', 'bolt'], ['defeater', 'dung']]) {
-    assert.strictEqual(thingHits(special(kind, 90, 90, once(S)), type), 1, type);
-    assert.strictEqual(thingHits(special(kind, 90, 90, once(S), guard), type), 0, `${type} is blocked`);
+test('every fighter has five specials and a super, and each one ends by itself', () => {
+  for (const kind of Object.keys(FIGHTERS)) {
+    for (const bits of [S, fwd, up, down, block, both]) for (const high of [0, 90]) {
+      const r = special(kind, { gap: 60, high, frames: 260, one: press([0, bits]), me: { energy: Sim.ENERGY } });
+      assert.strictEqual(r.of(bits === both ? 'super' : 'special').length, 1, `${kind} ${bits} starts`);
+      assert.strictEqual(r.s.players[0].move, 0, `${kind} ${bits} ends`);
+    }
   }
 });
-test('a roll goes through a star', () => {
-  const r = special('victor', 60, 90, once(S), (i) => (i === 14 ? IN.ROLL | IN.LEFT : 0));
-  assert.strictEqual(thingHits(r, 'star'), 0);
+test('Victor: the clone copies his attacks, and he can swap with it', () => {
+  const r = special('victor', { gap: 30, one: press([0, S], [30, IN.LIGHT]) });
+  assert.strictEqual(hitsBy(r, 'clone'), 1);
+  const swap = special('victor', { gap: 200, frames: 80, one: press([0, S], [25, IN.LEFT, 25], [55, S]) });
+  assert.ok(Math.abs(swap.s.players[0].x - 262 * ONE) < 3 * ONE);
 });
-test('shadow step passes the enemy and comes out facing them', () => {
-  const { p1, p2 } = (({ s }) => ({ p1: s.players[0], p2: s.players[1] }))(special('victor', 30, 45, once(BS)));
-  assert.ok(p1.x > p2.x); assert.strictEqual(p1.face, -1);
+test('Victor: silent cut goes through them and back again', () => {
+  const once = special('victor', { gap: 50, one: press([0, fwd]) }), twice = special('victor', { gap: 50, one: press([0, fwd], [24, S]) });
+  assert.ok(once.s.players[0].x > once.s.players[1].x);
+  assert.strictEqual(hitsBy(once, 'cut'), 4); assert.ok(hitsBy(twice, 'cut') >= 7);
 });
-test('a held orb is bigger, and Evenfall hovers while casting', () => {
-  const big = special('evenfall', 200, 120, once(S, 65)), small = special('evenfall', 200, 120, once(S));
-  const dmg = (r) => r.of('hit')[0].damage;
-  assert.ok(dmg(big) > dmg(small));
-  const air = duel(['evenfall', 'victor'], 40, (i, s) => { if (i === 0) Object.assign(s.players[0], { y: 120 * ONE, ground: 0, coyote: 0 }); return S; });
-  assert.ok(air.s.players[0].y < 130 * ONE);
+test('Victor: still water turns a hit around', () => {
+  const r = special('victor', { gap: 30, one: press([0, down]), two: press([2, IN.LIGHT]) });
+  assert.strictEqual(r.of('counter').length, 1); assert.strictEqual(hitsBy(r, 'answer'), 1);
+  assert.strictEqual(r.of('hit').filter((e) => e.player === 0).length, 0);
 });
-test('a spell trap waits, then launches whoever touches it, and can be destroyed', () => {
-  const walk = special('evenfall', 160, 120, once(BS), (i) => (i > 50 ? IN.LEFT : 0));
-  assert.strictEqual(thingHits(walk, 'trap'), 1);
-  const smash = special('evenfall', 80, 60, once(BS), (i) => (i === 25 ? IN.LIGHT : 0));
-  assert.strictEqual(smash.s.things.length, 0); assert.strictEqual(thingHits(smash, 'trap'), 0);
+test('Victor: knives stick and blow up on the second press', () => {
+  const r = special('victor', { gap: 60, one: press([0, block], [45, block]) });
+  assert.ok(hitsBy(r, 'kunai') && hitsBy(r, 'boom')); assert.strictEqual(things(r, 'kunai'), 0);
 });
-test('the dung ball grows when held, and is lost when thrown or hit hard', () => {
-  const grown = special('defeater', 90, 150, once(S, 80));
-  assert.strictEqual(grown.s.players[0].ball, 3); assert.strictEqual(grown.s.things.length, 0);
-  assert.strictEqual(special('defeater', 20, 200, once(S)).s.players[0].ball, 0);
-  const lost = special('defeater', 40, 30, () => 0, once(IN.HEAVY));
-  assert.strictEqual(lost.s.players[0].ball, 0);
-  assert.strictEqual(special('defeater', 60, 200, once(S), null, { ball: 0 }).s.players[0].ball, 1);
+test('Evenfall: the orb goes where you steer it and blows up when you let go', () => {
+  const r = special('evenfall', { gap: 220, frames: 60, one: press([0, S, 45], [12, IN.JUMP, 30]) });
+  const o = special('evenfall', { gap: 220, frames: 40, one: press([0, S, 45], [12, IN.JUMP, 30]) }).s.things.find((q) => q.type === 'moon');
+  assert.ok(o.y < 190 * ONE); assert.strictEqual(things(r, 'moon'), 0);
 });
-test('a light attack sends the dung ball back at the beetle, and a heavy breaks it', () => {
-  const play = (bit) => special('defeater', 120, 150, once(S), (i, s) => {
-    const o = s.things[0], q = s.players[1];
-    return o && q.x - o.x < (bit === IN.LIGHT ? 60 : 105) * ONE && i % 2 ? bit : 0;
-  });
-  const back = play(IN.LIGHT);
-  assert.ok(back.of('knock').length); assert.ok(back.of('hit').some((e) => e.player === 0 && e.thing === 'dung'));
-  const broken = play(IN.HEAVY);
-  assert.strictEqual(broken.of('crumble').length, 1); assert.strictEqual(broken.s.things.length, 0);
+test('Evenfall: feathers wait, then find the enemy; a mine launches them; warp goes to the mine', () => {
+  assert.ok(hitsBy(special('evenfall', { gap: 100, one: press([0, fwd]) }), 'feather') >= 3);
+  assert.strictEqual(hitsBy(special('evenfall', { gap: 90, frames: 160, one: press([0, down]), two: (i) => (i > 45 ? IN.LEFT : 0) }), 'boom'), 1);
+  const warp = special('evenfall', { gap: 200, frames: 110, one: press([0, down], [25, IN.LEFT, 30], [70, block]) });
+  assert.ok(Math.abs(warp.s.players[0].x - 284 * ONE) < 4 * ONE); assert.strictEqual(things(warp, 'rune'), 0);
 });
-test('silk: bolts cost one, hits give half back, melee gives one, and empty means no bolt', () => {
-  assert.strictEqual(special('narendra', 40, 90, once(S)).s.players[0].silk, 5);
-  assert.strictEqual(special('narendra', 40, 90, once(S), null, { silk: 1 }).s.things.length, 0);
-  assert.strictEqual(special('narendra', 20, 30, once(IN.LIGHT), null, { silk: 0 }).s.players[0].silk, 2);
+test('Dung Defeater: the ball grows, is lost by throwing, and comes back at him from a light attack', () => {
+  assert.strictEqual(special('defeater', { gap: 200, one: press([0, S, 70]) }).s.players[0].ball, 3);
+  const r = special('defeater', { gap: 120, frames: 120, one: press([0, S]), two: (i, s) => { const o = s.things[0]; return o && s.players[1].x - o.x < 84 * ONE && i % 2 ? IN.LIGHT : 0; } });
+  assert.ok(r.of('knock').length); assert.ok(r.of('hit').some((e) => e.player === 0 && e.thing === 'dung'));
+  const heavy = special('defeater', { gap: 160, frames: 120, one: press([0, S]), two: (i, s) => { const o = s.things[0]; return o && s.players[1].x - o.x < 112 * ONE && !s.players[1].move ? IN.HEAVY : 0; } });
+  assert.strictEqual(heavy.of('crumble').length, 1);
+});
+test('Dung Defeater: the shell soaks up hits and gives them back, but not throws', () => {
+  const r = special('defeater', { gap: 28, one: press([0, block]), two: press([4, IN.LIGHT]) });
+  assert.strictEqual(r.of('absorb').length, 1); assert.strictEqual(hitsBy(r, 'shock'), 1);
+  assert.strictEqual(special('defeater', { gap: 28, one: press([0, block]), two: press([2, IN.LIGHT | IN.BLOCK]) }).of('throw').length, 1);
+});
+test('Narendra: silk pays for bolts, webs and nests, and hits give it back', () => {
+  const left = (bits, silk, gap) => special('narendra', { gap: gap || 230, frames: 20, one: press([0, bits]), me: { silk } }).s.players[0].silk;
+  assert.deepStrictEqual([left(S, 6), left(down, 6), left(block, 6)], [4, 4, 2]);
+  assert.strictEqual(left(S, 1), 1);
+  assert.strictEqual(left(S, 6, 60), 5); assert.strictEqual(left(IN.LIGHT, 0, 30), 2);
+});
+test('Narendra: a charged ballista pins to the wall, and the silk line reels them in', () => {
+  const r = special('narendra', { gap: 150, one: press([0, S, 45]) });
+  assert.strictEqual(hitsBy(r, 'spear'), 1); assert.strictEqual(r.of('splat').length, 1);
+  const line = special('narendra', { gap: 120, frames: 40, one: press([0, fwd]) });
+  assert.ok(line.s.players[1].x - line.s.players[0].x < 45 * ONE);
 });
 test('a web slows whoever walks in, and breaks when hit', () => {
-  const walk = (one) => special('narendra', 60, 90, one, (i) => (i > 25 ? IN.LEFT : 0)).s.players;
-  const [a, b] = walk(once(BS)), [, free] = walk(() => 0);
-  assert.ok(b.x - free.x > 25 * ONE, 'slowed'); assert.ok(b.x > a.x);
-  assert.strictEqual(special('narendra', 60, 75, once(BS), (i) => (i === 25 ? IN.LIGHT : 0)).s.things.length, 0);
+  const walk = (bits) => special('narendra', { gap: 110, frames: 60, one: press([0, bits]), two: (i) => (i > 20 ? IN.LEFT : 0) }).s.players[1].x;
+  assert.ok(walk(down) - walk(0) > 25 * ONE);
+  assert.strictEqual(things(special('narendra', { gap: 75, frames: 60, one: press([0, down]), two: press([25, IN.LIGHT]) }), 'web'), 0);
 });
-test('specials follow a normal hit', () => {
+test('a wild cancel stops any move for one part of energy, and a super needs all three', () => {
+  const r = special('defeater', { gap: 200, frames: 12, one: press([0, down], [6, IN.ROLL]), me: { energy: 150 } });
+  assert.strictEqual(r.of('wild').length, 1); assert.deepStrictEqual([r.s.players[0].move, r.s.players[0].energy], [0, 50]);
+  for (const kind of Object.keys(FIGHTERS)) {
+    assert.strictEqual(special(kind, { gap: 60, one: press([0, both]), me: { energy: 299 } }).of('super').length, 0);
+    const sup = special(kind, { gap: 60, frames: 230, one: press([0, both]), me: { energy: 300 } });
+    assert.ok(sup.of('hit').concat(sup.of('break')).reduce((n, e) => n + e.damage, 0) > 180, `${kind} super hurts`);
+  }
+});
+test('specials follow a normal hit, and down + special works on a platform', () => {
   const r = duel(['narendra', 'victor'], 60, (i, s) => (i === 0 ? IN.LIGHT : s.players[0].landed && i % 2 ? S : 0));
   assert.ok(r.of('hit').some((e) => e.thing === 'bolt' && e.combo >= 2));
+  const p = special('evenfall', { gap: 200, frames: 16, high: 0, one: press([0, IN.DOWN, 8], [3, S]), me: { x: 380 * ONE, y: 169 * ONE, ground: 2 } }).s.players[0];
+  assert.deepStrictEqual([p.ground, p.move], [2, M.rune]);
+});
+test('no fight gets stuck, and nobody is held in a combo for long', () => {
+  const kinds = Object.keys(FIGHTERS);
+  let seed = 3, longest = 0;
+  const roll = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; };
+  for (const a of kinds) for (const b of kinds) {
+    const s = Sim.create([a, b]), held = [0, 0], left = [0, 0], stuck = [0, 0];
+    for (let i = 0; i < 4000; i++) {
+      for (const j of [0, 1]) if (--left[j] <= 0) { held[j] = roll(4) ? roll(512) : 0; left[j] = 2 + roll(12); }
+      Sim.step(s, held.slice());
+      s.players.forEach((p, j) => { stuck[j] = p.stun && p.health > 0 ? stuck[j] + 1 : 0; longest = Math.max(longest, stuck[j]); });
+      assert.ok(s.things.length < 40);
+    }
+  }
+  assert.ok(longest < 300, `${longest} steps`);
 });
