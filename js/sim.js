@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   const Specials = typeof module !== 'undefined' ? require('./specials.js') : root.Specials;
+  const Attacks = typeof module !== 'undefined' ? require('./attacks.js') : root.Attacks;
 
   const ONE = 256;
   const div = (a, b) => Math.trunc(a / b);
@@ -15,13 +16,13 @@
 
   const FIGHTERS = {
     victor: {
-      name: 'Victor', speed: 100, power: 110, reach: 0, health: 1050,
+      name: 'Victor', speed: 100, power: 110, reach: 3, health: 1050,
       w: 28, h: 35, run: px(2.9), groundAccel: px(0.42), airAccel: px(0.26),
       gravity: px(0.305), jump: px(6.7), airJump: px(6.1), airJumps: 1, maxFall: px(6),
       rollSpeed: px(4.4), rollFrames: 26, rollSafe: 16, rollRest: 10, glide: 0,
     },
     evenfall: {
-      name: 'Evenfall', speed: 88, power: 88, reach: 2, health: 900,
+      name: 'Evenfall', speed: 88, power: 88, reach: 6, health: 900,
       w: 18, h: 26, run: px(2.6), groundAccel: px(0.36), airAccel: px(0.3),
       gravity: px(0.26), jump: px(6.3), airJump: px(4.9), airJumps: 3, maxFall: px(5),
       rollSpeed: px(4.2), rollFrames: 20, rollSafe: 11, rollRest: 12, glide: px(0.9),
@@ -33,29 +34,24 @@
       rollSpeed: px(3.1), rollFrames: 32, rollSafe: 21, rollRest: 14, glide: 0,
     },
     narendra: {
-      name: 'Narendra', speed: 90, power: 104, reach: 7, health: 980,
+      name: 'Narendra', speed: 90, power: 104, reach: 5, health: 980,
       w: 28, h: 20, run: px(3.1), groundAccel: px(0.55), airAccel: px(0.24),
       gravity: px(0.32), jump: px(6.9), airJump: px(6), airJumps: 1, maxFall: px(6.5),
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
     },
   };
 
-  // Every attack. Times are in steps (60 a second).
-  // start: wind-up, on: when it can hit, end: recovery. push: how the enemy flies (forward, up).
-  // box: how far forward it starts and ends from the edge of the body, then its low and high edge
-  // as a percentage of body height.
-  const MOVES = [
-    null,
-    { id: 'light1', start: 4, on: 3, end: 9, damage: 32, stun: 17, push: [1, 0], step: 1.4, box: [-6, 17, 40, 85] },
-    { id: 'light2', start: 5, on: 3, end: 10, damage: 32, stun: 18, push: [1, 0], step: 1.8, box: [-6, 19, 25, 75] },
-    { id: 'light3', start: 7, on: 3, end: 15, damage: 48, stun: 22, push: [1.2, 0], step: 2.4, box: [-6, 22, 30, 95] },
-    { id: 'heavy', start: 12, on: 4, end: 20, damage: 80, stun: 38, push: [0.9, 6.4], step: 2.2, box: [-8, 23, 0, 150], breaks: 1 },
-    { id: 'air', start: 5, on: 4, end: 9, damage: 34, stun: 24, push: [1.1, 3.4], step: 0, box: [-8, 18, -10, 95], air: 1 },
-    { id: 'airheavy', start: 9, on: 4, end: 16, damage: 80, stun: 28, push: [4.6, -2.5], step: 0, box: [-8, 21, -30, 100], air: 1, breaks: 1 },
-    { id: 'big', start: 15, on: 7, end: 22, damage: 135, stun: 40, push: [5.4, 5], step: 4.2, box: [-14, 26, -5, 125], breaks: 1 },
-    { id: 'throw', start: 6, on: 2, end: 22, damage: 95, stun: 30, push: [4.2, 4.4], step: 1, box: [-10, 11, 10, 90], grabs: 1 },
-  ];
-  const M = { L1: 1, L2: 2, L3: 3, HEAVY: 4, AIR: 5, AIRHEAVY: 6, BIG: 7, THROW: 8, SPECIAL: 100, SUPER: 110 }; // 100 to 104 are the five special slots
+  // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
+  const MOVES = Attacks.LIST.slice(), { ID, PICK, THROWS } = Attacks;
+  const M = {
+    L1: ID.light1, L2: ID.light2, L3: ID.light3, SIDE: ID.side, UP: ID.up, DOWN: ID.down,
+    HEAVY: ID.heavy, HEAVY_SIDE: ID.heavyside, HEAVY_UP: ID.heavyup, HEAVY_DOWN: ID.heavydown,
+    AIR: ID.air, AIR_SIDE: ID.airside, AIR_BACK: ID.airback, AIR_UP: ID.airup, AIR_DOWN: ID.airdown,
+    AIRHEAVY: ID.airheavy, AIRHEAVY_SIDE: ID.airheavyside, AIRHEAVY_UP: ID.airheavyup, AIRHEAVY_DOWN: ID.airheavydown,
+    BIG: ID.big, THROW: ID.throw, SPECIAL: 100, SUPER: 110, // 100 to 104 are the five special slots
+  };
+  // A move as this fighter does it.
+  const moveOf = (kind, id) => Attacks.OF[kind][id] || MOVES[id];
   // Energy fills as you fight. A full bar is three parts: one buys a wild cancel, three buy a super.
   const ENERGY = 300, WILD = 100, HOVER = 170;
   // What makes each fighter's big move (down, forward, heavy) their own.
@@ -69,7 +65,7 @@
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
   // Hold heavy on the ground to charge it. It's full after CHARGE steps and lets go by itself at CHARGE_MAX.
   const CHARGE = 36, CHARGE_MAX = 80;
-  const isCharged = (p) => p.move === M.HEAVY && p.charge >= CHARGE;
+  const isCharged = (p) => p.move > 0 && !!MOVES[p.move].charges && p.charge >= CHARGE;
   const WINS_NEEDED = 3, READY = 80, KO_TIME = 130;
   // Later hits in a combo do less damage, so no combo lasts forever.
   const damageScale = (n) => Math.max(20, 100 - (n - 1) * 8);
@@ -94,6 +90,9 @@
   };
 
   const COYOTE = 6, BUFFER = 7, WALL_LOCK = 9;
+  const UP_WINDOW = 4; // jump and attack this close together is an up attack from the ground
+  const JUST_UP = 1024; // jump was pressed a moment ago, in p.wantIn
+  const AIR_LIGHTS = 5; // per jump
   const WALL_PUSH = px(3.7), WALL_JUMP = px(6.2), WALL_SLIDE = px(1.4);
   const FRICTION = px(0.38), FAST_FALL = px(8.5);
   const BALL_R = 9;
@@ -123,7 +122,7 @@
       coyote: 0, buffer: 0, airJumps: FIGHTERS[kind].airJumps, airRoll: 1,
       roll: 0, rollDir: 0, rest: 0, wall: 0, wallLock: 0, drop: 0, fast: 0, rising: 0,
       stun: 0, hitWait: 0, dodgeWait: 0, hits: 0, dodges: 0, prev: 0,
-      health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, airHits: 0,
+      health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, wantIn: 0, airHits: 0, used: 0, linked: 0, leftY: 0, leftFrom: 0, leftFor: 0,
       block: 0, guard: GUARD, guardWait: 0, charge: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
       energy: 0, silk: SILK, ball: 1, hover: HOVER, // what the specials use up
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
@@ -157,7 +156,7 @@
     const say = (type, more) => events.push(Object.assign({ type, player: i, kind: p.kind, x: p.x, y: p.y, dir: p.face }, more));
     const hit = input & ~p.prev;
     p.prev = input;
-    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor']) if (p[t]) p[t]--;
+    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0;
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
@@ -186,7 +185,7 @@
     } else if (p.move) {
       if ((hit & IN.ROLL) && p.energy >= WILD && p.time > 2 && !MOVES[p.move].isSuper) wildCancel(p, say);
       else if (MOVES[p.move].special) stepSpecial(s, i, f, input, hit, dir, events, say);
-      else stepMove(s, i, f, input, dir, say);
+      else stepMove(s, i, f, input, hit, dir, say);
     } else if (p.roll) {
       p.roll--;
       // Full speed first, then slow down over the last third.
@@ -220,6 +219,7 @@
         say('roll');
       } else if (p.buffer) {
         if (p.coyote) {
+          p.leftY = p.y; p.leftFrom = p.ground; p.leftFor = p.ground ? UP_WINDOW + 1 : 0;
           p.vy = -f.jump; p.ground = 0; p.coyote = 0; p.buffer = 0; p.airJumped = 0; p.rising = 1; p.fast = 0;
           say('jump');
         } else if (p.wall) {
@@ -260,22 +260,68 @@
     else if ((hit & IN.LIGHT) && (input & IN.BLOCK)) want = M.THROW;
     else if (hit & IN.HEAVY) want = p.motion ? M.BIG : M.HEAVY;
     else if (hit & IN.LIGHT) want = M.L1;
-    if (want) { p.want = want; p.wantFor = 9; }
+    if (want) {
+      p.want = want; p.wantFor = 9; p.wantIn = input | (p.upFor ? JUST_UP : 0);
+      if (want !== M.BIG) p.downFor = 0; // so a sweep and then a side heavy isn't read as the big move
+    }
+  }
+  const dirOf = (input) => (input & IN.RIGHT ? 1 : 0) - (input & IN.LEFT ? 1 : 0);
+  // Turns light or heavy plus the direction held into one attack.
+  function pickAttack(p) {
+    const held = p.wantIn, dir = dirOf(held), up = held & IN.JUMP, down = held & IN.DOWN;
+    let way = 0;
+    if (p.ground) way = up && (held & JUST_UP || !dir && !down) ? 2 : down ? 3 : dir ? 1 : 0;
+    // In the air, a side wins over up, because you hold jump to jump high. Against the way you're flying is back.
+    else way = down ? 3 : dir ? (p.vx * dir < -ONE ? 4 : 1) : up ? 2 : 0;
+    return PICK[(p.ground ? '' : 'air') + (p.want === M.HEAVY ? 'heavy' : 'light')][way];
+  }
+  // You pressed a direction and an attack together, so take back the jump or the drop that came first.
+  function backToFloor(p) {
+    if (p.ground || p.want !== M.L1 && p.want !== M.HEAVY) return;
+    if (p.leftFor && p.wantIn & IN.JUMP) { p.y = p.leftY; p.ground = p.leftFrom; } else if (p.drop && p.wantIn & IN.DOWN) { p.y = p.dropY; p.ground = 2; } else return;
+    p.vy = 0; p.drop = 0; p.leftFor = 0; p.coyote = COYOTE;
   }
   function startMove(s, i, input, dir, say) {
     const p = s.players[i];
     let id = p.want;
     if (id >= M.SPECIAL) { startSpecial(s, i, id, input, dir, say); return; }
-    if (!p.ground) id = id === M.BIG ? M.BIG : id === M.HEAVY ? M.AIRHEAVY : M.AIR;
-    if (id === M.BIG) { p.face = p.motionDir; p.motion = 0; } else if (dir) p.face = dir;
-    if (id === M.AIR && p.airHits >= 4) { p.wantFor = 0; return; }
-    if (id === M.AIR) p.airHits++;
+    backToFloor(p);
+    if (id === M.THROW && !p.ground) p.want = id = M.L1;
+    const way = dirOf(p.wantIn) || dir;
+    if (id === M.BIG) { p.face = p.motionDir; p.motion = 0; } else {
+      if (id !== M.THROW) id = pickAttack(p);
+      if (way) p.face = way;
+    }
+    if (MOVES[id].light && MOVES[id].air) {
+      if (p.airHits >= AIR_LIGHTS) { p.wantFor = 0; return; }
+      p.airHits++;
+    }
+    p.buffer = 0;
+    p.used = 1 << id;
+    if (MOVES[id].light && id !== M.L2) p.used |= 1 << M.L1; // after any other light, the next plain one is the second
     begin(p, id);
     say('swing');
   }
+  // The attack that comes next in a string, or 0. Each light works once per string, then plain lights carry on.
+  function nextAttack(p) {
+    const now = MOVES[p.move], want = p.want;
+    if (want === M.BIG) return p.ground && p.move !== M.BIG && !now.air ? M.BIG : 0;
+    if (want !== M.L1 && want !== M.HEAVY || p.move === M.BIG || p.move === M.THROW) return 0;
+    if (!p.ground) {
+      const id = pickAttack(p);
+      return now.air && now.light && id !== p.move && (want === M.HEAVY || p.airHits < AIR_LIGHTS) ? id : 0;
+    }
+    if (!now.light || now.air) return 0;
+    if (dirOf(p.wantIn) === -p.face && !(p.wantIn & (IN.DOWN | IN.JUMP))) p.wantIn = 0; // holding back doesn't turn you around mid-string
+    const id = pickAttack(p);
+    if (want === M.HEAVY) return id;
+    if (p.move === M.L3) return 0;
+    if (id !== M.L1 && !((p.used >> id) & 1)) return id;
+    return [M.L1, M.L2, M.L3].find((n) => !((p.used >> n) & 1)) || 0;
+  }
   function begin(p, id) {
     p.move = id; p.time = 0; p.charge = 0; p.landed = 0; p.wantFor = 0; p.rising = 0; p.fast = 0;
-    p.stage = 0; p.again = 0; p.marked = 0; p.bits = 0; p.hidden = 0; p.block = 0;
+    p.stage = 0; p.again = 0; p.marked = 0; p.bits = 0; p.hidden = 0; p.block = 0; p.linked = 0;
   }
   function startSpecial(s, i, want, input, dir, say) {
     const p = s.players[i], slot = want - M.SPECIAL;
@@ -340,11 +386,17 @@
     };
   }
   const canHit = (q) => !isSafe(q) && !q.mercy && q.health > 0;
-  function stepMove(s, i, f, input, dir, say) {
+  function stepMove(s, i, f, input, press, dir, say) {
     const p = s.players[i];
     if (p.wantFor && p.want === M.SUPER && (p.landed === 1 || p.time <= 7)) { startMove(s, i, input, dir, say); return; }
-    const m = MOVES[p.move], t = timing(p.kind, m), big = p.move === M.BIG ? BIG[p.kind] : null;
-    if (p.move === M.HEAVY && p.time === Math.max(1, t.start - 4) && (input & IN.HEAVY) && p.charge < CHARGE_MAX) {
+    // A direction pressed a moment after the button still counts.
+    if (p.time <= 3 && !p.linked && p.want <= M.HEAVY && press & (IN.LEFT | IN.RIGHT | IN.DOWN | IN.JUMP) && p.move !== M.BIG && p.move !== M.THROW) {
+      p.wantIn = input | (press & IN.JUMP ? JUST_UP : 0);
+      const id = pickAttack(p);
+      if (id !== p.move) { p.move = id; p.used |= 1 << id; p.buffer = 0; if (dir) p.face = dir; }
+    }
+    const m = moveOf(p.kind, p.move), t = timing(p.kind, m), big = p.move === M.BIG ? BIG[p.kind] : null;
+    if (m.charges && p.time === Math.max(1, t.start - 4) && (input & IN.HEAVY) && p.charge < CHARGE_MAX) {
       p.charge++;
       if (p.charge === CHARGE) say('charged');
     } else p.time++;
@@ -356,25 +408,22 @@
     }
     // Once a hit lands you can go straight into the next attack.
     if (p.landed === 1 && p.time > t.start) {
-      const next = p.want;
       // Any normal hit can lead into a special.
-      if (p.wantFor && next >= M.SPECIAL && p.move !== M.BIG && p.move !== M.THROW) {
-        startMove(s, i, input, dir, say); return;
-      }
-      if (p.wantFor && p.ground) {
-        let go = 0;
-        if (next === M.L1 && p.move < M.L3) go = p.move + 1;
-        else if (next === M.HEAVY && p.move <= M.L3) go = M.HEAVY;
-        else if (next === M.BIG && p.move <= M.HEAVY) go = M.BIG;
-        if (go) { if (go === M.BIG) { p.face = p.motionDir; p.motion = 0; } p.move = go; p.time = 0; p.charge = 0; p.landed = 0; p.wantFor = 0; say('swing'); return; }
-      } else if (p.wantFor && p.move === M.AIR && next !== M.THROW) {
-        p.move = 0; startMove(s, i, input, 0, say); return;
+      if (p.wantFor && p.want >= M.SPECIAL && p.move !== M.BIG && p.move !== M.THROW) { startMove(s, i, input, dir, say); return; }
+      const go = p.wantFor ? nextAttack(p) : 0;
+      if (go) {
+        const used = p.used | (1 << go), way = dirOf(p.wantIn);
+        if (go === M.BIG) { p.face = p.motionDir; p.motion = 0; } else if (way) p.face = way;
+        if (MOVES[go].air && MOVES[go].light) p.airHits++;
+        begin(p, go);
+        p.used = used; p.linked = 1; p.buffer = 0;
+        say('swing'); return;
       }
       // Jump after a launcher or an air hit to chase them.
-      if (p.buffer && (p.move === M.HEAVY && p.ground || p.move === M.AIR && p.airJumps)) {
+      if (p.buffer && m.chase && (p.ground || p.airJumps)) {
         if (!p.ground) p.airJumps--;
         p.vy = -(p.ground ? f.jump : f.airJump); p.ground = 0; p.coyote = 0; p.buffer = 0; p.rising = 0; p.move = 0; p.airHits = 0;
-        p.vx = p.face * (f.run >> 1);
+        p.vx = dir ? dir * (f.run >> 1) : 0;
         say('jump'); return;
       }
     }
@@ -413,9 +462,9 @@
       for (const { box } of areas(p)) for (const o of s.things) {
         if (o.wait || gone.has(o) || !overlaps(o, box)) continue;
         if (o.type === 'dung') {
-          if (i !== o.maker && MOVES[p.move].breaks) { gone.add(o); say('crumble', o, i); continue; }
-          o.owner = i; o.hot = 1; o.wait = 14; o.age = 0;
-          o.vx = p.face * px(7); o.vy = -px(2.8);
+          if (i !== o.maker && moveOf(p.kind, p.move).breaks) { gone.add(o); say('crumble', o, i); continue; }
+          o.owner = i; o.hot = 1; o.wait = 6; o.age = 0;
+          o.vx = p.face * px(7); o.vy = -px(1.6);
           say('knock', o, i);
         } else if (o.owner !== i && THINGS[o.type].clash) { gone.add(o); say('crumble', o, i); }
       }
@@ -478,7 +527,7 @@
   // Everything a player can hit right now: [{ box, m, k }]. k is which window of a special it is.
   function areas(p) {
     if (!p.move) return [];
-    const m = MOVES[p.move], x = p.x >> 8, y = p.y >> 8, found = [];
+    const m = moveOf(p.kind, p.move), x = p.x >> 8, y = p.y >> 8, found = [];
     if (!m.special) { const box = hitBox(p); return box ? [{ box, m, k: -1 }] : []; }
     (m.hits || []).forEach((h, k) => {
       if (h.stage !== undefined && h.stage !== p.stage || !within(h.at, p.time)) return;
@@ -489,19 +538,23 @@
   }
   // The area an attack can hit right now, in whole map pixels, or null.
   function hitBox(p) {
-    if (!p.move || !MOVES[p.move].box) return null;
-    const m = MOVES[p.move], t = timing(p.kind, m), f = FIGHTERS[p.kind];
+    const m = p.move ? moveOf(p.kind, p.move) : null;
+    if (!m || !m.box) return null;
+    const t = timing(p.kind, m);
     if (p.time < t.start || p.time >= t.start + t.on) return null;
-    return areaOf(p, m, f);
+    return areaOf(p, p.move);
   }
-  function areaOf(p, m, f) {
-    const half = f.w >> 1, x = p.x >> 8, y = p.y >> 8;
-    const extra = f.reach + (p.move === M.BIG ? BIG[p.kind].reach | 0 : 0);
-    const near = half + m.box[0], far = half + m.box[1] + extra;
+  function areaOf(p, id) {
+    const m = moveOf(p.kind, id), f = FIGHTERS[p.kind], half = f.w >> 1, x = p.x >> 8, y = p.y >> 8;
+    const far = half + m.box[1] + f.reach + (id === M.BIG ? BIG[p.kind].reach | 0 : 0), near = m.both ? -far : half + m.box[0];
     return {
       x0: p.face > 0 ? x + near : x - far, x1: p.face > 0 ? x + far : x - near,
-      y0: y - div(f.h * m.box[3], 100), y1: y - div(f.h * m.box[2], 100),
+      y0: y - (m.flat || f.h + m.box[3]), y1: y - m.box[2],
     };
+  }
+  function throwWay(p) {
+    const held = p.prev, dir = dirOf(held);
+    return held & IN.JUMP ? THROWS.up : held & IN.DOWN ? THROWS.down : dir === -p.face ? THROWS.back : null;
   }
   function strike(s, events) {
     // Look at both players first, so two attacks at the same moment both count.
@@ -512,7 +565,7 @@
       for (const { box, m, k } of areas(p)) {
         if (k < 0 ? p.landed : m.every ? (p.time - m.at[0]) % m.every : (p.bits >> k) & 1) continue;
         if (!meets(box, body(q)) || m.grabs && (!q.ground || q.stun)) continue;
-        hits.push({ p, q, i, k, m, id: p.move, charged: isCharged(p), face: m.out ? (q.x >= p.x ? 1 : -1) : p.face });
+        hits.push({ p, q, i, k, m: m.grabs ? Object.assign({}, m, throwWay(p)) : m, id: p.move, charged: isCharged(p), face: m.out ? (q.x >= p.x ? 1 : -1) : p.face });
       }
     });
     for (const { p, q, i, k, m, id, charged, face } of hits) {
@@ -521,6 +574,7 @@
       p.landed = 1;
       const r = land(s, events, { by: i, m, id, charged, face, src: p, x: (q.x + p.x) >> 1, y: q.y - ((FIGHTERS[q.kind].h * ONE) >> 1) });
       if (r === 'block' && k < 0) p.vx = -face * px(1);
+      if (m.hop && r) { p.vy = -px(m.hop); p.fast = 0; }
       if (r === 'counter' || r === 'absorb') p.landed = 2; // nothing to follow up on
       if ((r === 'hit' || r === 'break') && !m.multi) gainSilk(p, 2);
     }
@@ -575,7 +629,8 @@
       q.vx = face * px(m.push[0]); q.vy = m.push[1] ? -px(m.push[1]) : q.ground ? 0 : -px(1.1);
     } else {
       q.vx = face * px(broke ? 1 : m.push[0]);
-      if (!broke && (m.push[1] || !q.ground)) q.vy = -px(m.push[1] || 2.4);
+      // A spike sends them down. Someone already on the floor pops up instead.
+      if (!broke && m.push[1] < 0 && q.ground) { q.vy = -px(5); q.bounce = 0; } else if (!broke && (m.push[1] || !q.ground)) q.vy = -px(m.push[1] || 2.4);
     }
     if (!broke && q.vy < 0) { q.ground = 0; q.coyote = 0; q.launched = 1; }
     if (q.health <= 0) { q.stun = 200; q.pinned = 0; q.bounce = 1; q.vx = face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
@@ -661,7 +716,7 @@
       p.airHits = 0; p.hover = HOVER; p.airUsed = 0; p.airJumped = 0;
       if (!was) {
         say('land');
-        if (p.move && MOVES[p.move].air) { p.move = 0; p.lag = 5; }
+        if (p.move && MOVES[p.move].air) { p.lag = MOVES[p.move].lag; p.move = 0; }
         // After being knocked down you get a moment to stand up.
         if (p.stun && p.launched && p.sticky && p.health > 0) p.launched = 0; // still caught in a spin or a beam
         else if (p.stun && p.launched && p.health > 0) { p.stun = 0; p.combo = 0; p.wear = 0; p.launched = 0; p.splat = 0; p.pinned = 0; p.lag = 12; p.mercy = 24; p.vx >>= 1; }
@@ -722,12 +777,12 @@
 
   const floorBetween = (x, from, to) => to >= from && platformAt(x, 0, from, to);
   const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM } = Specials.build({
-    ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, MOVES, floorBetween,
+    ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     leftAt: (y) => (y < 113 ? 0 : wallAt(MAP.leftWall, y)), rightAt: (y) => wallAt(MAP.rightWall, y),
-    normalBox: (p) => hitBox(p),
+    normalBox: (p) => hitBox(p), moveOf, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
-  Object.keys(SPECIALS).forEach((name, i) => { M[name] = 20 + i; MOVES[20 + i] = Object.assign(SPECIALS[name], { id: name, special: 1 }); });
+  for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, FIGHTERS, MOVES, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

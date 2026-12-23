@@ -70,6 +70,8 @@ function duel(kinds, frames, one, two, options) {
 }
 const tap = (bit, every) => (i) => (i % every === 0 ? bit : 0);
 const guard = () => IN.BLOCK;
+// press([step, buttons, how long], ...)
+const press = (...pairs) => (i) => pairs.reduce((v, [from, bits, length]) => (i >= from && i < from + (length || 1) ? v | bits : v), 0);
 
 for (const a of Object.keys(FIGHTERS)) for (const b of Object.keys(FIGHTERS)) {
   test(`${a} vs ${b}: light, light, light, heavy, jump, air attack is one combo`, () => {
@@ -132,6 +134,96 @@ test('steering moves you further the longer the combo is', () => {
   };
   assert.ok(drift(8) > drift(2) * 2 && drift(2) > 0);
 });
+// Basic attacks: light or heavy with a direction.
+const L = IN.LIGHT, H = IN.HEAVY, UP = IN.JUMP, DOWN = IN.DOWN, FWD = IN.RIGHT, BACK = IN.LEFT;
+// Player 1 does `one` with player 2 standing `gap` pixels away, middle to middle.
+function basic(kind, gap, frames, one, more) {
+  const o = more || {};
+  return duel([kind, o.foe || 'victor'], frames, (i, s) => {
+    if (i === 0) { s.players[1].x = s.players[0].x + gap * ONE; Object.assign(s.players[0], o.me); Object.assign(s.players[1], o.them); }
+    return one(i, s) | 0;
+  }, o.two);
+}
+const first = (r) => (r.of('hit')[0] || {}).move;
+const high = (up) => ({ y: (MAP.ground - up) * ONE, ground: 0, coyote: 0 });
+
+test('each direction does its own attack, on the ground and in the air', () => {
+  for (const kind of Object.keys(FIGHTERS)) {
+    const does = (bits, me) => { let id = 0; basic(kind, 200, 6, (i, s) => { id = s.players[0].move || id; return i === 0 ? bits : 0; }, { me }); return id; };
+    assert.deepStrictEqual([L, L | FWD, L | UP, L | DOWN].map((b) => does(b)), [M.L1, M.SIDE, M.UP, M.DOWN]);
+    assert.deepStrictEqual([H, H | FWD, H | UP, H | DOWN].map((b) => does(b)), [M.HEAVY, M.HEAVY_SIDE, M.HEAVY_UP, M.HEAVY_DOWN]);
+    assert.deepStrictEqual([L, L | FWD, L | UP, L | DOWN].map((b) => does(b, high(90))), [M.AIR, M.AIR_SIDE, M.AIR_UP, M.AIR_DOWN]);
+    assert.deepStrictEqual([H, H | FWD, H | UP, H | DOWN].map((b) => does(b, high(90))), [M.AIRHEAVY, M.AIRHEAVY_SIDE, M.AIRHEAVY_UP, M.AIRHEAVY_DOWN]);
+    assert.strictEqual(does(L | BACK, Object.assign(high(90), { vx: 2 * ONE })), M.AIR_BACK);
+  }
+});
+test('jump or down pressed just before or after the button still gives the ground attack', () => {
+  for (const wait of [1, 2, 3]) for (const [bit, id] of [[UP, M.UP], [DOWN, M.DOWN]]) {
+    for (const [a, b] of [[bit, L], [L, bit]]) {
+      const p = basic('victor', 200, 6, (i) => (i === 0 ? a : i < wait ? (a === L ? 0 : a) : a === L ? b : a | b), { me: { x: 380 * ONE, y: 169 * ONE, ground: 2 } }).s.players[0];
+      assert.deepStrictEqual([p.move, p.ground, p.y], [id, 2, 169 * ONE], `${bit} ${wait}`);
+    }
+  }
+  // Holding jump a little longer is a real jump, then an up attack in the air.
+  const p = basic('victor', 200, 14, (i) => (i < 12 ? UP | (i === 9 ? L : 0) : 0)).s.players[0];
+  assert.deepStrictEqual([p.move, p.ground], [M.AIR_UP, 0]);
+});
+test('long attacks reach far and push away, attacks that launch are shorter', () => {
+  const reach = (kind, id) => { const b = Sim.areaOf({ kind, x: 0, y: 0, face: 1 }, id); return b.x1 - (FIGHTERS[kind].w >> 1); };
+  for (const kind of Object.keys(FIGHTERS)) {
+    for (const id of [M.L1, M.L2, M.L3, M.SIDE, M.HEAVY, M.HEAVY_SIDE, M.AIR_SIDE, M.AIR_BACK]) assert.ok(reach(kind, id) >= 30, `${kind} ${id}`);
+    for (const [far, near] of [[M.SIDE, M.DOWN], [M.SIDE, M.UP], [M.HEAVY_SIDE, M.HEAVY_UP], [M.HEAVY_SIDE, M.HEAVY_DOWN], [M.AIR_SIDE, M.AIR_UP]]) {
+      assert.ok(reach(kind, far) > reach(kind, near), `${kind} ${far} ${near}`);
+      assert.ok(Sim.moveOf(kind, near).push[1] > Sim.moveOf(kind, far).push[1], `${kind} ${far} ${near}`);
+    }
+    assert.strictEqual(first(basic(kind, 60, 20, press([0, L | FWD]))), M.SIDE);
+  }
+});
+test('up and down attacks start juggles for everyone', () => {
+  for (const kind of Object.keys(FIGHTERS)) for (const start of [L | UP, L | DOWN, H | UP, H | DOWN]) {
+    // Land it, jump after them, then hit them in the air.
+    const r = basic(kind, 34, 80, (i, s) => {
+      const p = s.players[0];
+      if (i === 0) return start;
+      if (p.move && p.ground) return p.landed && i % 2 ? UP : 0;
+      return !p.ground && !p.move && i % 2 ? L | (start === (H | UP) ? UP : 0) : 0;
+    });
+    assert.ok(Math.max(0, ...r.of('hit').map((e) => e.combo)) >= 2, `${kind} ${start}`);
+  }
+});
+test('a spike sends them down and bounces them, a stomp bounces you', () => {
+  for (const kind of Object.keys(FIGHTERS)) {
+    const spike = basic(kind, 6, 70, press([0, H | DOWN]), { me: high(110), them: high(90) });
+    assert.strictEqual(first(spike), M.AIRHEAVY_DOWN, kind);
+    assert.strictEqual(spike.of('bounce').length, 1, kind);
+    const stomp = basic(kind, 0, 60, (i, s) => (s.players[0].y > (MAP.ground - 80) * ONE && !s.players[0].move && i < 40 && i % 2 ? L | DOWN : 0), { me: high(90) });
+    assert.strictEqual(first(stomp), M.AIR_DOWN, kind);
+  }
+  let up = 0;
+  basic('victor', 0, 40, (i, s) => { up = Math.min(up, s.players[0].vy); return i === 8 ? L | DOWN : 0; }, { me: high(70) });
+  assert.ok(up < -3 * ONE);
+});
+test('a side heavy sticks them to the wall', () => {
+  const r = basic('victor', 40, 60, press([0, H | FWD]), { me: { x: 430 * ONE }, them: { x: 470 * ONE } });
+  assert.strictEqual(r.of('splat').length, 1);
+});
+test('a throw goes the way you hold', () => {
+  const go = (bits) => { const q = basic('victor', 30, 9, (i) => (i === 0 ? L | IN.BLOCK : bits)).s.players[1]; return [Math.sign(q.vx), Math.sign(q.vy)]; };
+  assert.deepStrictEqual([go(0), go(BACK), go(DOWN)].map((v) => v.join()), ['1,-1', '-1,-1', '1,-1']);
+  const height = (bits) => { let top = 999; basic('victor', 30, 50, (i, s) => { top = Math.min(top, s.players[1].y / ONE); return i === 0 ? L | IN.BLOCK : i < 9 ? bits : 0; }); return top; };
+  assert.ok(height(UP) < height(0) - 20);
+});
+test('each light works once per string, and mashing with forward held still flows', () => {
+  const r = basic('victor', 34, 90, (i) => FWD | (i % 2 ? 0 : L));
+  assert.deepStrictEqual(r.of('hit').slice(0, 3).map((e) => [e.move, e.combo]), [[M.SIDE, 1], [M.L2, 2], [M.L3, 3]]);
+  const mix = basic('victor', 32, 60, (i, s) => { const p = s.players[0]; return i % 2 ? 0 : !p.move ? (i ? 0 : L) : !p.landed ? 0 : p.move === M.L1 ? L | DOWN : p.move === M.DOWN ? L | UP : p.move === M.UP ? H | UP : 0; });
+  assert.deepStrictEqual(mix.of('hit').slice(0, 3).map((e) => e.move), [M.L1, M.DOWN, M.UP]);
+});
+test('a sweep and then a side heavy is not the big move', () => {
+  const r = basic('victor', 200, 45, press([0, L | DOWN], [2, DOWN, 3], [5, FWD, 40], [26, H]));
+  assert.deepStrictEqual(r.of('swing').length, 2);
+  assert.strictEqual(r.s.players[0].move, M.HEAVY_SIDE);
+});
 test('a match ends when someone wins three rounds', () => {
   const s = Sim.create(['victor', 'narendra']);
   let kos = 0;
@@ -159,7 +251,6 @@ function special(kind, o) {
     return o.one(i, s) | 0;
   }, o.two);
 }
-const press = (...pairs) => (i) => pairs.reduce((v, [from, bits, length]) => (i >= from && i < from + (length || 1) ? v | bits : v), 0);
 const hitsBy = (r, name) => r.events.filter((e) => ['hit', 'break'].includes(e.type) && e.player === 1 && (e.thing === name || e.move === M[name])).length;
 const things = (r, type) => r.s.things.filter((o) => o.type === type).length;
 

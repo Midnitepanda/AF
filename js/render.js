@@ -4,7 +4,7 @@
 // glowing ones on top. Anything drawn on `lit` shines by itself.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MOVES, M, THINGS, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, SILK, BALL_MAX, ENERGY, AIM, ballSize, isCharged, isSafe, hitBox, areaOf, timing, within } = root.Sim;
+  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, SILK, BALL_MAX, ENERGY, AIM, ballSize, isCharged, isSafe, hitBox, areaOf, timing, within } = root.Sim;
   // base, light and dark are the body colors. magic is what their attacks glow with.
   const LOOK = {
     victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80', magic: '#a24bff', hot: '#f0c8ff', night: '#1a0636', feet: [29, 40] },
@@ -17,6 +17,32 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[(Math.random() * list.length) | 0];
 
+  // How each basic attack looks.
+  // wind and hit: how the picture leans [rot, forward, up, width, height] before and during the hit. turns: flips.
+  // arc: the slash, from one angle to another (0 forward, -1.57 up, 1.57 down). stab: a straight jab at that angle.
+  const LOOKS = {
+    light1: { wind: [-0.12, -3, 0, 1, 1], hit: [0.16, 7, 0, 1.14, 0.97], stab: 0 },
+    light2: { wind: [-0.22, -4, 0, 1, 1], hit: [0.26, 8, 0, 1.16, 0.95], arc: [1.1, -0.6] },
+    light3: { wind: [-0.36, -6, 0, 0.95, 1.04], hit: [0.42, 11, 0, 1.2, 0.93], arc: [-1.5, 1.1] },
+    side: { wind: [-0.26, -8, 0, 0.88, 1.04], hit: [0.3, 15, 0, 1.34, 0.88], stab: 0 },
+    up: { wind: [0.2, 0, 0, 1.1, 0.8], hit: [-0.3, 2, 4, 0.9, 1.24], arc: [0.5, -3.4], tall: 1 },
+    down: { wind: [-0.12, -3, 0, 1.1, 0.82], hit: [0.06, 8, 0, 1.3, 0.64], arc: [2.4, -0.3] },
+    heavy: { wind: [0.36, -5, 0, 1.08, 0.84], hit: [-0.42, 8, 3, 1, 1.2], arc: [1.7, -1.9], tall: 1, big: 1 },
+    heavyside: { wind: [-0.46, -11, 0, 0.9, 1.02], hit: [0.46, 20, 0, 1.4, 0.86], arc: [-1.2, 0.9], stab: 0, big: 1 },
+    heavyup: { wind: [0, 0, 0, 1.24, 0.66], hit: [-0.1, 0, 7, 0.84, 1.4], arc: [0.8, -3.9], tall: 1, big: 1 },
+    heavydown: { wind: [0, 0, 11, 0.94, 1.12], hit: [0, 0, 0, 1.42, 0.58], arc: [3.6, -0.5], big: 1 },
+    air: { wind: [0, 0, 0, 0.9, 0.95], hit: [0, 0, 0, 1.08, 1], turns: 1, arc: [0, 6.2] },
+    airside: { wind: [-0.4, -4, 0, 0.94, 1], hit: [0.5, 10, 0, 1.26, 0.92], arc: [-1.4, 0.9] },
+    airback: { wind: [0.4, -4, 0, 0.94, 1], hit: [-0.56, 11, 0, 1.28, 0.9], arc: [0.9, -1], stab: 0 },
+    airup: { wind: [0.2, 0, 0, 1.05, 0.88], hit: [0, 0, 2, 1, 1.1], turns: -1, arc: [0.3, -3.5], tall: 1 },
+    airdown: { wind: [0, 0, 5, 1.12, 0.82], hit: [0, 0, -3, 0.84, 1.28], stab: 1.57 },
+    airheavy: { wind: [-0.2, 0, 0, 0.88, 0.92], hit: [0, 0, 0, 1.12, 1.04], turns: 2, arc: [-2.4, 3.9], big: 1 },
+    airheavyside: { wind: [-0.8, -8, 2, 0.94, 1], hit: [0.74, 13, 0, 1.32, 0.92], arc: [-2.2, 1.1], big: 1 },
+    airheavyup: { wind: [0.3, 0, 0, 1.16, 0.74], hit: [-0.5, 0, 4, 0.9, 1.3], arc: [1, -3.9], tall: 1, big: 1 },
+    airheavydown: { wind: [-0.7, 0, 9, 1, 1], hit: [1.4, 0, -4, 1.2, 0.95], arc: [-1.5, 1.9], stab: 1.57, big: 1 },
+    big: { wind: [-0.6, -8, 0, 0.95, 1], hit: [0.75, 14, 0, 1.24, 0.94], arc: [-2.4, 1.6], big: 1 },
+    throw: { wind: [-0.2, -3, 0, 1, 1], hit: [0.25, 9, 0, 1.15, 0.95], arc: [-0.5, 0.5] },
+  };
   function load(src) {
     return new Promise((ok, no) => { const img = new Image(); img.onload = () => ok(img); img.onerror = no; img.src = src; });
   }
@@ -33,9 +59,9 @@
     const [small, g] = layer(W, H), [litCanvas, lit] = layer(W, H), [blur, soft] = layer(W >> 2, H >> 2);
     g.imageSmoothingEnabled = lit.imageSmoothingEnabled = false;
 
-    let bits, ghosts, words, sparks, rings, arcs, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, frame = 0;
+    let bits, ghosts, words, sparks, rings, arcs, stabs, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, frame = 0;
     function clear() {
-      bits = []; ghosts = []; words = []; sparks = []; rings = []; arcs = []; lines = []; flashes = []; cracks = [];
+      bits = []; ghosts = []; words = []; sparks = []; rings = []; arcs = []; stabs = []; lines = []; flashes = []; cracks = [];
       combo = [null, null]; shown = [1, 1]; said = [null, null]; white = [0, 0]; shake = 0; dark = 0; night = '#000'; cut = null;
       cam = { x: W / 2, y: H / 2, z: 1, punch: 0 };
     }
@@ -68,8 +94,8 @@
     const jolt = (n) => { shake = Math.max(shake, n); };
     const punch = (n) => { cam.punch = Math.max(cam.punch, n); };
     const dirt = ['#7a4a22', '#a8743c', '#4c2d2c', '#5a8a3c'];
-    function ghost(p, x, y, color, life, strength) {
-      ghosts.push({ kind: p.kind, face: p.face, x, y, color, life, max: life, strength: strength || 0.6, pose: pose(p, 0) });
+    function ghost(p, x, y, color, life, strength, behind) {
+      ghosts.push({ behind, kind: p.kind, face: p.face, x, y, color, life, max: life, strength: strength || 0.6, pose: pose(p, 0) });
     }
     function crater(x, y, look, big) {
       const n = big ? 2 : 1;
@@ -127,10 +153,12 @@
         if (e.type === 'hit' && !e.damage) burst(x, y - 14, 18, ['#ff6b4a'], {});
         if (e.damage && e.type !== 'armor') {
           white[e.player] = e.multi ? 2 : 4;
+          const way = e.move && MOVES[e.move].push; // which way a basic attack sends them
           const size = e.hard ? 26 : e.multi ? 11 : 16;
           sparks.push({ x: x + rnd(-3, 3), y: y + rnd(-3, 3), life: e.hard ? 10 : 7, size, turn: rnd(0, 1), color: by.hot });
           burst(x, y, e.hard ? 26 : e.multi ? 6 : 12, ['#ffffff', by.hot, by.magic], { speed: e.hard ? 6 : 3.6, dir: e.dir * 1.6, life: 18 });
-          if (e.hard) { ring(x, y, 4, 34, 12, by.hot, 1, 3); line(x, y, rnd(-0.5, 0.5), 90, 9, '#ffffff', 4); punch(0.018); }
+          if (e.hard) { ring(x, y, 4, 34, 12, by.hot, 1, 3); line(x, y, way ? Math.atan2(-way[1], way[0] * e.dir) : rnd(-0.5, 0.5), 90, 9, '#ffffff', 4); punch(0.018); }
+          if (way && way[1] < 0) { say(x, y - 26, 'Spike!', by.hot, 48); for (const d of [-9, 0, 9]) line(x + d, y + 14, Math.PI / 2, 70, 12, d ? by.magic : '#ffffff', 5); jolt(12); }
           flash(x, y, size * 2.6, by.magic, 7);
           jolt(e.hard ? 9 : e.multi ? 2 : 4);
           if (e.combo > 1) combo[1 - e.player] = { n: e.combo, life: 80, pop: 6 };
@@ -172,7 +200,9 @@
       frame++;
       const age = (list) => list.filter((q) => --q.life > 0);
       words = words.filter((w) => { w.y -= 0.35; return --w.life > 0; });
-      sparks = age(sparks); rings = age(rings); arcs = age(arcs); lines = age(lines); flashes = age(flashes); cracks = age(cracks); ghosts = age(ghosts);
+      // Slashes move with whoever made them.
+      for (const a of [...arcs, ...stabs]) { a.x += (a.p.x - a.px) / ONE; a.y += (a.p.y - a.py) / ONE; a.px = a.p.x; a.py = a.p.y; }
+      sparks = age(sparks); rings = age(rings); arcs = age(arcs); stabs = age(stabs); lines = age(lines); flashes = age(flashes); cracks = age(cracks); ghosts = age(ghosts);
       if (bits.length > 900) bits.splice(0, bits.length - 900);
       bits = bits.filter((b) => { b.x += b.vx; b.y += b.vy; b.vy += b.grav; b.vx *= b.drag; b.vy *= b.drag; return --b.life > 0; });
       combo = combo.map((c) => { if (c && c.pop) c.pop--; return c && --c.life > 0 ? c : null; });
@@ -203,9 +233,9 @@
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
       if (!m) return;
       if (!m.special) {
-        const t = timing(p.kind, m);
-        if (p.time === t.start && m.box) swing(p, p.move, c);
-        if (p.move === M.BIG && p.time < t.start + t.on + 4 && s.frame % 2) ghost(p, x, y, c.magic, 12, 0.6);
+        const t = timing(p.kind, moveOf(p.kind, p.move)), look = LOOKS[m.id];
+        if (p.time === t.start) swing(p, p.move, c);
+        if ((look.big || look.turns || m.id === 'side') && p.time >= t.start - 2 && p.time < t.start + t.on + 3 && s.frame % 2) ghost(p, x, y, c.magic, look.big ? 12 : 8, look.big ? 0.55 : 0.4, true);
         return;
       }
       if (p.hidden) return;
@@ -241,8 +271,8 @@
         case 'clone': {
           if (s.frame % 5 === 0) dots(1, ['#4a2a78', c.magic], { speed: 0.8, grav: -0.04 });
           if (!o.act) break;
-          const kind = s.players[o.owner].kind, m = MOVES[o.act];
-          if (o.time === timing(kind, m).start) swing({ kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act }, o.act, c);
+          const kind = s.players[o.owner].kind;
+          if (o.time === timing(kind, moveOf(kind, o.act)).start) swing({ kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act }, o.act, c);
           break;
         }
         case 'kunai': if (!o.stuck) dots(1, [c.light], { life: 10 }); else if (o.age % 10 === 0) dots(2, ['#ff8a3a'], {}); break;
@@ -257,13 +287,32 @@
         case 'world': dots(5, dirt.concat('#22e08c'), { speed: 5, size: 4, glow: 0, grav: 0.1 }); break;
       }
     }
-    // The curved slash of a normal attack, covering the area it hits
+    // The slash of a basic attack, covering the area it hits. Everyone's looks different:
+    // Victor leaves a second trail, Evenfall cuts with three feathers, the beetle's is thick, Narendra stabs with many legs.
     function swing(p, id, c) {
-      const m = MOVES[id], a = areaOf(p, m, FIGHTERS[p.kind]), x = p.x / ONE, h = FIGHTERS[p.kind].h, y = (a.y0 + a.y1) / 2;
-      const rx = Math.abs((p.face > 0 ? a.x1 : a.x0) - x), ry = Math.max(9, (a.y1 - a.y0) / 2);
-      const sweep = { 1: [-0.9, 0.5], 2: [1.1, -0.6], 3: [-1.5, 1.1], 4: [1.7, -1.9], 5: [-1.2, 1], 6: [-2.1, 1.1], 7: [-2.4, 1.6], 8: [-0.5, 0.5] }[id];
-      const strong = id === 4 || id === 6 || id === 7;
-      arcs.push({ x, y: id === 4 ? p.y / ONE - h * 0.6 : y, rx, ry: strong ? ry * 1.05 : ry, face: p.face, from: sweep[0], to: sweep[1], life: strong ? 15 : 11, max: strong ? 15 : 11, color: c.magic, hot: c.hot, w: strong ? 15 : 9 });
+      const look = LOOKS[MOVES[id].id], a = areaOf(p, id), f = FIGHTERS[p.kind], x = p.x / ONE, feet = p.y / ONE, low = moveOf(p.kind, id).flat;
+      const rx = Math.abs((p.face > 0 ? a.x1 : a.x0) - x), y = look.tall ? feet - f.h * 0.5 : low ? feet - 5 : (a.y0 + a.y1) / 2, ry = Math.max(8, look.tall ? y - a.y0 : low ? low * 0.75 : (a.y1 - a.y0) / 2);
+      const life = look.big ? 15 : 11, w = look.big ? 15 : 9, base = { x, y, face: p.face, life, max: life, color: c.magic, hot: c.hot, p, px: p.x, py: p.y };
+      const cut = (size, width, more) => arcs.push(Object.assign({}, base, { rx: rx * size, ry: ry * size, from: look.arc[0], to: look.arc[1], w: width }, more));
+      const stab = (angle, len, width, wait) => stabs.push(Object.assign({}, base, { angle, len, w: width, life: life + (wait || 0), wait: wait || 0 }));
+      const down = look.stab > 1, reach = down ? a.y1 - y : rx, wide = look.big ? 13 : 8;
+      if (look.arc) {
+        if (p.kind === 'evenfall') [1, 0.84, 0.68].forEach((k) => cut(k, w * 0.6, { color: k < 0.8 ? '#dba066' : c.magic }));
+        else if (p.kind === 'narendra') {
+          cut(1, w * 0.6);
+          const [from, to] = look.arc, n = look.big ? 5 : 3;
+          for (let k = 0; k < n; k++) { const th = from + ((to - from) * (k + 0.7)) / n; stab(th, Math.hypot(Math.cos(th) * rx, Math.sin(th) * ry), look.big ? 6 : 4, k); }
+        } else if (p.kind === 'defeater') cut(1, w * 1.5);
+        else { cut(1, w); cut(0.8, w * 0.7, { life: life + 4, max: life + 4, color: c.light }); }
+      }
+      if (look.stab !== undefined) {
+        if (p.kind === 'narendra') [-0.16, 0, 0.16].forEach((d, k) => stab(look.stab + d, reach, 5, k));
+        else if (p.kind === 'evenfall') [-0.12, 0.12].forEach((d) => stab(look.stab + d, reach, wide * 0.7));
+        else stab(look.stab, reach, p.kind === 'defeater' ? wide * 1.4 : wide);
+      }
+      if (p.ground && (low || look.big)) burst(x + p.face * rx * 0.6, feet, look.big ? 14 : 8, p.kind === 'defeater' ? dirt : ['#e8f6c8', '#cfe0b0'], { speed: look.big ? 3.4 : 2.2, glow: 0, angle: -Math.PI / 2, spread: 2.2, grav: 0.14, life: 20 });
+      if (id === M.HEAVY_DOWN) { crater(x, feet, c); jolt(6); }
+      if (id === M.HEAVY_SIDE || id === M.AIRHEAVY_SIDE) ring(x + p.face * rx * 0.8, y, 4, 30, 12, c.hot, 2.2, 3);
     }
 
     // ---- Drawing the fighters ----
@@ -279,10 +328,11 @@
       }
       const m = p.move ? MOVES[p.move] : null;
       if (m && !m.special) {
-        const k = timing(p.kind, m), a = p.time < k.start ? -(p.time / k.start) : p.time < k.start + k.on ? 1 : 1 - (p.time - k.start - k.on) / k.end;
-        const amount = { 1: 0.16, 2: 0.24, 3: 0.38, 4: -0.4, 5: 0.35, 6: 0.7, 7: 0.75, 8: 0.25 }[p.move];
-        q.rot = a * amount; q.dx = a * (a > 0 ? 5 : 3); q.sx = 1 + Math.max(0, a) * 0.12; q.sy = 1 - Math.max(0, a) * 0.05;
-        if (p.charge) { q.dx += rnd(-1, 1) * Math.min(1, p.charge / CHARGE); q.sy = 0.92; }
+        const k = timing(p.kind, moveOf(p.kind, p.move)), look = LOOKS[m.id], still = [0, 0, 0, 1, 1], after = p.time - k.start - k.on;
+        const [from, to, u] = p.time < k.start ? [still, look.wind, Math.min(1, (p.time / k.start) * 1.6)] : after < 0 ? [look.hit, look.hit, 1] : [look.hit, still, (after / k.end) ** 2];
+        [q.rot, q.dx, q.up, q.sx, q.sy] = from.map((v, n) => v + (to[n] - v) * u);
+        if (look.turns) q.spin = look.turns * TAU * Math.max(0, Math.min(1, (p.time - k.start + 2 + t) / (k.on + 2 + k.end * 0.4)));
+        if (p.charge) { q.dx += rnd(-1, 1) * Math.min(1, p.charge / CHARGE); }
         return q;
       }
       if (m) {
@@ -419,7 +469,15 @@
         }
         return outer.concat(inner);
       };
-      poly(g, edge(1.3), a.color, 0.55 * fade); poly(lit, edge(1), a.color, fade); poly(lit, edge(0.6), a.hot, fade); poly(lit, edge(0.3), '#ffffff', fade);
+      poly(g, edge(1.25), a.color, 0.92 * fade); poly(g, edge(0.62), a.hot, fade); poly(g, edge(0.28), '#ffffff', fade); poly(lit, edge(1), a.color, 0.42 * fade);
+    }
+    // A jab: a thin blade that shoots out, then pulls away from its start.
+    function drawStab(a) {
+      if (a.life > a.max) return;
+      const k = 1 - a.life / a.max, tip = a.len * Math.min(1, 0.45 + k * 2.6), tail = a.len * Math.max(0, (k - 0.3) * 1.2), fade = 1 - Math.max(0, (k - 0.4) / 0.6);
+      const cx = Math.cos(a.angle) * a.face, cy = Math.sin(a.angle), at = (d, off) => [a.x + cx * d - cy * off, a.y + cy * d + cx * off];
+      const blade = (w) => [at(tail, 0), at(tail + (tip - tail) * 0.62, w / 2), at(tip, 0), at(tail + (tip - tail) * 0.62, -w / 2)];
+      poly(g, blade(a.w * 1.35), a.color, 0.92 * fade); poly(g, blade(a.w * 0.7), a.hot, fade); poly(g, blade(a.w * 0.3), '#ffffff', fade); poly(lit, blade(a.w), a.color, 0.42 * fade);
     }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = LOOK[me.kind], left = o.life - o.age;
@@ -512,15 +570,15 @@
         const w = Math.max(8, FIGHTERS[p.kind].w + 6 - (MAP.ground - at[i][1]) / 8);
         g.fillRect(Math.round(at[i][0] - w / 2), MAP.ground, Math.round(w), 2);
       });
-      for (const q of ghosts) { lit.globalAlpha = (q.life / q.max) * q.strength; sprite(lit, tinted(q.kind, q.color), q.kind, q.x, q.y, q.face, Object.assign({ rot: 0, sx: 1, sy: 1, up: 0, dx: 0, spin: 0 }, q.pose)); }
-      lit.globalAlpha = 1;
+      for (const q of ghosts) { const on = q.behind ? g : lit; on.globalAlpha = (q.life / q.max) * q.strength; sprite(on, tinted(q.kind, q.color), q.kind, q.x, q.y, q.face, Object.assign({ rot: 0, sx: 1, sy: 1, up: 0, dx: 0, spin: 0 }, q.pose)); }
+      lit.globalAlpha = g.globalAlpha = 1;
       const spots = s.things.map((o) => [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE]), behind = { clone: 1, night: 1, web: 1, rune: 1, nest: 1 };
       for (const [o, x, y] of spots) if (behind[o.type]) thing(o, x, y, s);
       // Whoever is attacking is drawn in front.
       const order = s.players[0].move && !s.players[1].move ? [1, 0] : [0, 1];
       for (const i of order) fighter(s.players[i], i, at[i][0], at[i][1], t, s);
       for (const [o, x, y] of spots) if (!behind[o.type]) thing(o, x, y, s);
-      arcs.forEach(crescent);
+      arcs.forEach(crescent); stabs.forEach(drawStab);
       for (const q of rings) { const k = 1 - q.life / q.max, r = q.from + (q.to - q.from) * (1 - (1 - k) * (1 - k)); lit.globalAlpha = 1 - k * k; lit.strokeStyle = q.color; lit.lineWidth = Math.max(1, q.w * (1 - k)); lit.beginPath(); lit.ellipse(q.x, q.y, Math.max(0.5, r), Math.max(0.5, r * q.flat), 0, 0, TAU); lit.stroke(); }
       for (const q of lines) { const k = q.life / q.max, L = (q.len / 2) * (1.1 - k * 0.2), w = (q.w / 2) * k, cx = Math.cos(q.angle), sy = Math.sin(q.angle); poly(lit, [[q.x - cx * L, q.y - sy * L], [q.x - sy * w, q.y + cx * w], [q.x + cx * L, q.y + sy * L], [q.x + sy * w, q.y - cx * w]], q.color, Math.min(1, k * 1.6)); }
       for (const q of sparks) {

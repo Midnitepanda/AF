@@ -482,7 +482,7 @@
         w: 12, h: 17, life: 540, most: 1, clash: 1,
         step(k) {
           const { o, me } = k;
-          if (me.move > 0 && me.move <= 7 && me.time === 1) { if (o.d1) { o.q2 = me.move; o.d2 = 13; } else { o.q1 = me.move; o.d1 = 13; } }
+          if (me.time === 4 && !me.charge && K.isNormal(me.move)) { if (o.d1) { o.q2 = me.move; o.d2 = 10; } else { o.q1 = me.move; o.d1 = 10; } }
           let go = 0;
           if (o.d1 && --o.d1 === 0) go = o.q1;
           if (o.d2 && --o.d2 === 0) go = o.q2;
@@ -491,8 +491,8 @@
           o.time++;
           const box = K.normalBox({ kind: me.kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act, time: o.time });
           if (box && !o.done && k.touches(box)) {
-            const m = K.MOVES[o.act];
-            if (k.hurt({ damage: m.damage >> 1, stun: m.stun, push: m.push }, o.face)) o.done = 1;
+            const m = K.moveOf(me.kind, o.act);
+            if (k.hurt({ damage: m.damage >> 1, stun: m.stun, push: m.push, bounce: m.bounce }, o.face)) o.done = 1;
           }
           if (o.time > 30) o.act = 0;
         },

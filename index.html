@@ -34,6 +34,11 @@ p b,.how b{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:16px;colo
 dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 32px}
 dt{color:var(--sun)}
 dd{margin:0;color:var(--soft)}
+.scroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;min-width:760px;width:100%}
+th,td{padding:6px 14px 6px 0;text-align:left;vertical-align:top;border-top:2px solid #2f5b52;font-weight:400}
+th{color:var(--sun)}
+td{color:var(--soft)}
 button:hover{border-color:var(--soft)}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 p{margin:8px 0 0;color:var(--soft)}
@@ -76,24 +81,39 @@ b{color:var(--ink)}
     </section>
   </div>
   <section class="moves">
+    <h2>Attacks</h2>
+    <p>Hold a direction while you press light or heavy. Jump counts as up.</p>
+    <div class="scroll"><table>
+      <tr><th>Direction</th><th>Light</th><th>Heavy</th><th>Light in the air</th><th>Heavy in the air</th></tr>
+      <tr><th>None</th><td>quick string of three</td><td>launches them</td><td>spin, hits both sides</td><td>big spin, knocks away</td></tr>
+      <tr><th>Left or right</th><td>long jab, pushes away</td><td>longest reach, sticks them to a wall</td><td>long strike forward</td><td>big knock, sticks them to a wall</td></tr>
+      <tr><th>Up</th><td>overhead swipe, starts juggles</td><td>throws them the highest</td><td>keeps a juggle going</td><td>launches them again</td></tr>
+      <tr><th>Down</th><td>leg sweep, pops them up</td><td>hits both sides, pops them up</td><td>stomp, bounces you off them</td><td>spike, bounces them off the floor</td></tr>
+      <tr><th>Back</th><td></td><td></td><td>turn against the way you're flying for a hard hit behind you</td><td></td></tr>
+    </table></div>
+  </section>
+  <section class="moves">
     <h2>Moves</h2>
     <dl>
       <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
+      <div><dt>Mix your lights</dt><dd>after a light lands, any other light or a heavy can follow. Each direction works once per string</dd></div>
+      <div><dt>Juggle</dt><dd>down + light, up + light, jump, up + light</dd></div>
       <div><dt>Special in a combo</dt><dd>press any special right after a hit lands, or when they block it</dd></div>
       <div><dt>Beat the dung ball</dt><dd>light sends it back, heavy breaks it. Heavies and throws also knock it loose</dd></div>
       <div><dt>Beat webs, mines, clones and turrets</dt><dd>hit them with any attack</dd></div>
-      <div><dt>Chase</dt><dd>jump right after a heavy lands, then light in the air</dd></div>
-      <div><dt>Spike</dt><dd>heavy in the air</dd></div>
+      <div><dt>Chase</dt><dd>jump right after an up, down or plain heavy attack lands, and keep hitting</dd></div>
+      <div><dt>Spike</dt><dd>down + heavy in the air, when they're level with you or below</dd></div>
       <div><dt>Wild cancel</dt><dd>roll in the middle of any move to stop it and act again. Costs 1 part of your energy</dd></div>
       <div><dt>Super</dt><dd>heavy + special with full energy. You gain energy by hitting and by getting hit</dd></div>
       <div><dt>Big move</dt><dd>down, then forward, then heavy</dd></div>
-      <div><dt>Throw</dt><dd>hold block, press light. Beats blocking</dd></div>
+      <div><dt>Throw</dt><dd>hold block, press light. Beats blocking. Hold up, down or back as you grab to choose where they go</dd></div>
       <div><dt>Charged heavy</dt><dd>hold heavy until it flashes, then let go</dd></div>
       <div><dt>Break a block</dt><dd>one charged heavy, or three quick heavies or big moves</dd></div>
       <div><dt>Escape a combo</dt><dd>hold a direction. It works better the longer the combo</dd></div>
     </dl>
   </section>
 </main>
+<script src="js/attacks.js"></script>
 <script src="js/specials.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/render.js"></script>

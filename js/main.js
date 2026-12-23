@@ -16,7 +16,12 @@
     jump: { name: 'Jumps', press: (s) => (s.frame % 70 < 14 ? IN.JUMP : 0) },
     attack: {
       name: 'Attacks',
-      press: (s, to, gap) => (gap > 34 ? to : s.frame % 55 === 0 ? IN.LIGHT | to : s.frame % 165 === 30 ? IN.HEAVY | to : 0),
+      // One attack a second, a different one each time.
+      press(s, to, gap) {
+        if (gap > 46) return to;
+        const n = Math.floor(s.frame / 60) % 8;
+        return s.frame % 60 ? 0 : (n % 4 === 3 ? IN.HEAVY : IN.LIGHT) | [0, to, IN.DOWN | to, 0, IN.JUMP | to, 0, to, to][n];
+      },
     },
     special: {
       name: 'Uses specials',
