@@ -4,10 +4,10 @@
   const { IN, FIGHTERS, ONE } = Sim;
   const KEYS = {
     KeyA: [0, IN.LEFT], KeyD: [0, IN.RIGHT], KeyS: [0, IN.DOWN], KeyW: [0, IN.JUMP], Space: [0, IN.JUMP],
-    KeyF: [0, IN.ROLL], KeyG: [0, IN.LIGHT], KeyH: [0, IN.HEAVY], KeyR: [0, IN.BLOCK],
+    KeyF: [0, IN.ROLL], KeyG: [0, IN.LIGHT], KeyH: [0, IN.HEAVY], KeyR: [0, IN.BLOCK], KeyT: [0, IN.SPECIAL],
     ArrowLeft: [1, IN.LEFT], ArrowRight: [1, IN.RIGHT], ArrowDown: [1, IN.DOWN], ArrowUp: [1, IN.JUMP],
-    Slash: [1, IN.ROLL], Period: [1, IN.LIGHT], Comma: [1, IN.HEAVY], KeyM: [1, IN.BLOCK],
-    Numpad0: [1, IN.ROLL], Numpad1: [1, IN.LIGHT], Numpad2: [1, IN.HEAVY], Numpad3: [1, IN.BLOCK],
+    Slash: [1, IN.ROLL], Period: [1, IN.LIGHT], Comma: [1, IN.HEAVY], KeyM: [1, IN.BLOCK], KeyL: [1, IN.SPECIAL],
+    Numpad0: [1, IN.ROLL], Numpad1: [1, IN.LIGHT], Numpad2: [1, IN.HEAVY], Numpad3: [1, IN.BLOCK], Numpad5: [1, IN.SPECIAL],
   };
   // What the practice dummy presses. `to` is the direction of player 1.
   const DUMMY = {
@@ -18,6 +18,16 @@
       name: 'Attacks',
       press: (s, to, gap) => (gap > 34 ? to : s.frame % 55 === 0 ? IN.LIGHT | to : s.frame % 165 === 30 ? IN.HEAVY | to : 0),
     },
+    special: {
+      name: 'Uses specials',
+      press: (s, to) => (s.frame % 100 === 0 ? IN.SPECIAL | to : s.frame % 400 === 250 ? IN.SPECIAL | IN.BLOCK | to : 0),
+    },
+  };
+  const HOW = {
+    victor: ['throws a star. In the air it flies down at an angle', 'vanishes and comes out behind them. Nothing can hit you on the way'],
+    evenfall: ['fires an orb that follows their height. Hold for a bigger one', 'sets a trap that launches whoever touches it. You can have two'],
+    defeater: ['tap to throw the ball, hold to make it bigger. With no ball, makes a new one', 'slams the ball down on both sides'],
+    narendra: ['fires a quick bolt for one silk', 'spins a sticky web for one silk. Melee hits refill one silk, bolts half'],
   };
   const held = new Set();
   const tapped = new Set(); // so a very quick tap between two steps still counts
@@ -38,6 +48,11 @@
       r[1] = DUMMY[dummy].press(state, away < 0 ? IN.LEFT : IN.RIGHT, Math.abs(away));
     }
     return r;
+  }
+  function help(i) {
+    const s = Sim.SPECIALS[kinds[i]], how = HOW[kinds[i]], key = i ? 'L' : 'T', block = i ? 'M' : 'R';
+    const line = (keys, name, text) => { const b = document.createElement('b'); b.textContent = keys; return [b, ` ${name}: ${text}.`]; };
+    $('how' + i).replaceChildren(...line(key, s.name, how[0]), document.createElement('br'), ...line(`${block} + ${key}`, s.name2, how[1]));
   }
   function press(buttons, on) { buttons.forEach((b) => b.setAttribute('aria-pressed', b === on)); }
   function choices(box, list, first, pick) {
@@ -72,7 +87,8 @@
 
   document.querySelectorAll('.pick').forEach((box) => {
     const i = Number(box.dataset.player);
-    choices(box, Object.entries(FIGHTERS).map(([id, f]) => [id, f.name, Render.LOOK[id].base]), kinds[i], (id) => { kinds[i] = id; reset(); });
+    choices(box, Object.entries(FIGHTERS).map(([id, f]) => [id, f.name, Render.LOOK[id].base]), kinds[i], (id) => { kinds[i] = id; help(i); reset(); });
+    help(i);
   });
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; });
   $('alone').addEventListener('click', (e) => { e.currentTarget.blur(); start(true); });

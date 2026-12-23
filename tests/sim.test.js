@@ -14,20 +14,21 @@ function run(kind, frames, input, setup) {
 }
 
 test('the same inputs always give the same fight, in whole numbers', () => {
-  const play = () => {
-    const s = Sim.create(['evenfall', 'defeater'], { practice: true, ball: true });
+  const play = (kinds) => {
+    const s = Sim.create(kinds, { practice: true, ball: true });
     let seed = 7;
     for (let i = 0; i < 20000; i++) {
       if (i % 5 === 0) seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      Sim.step(s, [(seed >> 8) & 255, (seed >> 16) & 255]);
+      Sim.step(s, [(seed >> 8) & 511, (seed >> 16) & 511]);
       for (const p of s.players) {
         for (const [k, v] of Object.entries(p)) if (k !== 'kind') assert.ok(Number.isInteger(v), `${k} is ${v}`);
+        for (const o of s.things) for (const v of Object.values(o)) if (typeof v !== 'string') assert.ok(Number.isInteger(v), `${o.type} has ${v}`);
         assert.ok(p.x > 0 && p.x < MAP.width * ONE && p.y <= MAP.ground * ONE && p.y >= MAP.ceiling * ONE, 'stays in the arena');
       }
     }
     return JSON.stringify(s);
   };
-  assert.strictEqual(play(), play());
+  for (const kinds of [['evenfall', 'defeater'], ['narendra', 'victor']]) assert.strictEqual(play(kinds), play(kinds));
 });
 
 for (const kind of Object.keys(FIGHTERS)) {
@@ -143,4 +144,75 @@ test('a match ends when someone wins three rounds', () => {
 test('two attacks landing at the same moment both count', () => {
   const r = duel(['victor', 'victor'], 20, (i) => (i === 0 ? IN.LIGHT : 0), (i) => (i === 0 ? IN.LIGHT : 0));
   assert.deepStrictEqual(r.of('hit').map((e) => e.player).sort(), [0, 1]);
+});
+
+// Specials. Player 2 stands far enough away that only the special can reach.
+const S = IN.SPECIAL, BS = IN.SPECIAL | IN.BLOCK;
+const at = (gap, more) => (i, s) => { if (i === 0) { s.players[1].x = s.players[0].x + gap * ONE; Object.assign(s.players[0], more); } };
+function special(kind, frames, gap, one, two, more) {
+  const place = at(gap, more);
+  return duel([kind, 'victor'], frames, (i, s) => { place(i, s); return one(i, s); }, two);
+}
+const once = (bits, until) => (i) => (i <= (until || 0) ? bits : 0);
+const thingHits = (r, type) => r.events.filter((e) => e.type === 'hit' && e.thing === type).length;
+
+test('stars, orbs, bolts and thrown dung hit from far away', () => {
+  for (const [kind, type] of [['victor', 'star'], ['evenfall', 'orb'], ['narendra', 'bolt'], ['defeater', 'dung']]) {
+    assert.strictEqual(thingHits(special(kind, 90, 90, once(S)), type), 1, type);
+    assert.strictEqual(thingHits(special(kind, 90, 90, once(S), guard), type), 0, `${type} is blocked`);
+  }
+});
+test('a roll goes through a star', () => {
+  const r = special('victor', 60, 90, once(S), (i) => (i === 14 ? IN.ROLL | IN.LEFT : 0));
+  assert.strictEqual(thingHits(r, 'star'), 0);
+});
+test('shadow step passes the enemy and comes out facing them', () => {
+  const { p1, p2 } = (({ s }) => ({ p1: s.players[0], p2: s.players[1] }))(special('victor', 30, 45, once(BS)));
+  assert.ok(p1.x > p2.x); assert.strictEqual(p1.face, -1);
+});
+test('a held orb is bigger, and Evenfall hovers while casting', () => {
+  const big = special('evenfall', 200, 120, once(S, 65)), small = special('evenfall', 200, 120, once(S));
+  const dmg = (r) => r.of('hit')[0].damage;
+  assert.ok(dmg(big) > dmg(small));
+  const air = duel(['evenfall', 'victor'], 40, (i, s) => { if (i === 0) Object.assign(s.players[0], { y: 120 * ONE, ground: 0, coyote: 0 }); return S; });
+  assert.ok(air.s.players[0].y < 130 * ONE);
+});
+test('a spell trap waits, then launches whoever touches it, and can be destroyed', () => {
+  const walk = special('evenfall', 160, 120, once(BS), (i) => (i > 50 ? IN.LEFT : 0));
+  assert.strictEqual(thingHits(walk, 'trap'), 1);
+  const smash = special('evenfall', 80, 60, once(BS), (i) => (i === 25 ? IN.LIGHT : 0));
+  assert.strictEqual(smash.s.things.length, 0); assert.strictEqual(thingHits(smash, 'trap'), 0);
+});
+test('the dung ball grows when held, and is lost when thrown or hit hard', () => {
+  const grown = special('defeater', 90, 150, once(S, 80));
+  assert.strictEqual(grown.s.players[0].ball, 3); assert.strictEqual(grown.s.things.length, 0);
+  assert.strictEqual(special('defeater', 20, 200, once(S)).s.players[0].ball, 0);
+  const lost = special('defeater', 40, 30, () => 0, once(IN.HEAVY));
+  assert.strictEqual(lost.s.players[0].ball, 0);
+  assert.strictEqual(special('defeater', 60, 200, once(S), null, { ball: 0 }).s.players[0].ball, 1);
+});
+test('a light attack sends the dung ball back at the beetle, and a heavy breaks it', () => {
+  const play = (bit) => special('defeater', 120, 150, once(S), (i, s) => {
+    const o = s.things[0], q = s.players[1];
+    return o && q.x - o.x < (bit === IN.LIGHT ? 60 : 105) * ONE && i % 2 ? bit : 0;
+  });
+  const back = play(IN.LIGHT);
+  assert.ok(back.of('knock').length); assert.ok(back.of('hit').some((e) => e.player === 0 && e.thing === 'dung'));
+  const broken = play(IN.HEAVY);
+  assert.strictEqual(broken.of('crumble').length, 1); assert.strictEqual(broken.s.things.length, 0);
+});
+test('silk: bolts cost one, hits give half back, melee gives one, and empty means no bolt', () => {
+  assert.strictEqual(special('narendra', 40, 90, once(S)).s.players[0].silk, 5);
+  assert.strictEqual(special('narendra', 40, 90, once(S), null, { silk: 1 }).s.things.length, 0);
+  assert.strictEqual(special('narendra', 20, 30, once(IN.LIGHT), null, { silk: 0 }).s.players[0].silk, 2);
+});
+test('a web slows whoever walks in, and breaks when hit', () => {
+  const walk = (one) => special('narendra', 60, 90, one, (i) => (i > 25 ? IN.LEFT : 0)).s.players;
+  const [a, b] = walk(once(BS)), [, free] = walk(() => 0);
+  assert.ok(b.x - free.x > 25 * ONE, 'slowed'); assert.ok(b.x > a.x);
+  assert.strictEqual(special('narendra', 60, 75, once(BS), (i) => (i === 25 ? IN.LIGHT : 0)).s.things.length, 0);
+});
+test('specials follow a normal hit', () => {
+  const r = duel(['narendra', 'victor'], 60, (i, s) => (i === 0 ? IN.LIGHT : s.players[0].landed && i % 2 ? S : 0));
+  assert.ok(r.of('hit').some((e) => e.thing === 'bolt' && e.combo >= 2));
 });

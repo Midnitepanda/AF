@@ -1,13 +1,14 @@
 // Draws the fight. It only reads the state, so it can never change the result.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MAP, BALL_R, WINS_NEEDED, MOVES, GUARD, CHARGE, isCharged, isSafe, hitBox, areaOf, timing } = root.Sim;
+  const { ONE, FIGHTERS, MAP, BALL_R, WINS_NEEDED, MOVES, GUARD, CHARGE, isCharged, SILK, TRAP_READY, ORB_FULL, ballSize, inShadow, isSafe, hitBox, areaOf, timing } = root.Sim;
   const LOOK = {
     victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80' },
     evenfall: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78' },
     defeater: { base: '#0f6b58', light: '#2fb58c', dark: '#052a26' },
     narendra: { base: '#ab2744', light: '#f0585c', dark: '#4a1030' },
   };
+  const THING_LIGHT = { star: '#d9d2f0', orb: '#a8c8ff', trap: '#7cb8ff', bolt: '#ffd27a', web: '#ffffff', dung: '#a8743c' };
   const Z = 4; // the map picture has 4 screen pixels for each map pixel
 
   function create(canvas, mapImage) {
@@ -36,6 +37,14 @@
         if (e.type === 'hit' && !e.damage) dust(x, y - 14, 18, '#ff6b4a');
         if (e.type === 'block') { dust(x, y, 8, '#a8f0ff', e.dir); sparks.push({ x, y, life: 7, size: 10, color: '#a8f0ff' }); }
         if (e.type === 'charged') { dust(x, y - 14, 16, '#ffd27a'); sparks.push({ x, y: y - 16, life: 8, size: 20, color: '#ffd27a' }); }
+        if (e.type === 'vanish' || e.type === 'appear') dust(x, y - 14, 22, '#b678ff');
+        if (e.type === 'cast') dust(x + e.dir * 14, y - 14, 6, '#fff6d8', e.dir);
+        if (e.type === 'fade') dust(x, y, 6, THING_LIGHT[e.thing]);
+        if (e.type === 'crumble') dust(x, y, 24, THING_LIGHT[e.thing]);
+        if (e.type === 'knock') { dust(x, y, 10, '#ffe9a8', e.dir); sparks.push({ x, y, life: 7, size: 13, color: '#fff6d8' }); }
+        if (e.type === 'grow') { dust(x + e.dir * 14, y - 4, 12, '#c98a4a'); squash[e.player] = -4; }
+        if (e.type === 'pickup') dust(x, y, 8, '#c98a4a');
+        if (e.type === 'empty' && e.kind === 'narendra') say(x, y - 30, 'Out of silk!', '#ffb0a8');
         if (e.type === 'armor') say(x, y - 20, 'Shrugged off!', '#6fe0b8');
         if (e.type === 'break') say(x, y - 24, 'Guard broken!', '#ffd27a');
         if (e.type === 'throw') say(x, y - 24, 'Thrown!', '#ffd27a');
@@ -66,6 +75,7 @@
     const healthOf = (p) => p.health / FIGHTERS[p.kind].health;
     // The swinging limb: pulled back in the wind-up, then thrown out to the exact spot that can hit.
     function limb(p, x, y) {
+      if (!MOVES[p.move].box) { cast(p, x, y); return; }
       const m = MOVES[p.move], f = FIGHTERS[p.kind], c = LOOK[p.kind], t = timing(p.kind, m), face = p.face;
       const a = areaOf(p, m, f), ox = Math.round(x) - (p.x >> 8), oy = Math.round(y) - (p.y >> 8);
       const x0 = a.x0 + ox, x1 = a.x1 + ox, y0 = a.y0 + oy, y1 = a.y1 + oy, mid = (y0 + y1) >> 1;
@@ -83,8 +93,51 @@
         g.fillStyle = c.base; g.fillRect(Math.round(sx), mid - 3, Math.round(len), 6);
       }
     }
+    // A hand held out in front while casting or throwing
+    function cast(p, x, y) {
+      const f = FIGHTERS[p.kind], c = LOOK[p.kind], t = timing(p.kind, MOVES[p.move]), out2 = p.time < t.start ? 2 : 7;
+      const hx = Math.round(x + p.face * (f.w / 2 + out2)) - 3, hy = Math.round(y - f.h * 0.6) - 3;
+      g.fillStyle = '#0c1024'; g.fillRect(hx - 1, hy - 1, 8, 8); g.fillStyle = c.light; g.fillRect(hx, hy, 6, 6);
+    }
+    function dungBall(x, y, r, turn) {
+      const pts = [];
+      for (let k = 0; k < 9; k++) { const a = turn + (k * Math.PI * 2) / 9, rr = r * (k % 2 ? 1 : 0.9); pts.push([Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr)]); }
+      shape(pts, '#2a1608', 2); shape(pts, '#7a4a22', 0);
+      g.fillStyle = '#a8743c';
+      for (const [a, d] of [[0, 0.55], [2.2, 0.5], [4.2, 0.6]]) g.fillRect(Math.round(x + Math.cos(turn + a) * r * d) - 1, Math.round(y + Math.sin(turn + a) * r * d) - 1, 3, 3);
+    }
+    function thing(o, x, y, frame) {
+      const X = Math.round(x), Y = Math.round(y), mine = o.owner ? '#ffd27a' : '#ffffff';
+      if (o.type === 'star') {
+        const pts = [];
+        for (let k = 0; k < 8; k++) { const a = frame * 0.5 + (k * Math.PI) / 4, r = k % 2 ? 2 : 7; pts.push([X + Math.cos(a) * r, Y + Math.sin(a) * r]); }
+        shape(pts, '#241a3c', 2); shape(pts, '#d9d2f0', 0);
+      } else if (o.type === 'orb') {
+        const r = o.w;
+        shape([[X - r, Y], [X - r * 0.6, Y - r * 0.8], [X, Y - r], [X + r * 0.7, Y - r * 0.7], [X + r, Y], [X + r * 0.7, Y + r * 0.7], [X, Y + r], [X - r * 0.6, Y + r * 0.8]], '#5a8cf0', 0);
+        g.fillStyle = '#e8f2ff'; g.fillRect(X - 3, Y - 4, 5, 5);
+      } else if (o.type === 'trap') {
+        const on = o.age >= TRAP_READY, r = on ? 9 : Math.max(2, Math.round((9 * o.age) / TRAP_READY)), a0 = frame * 0.03;
+        const pts = [0, 1, 2, 3].map((k) => [Math.round(X + Math.cos(a0 + (k * Math.PI) / 2) * r), Math.round(Y + Math.sin(a0 + (k * Math.PI) / 2) * r)]);
+        g.strokeStyle = on ? '#7cb8ff' : '#40609a'; g.lineWidth = 2; g.beginPath(); pts.forEach(([a, b], k) => (k ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.stroke();
+        g.fillStyle = on ? mine : '#40609a'; g.fillRect(X - 2, Y - 2, 4, 4);
+      } else if (o.type === 'bolt') {
+        const d = o.vx < 0 ? -1 : 1;
+        g.fillStyle = '#4a1030'; g.fillRect(X - 9, Y - 2, 18, 4); g.fillStyle = '#ffd27a'; g.fillRect(X - 8, Y - 1, 16, 2);
+        shape([[X + d * 5, Y - 4], [X + d * 12, Y], [X + d * 5, Y + 4]], '#f0585c', 0);
+      } else if (o.type === 'web') {
+        const { w, h } = o, fading = o.life - o.age < 90 && o.age % 10 < 5;
+        g.globalAlpha = fading ? 0.35 : 0.9; g.strokeStyle = o.held ? '#ffd8d0' : '#ffffff'; g.lineWidth = 1; g.beginPath();
+        const rim = [[-w, -h * 0.7], [0, -h], [w, -h * 0.7], [w, h * 0.7], [0, h], [-w, h * 0.7]];
+        for (const k of [1, 0.6, 0.28]) rim.forEach(([a, b], j) => { const px = X + a * k + 0.5, py = Y + b * k + 0.5; if (j) g.lineTo(px, py); else g.moveTo(px, py); if (j === 5) g.lineTo(X + rim[0][0] * k + 0.5, Y + rim[0][1] * k + 0.5); });
+        for (const [a, b] of rim) { g.moveTo(X + 0.5, Y + 0.5); g.lineTo(X + a + 0.5, Y + b + 0.5); }
+        g.stroke(); g.globalAlpha = 1;
+      } else dungBall(x, y, o.w, x / o.w);
+    }
     function block(p, i, x, y) {
+      if (inShadow(p)) return; // gone in a puff of smoke
       const f = FIGHTERS[p.kind], c = LOOK[p.kind];
+      if (p.kind === 'defeater' && p.ball && !p.roll) { const r = ballSize(p.ball); dungBall(x - p.face * (f.w / 2 + r * 0.5), y - r, r, x / r); }
       let w = f.w - squash[i], h = f.h + squash[i];
       if (p.roll) {
         const r = Math.min(f.w, f.h) * 0.5, turn = ((f.rollFrames - p.roll) / f.rollFrames) * Math.PI * 2 * p.rollDir;
@@ -138,6 +191,7 @@
         g.fillRect(Math.round(at[i][0] - w / 2), MAP.ground, Math.round(w), 2);
       });
       s.players.forEach((p, i) => block(p, i, at[i][0], at[i][1]));
+      for (const o of s.things) thing(o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE, s.frame);
       for (const q of sparks) {
         const r1 = q.size, r2 = q.size * 0.35, pts = [];
         for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, rr = k % 2 ? r2 : r1 * (k % 4 ? 0.65 : 1); pts.push([Math.round(q.x + Math.cos(a) * rr), Math.round(q.y + Math.sin(a) * rr)]); }
@@ -161,6 +215,11 @@
       out.globalCompositeOperation = 'lighter';
       s.players.forEach((p, i) => { if (isSafe(p)) glow(at[i][0], at[i][1] - 16, 44, LOOK[p.kind].light, 0.55); });
       s.players.forEach((p, i) => { if (p.move && p.charge) glow(at[i][0], at[i][1] - 16, 20 + 26 * Math.min(1, p.charge / CHARGE), isCharged(p) ? '#ffd27a' : LOOK[p.kind].light, isCharged(p) ? 0.9 : 0.5); });
+      for (const o of s.things) {
+        const c = { orb: '#5a8cf0', trap: '#3a78f0', bolt: '#ff8a4a' }[o.type];
+        if (c && (o.type !== 'trap' || o.age >= TRAP_READY)) glow(o.x / ONE, o.y / ONE, o.w * 3.4, c, 0.6);
+      }
+      s.players.forEach((p, i) => { if (p.move && MOVES[p.move].id === 'orb') glow(at[i][0] + p.face * 16, at[i][1] - 16, 14 + 16 * Math.min(1, p.charge / ORB_FULL), '#7cb8ff', 0.8); });
       for (const q of sparks) glow(q.x, q.y, q.size * 2.4, '#ffd27a', q.life / 14);
       if (ball) glow(ball[0], ball[1], 40, '#ff8a4a', 0.5);
       out.globalCompositeOperation = 'source-over';
@@ -191,7 +250,15 @@
           out.fillStyle = '#0c1024'; out.fillRect(px - 5, Y + H + 17, 42, 42);
           out.fillStyle = k < s.wins[i] ? '#ffd27a' : '#40505c'; out.fillRect(px + 1, Y + H + 23, 30, 30);
         }
-        if (combo[i]) text(combo[i].n + ' hits', i ? x + W : x, 250, 84, '#ffd27a', i ? 'right' : 'left');
+        // Silk or dung ball size, under the name
+        const pips = p.kind === 'narendra' ? [SILK / 2, p.silk / 2, '#ffffff'] : p.kind === 'defeater' ? [3, p.ball, '#c98a4a'] : null;
+        if (pips) for (let k = 0; k < pips[0]; k++) {
+          const px = i ? x + W - 46 - k * 54 : x + k * 54, py = Y + H + 74, fill = Math.max(0, Math.min(1, pips[1] - k));
+          out.fillStyle = '#0c1024'; out.fillRect(px, py, 46, 26);
+          out.fillStyle = '#40505c'; out.fillRect(px + 5, py + 5, 36, 16);
+          out.fillStyle = pips[2]; out.fillRect(px + 5, py + 5, 36 * fill, 16);
+        }
+        if (combo[i]) text(combo[i].n + ' hits', i ? x + W : x, 280, 84, '#ffd27a', i ? 'right' : 'left');
       });
       const mid = canvas.width / 2;
       text(s.practice ? 'Practice' : 'Round ' + s.round, mid, 76, 46, '#ffffff');

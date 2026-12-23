@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Law of the Wild: combat test</title>
-<meta name="claude:search" content="A two-player combat test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw and chain combos as plain colored blocks on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
+<title>Law of the Wild: specials test</title>
+<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw, cast specials and chain combos as plain colored blocks on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
 <style>
@@ -61,19 +61,24 @@ b{color:var(--ink)}
     <section>
       <h2>Player 1</h2>
       <div class="pick" data-player="0"></div>
-      <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block</p>
+      <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block, <b>T</b> special</p>
+      <p id="how0"></p>
     </section>
     <section>
       <h2 id="who2">Player 2</h2>
       <div class="pick" data-player="1"></div>
       <div class="pick2" id="dummy" hidden></div>
-      <p id="keys2"><b>← →</b> run, <b>↑</b> jump, <b>↓</b> down, <b>/</b> roll<br><b>.</b> light, <b>,</b> heavy, <b>M</b> block (or number pad 1, 2, 3 and 0 to roll)</p>
+      <p id="keys2"><b>← →</b> run, <b>↑</b> jump, <b>↓</b> down, <b>/</b> roll<br><b>.</b> light, <b>,</b> heavy, <b>M</b> block, <b>L</b> special (or number pad 1, 2, 3, 5 and 0 to roll)</p>
+      <p id="how1"></p>
     </section>
   </div>
   <section class="moves">
     <h2>Moves</h2>
     <dl>
       <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
+      <div><dt>Special in a combo</dt><dd>press special right after a hit lands</dd></div>
+      <div><dt>Beat the dung ball</dt><dd>light sends it back, heavy breaks it. Heavies and throws also knock it loose</dd></div>
+      <div><dt>Beat webs and traps</dt><dd>hit them with any attack</dd></div>
       <div><dt>Chase</dt><dd>jump right after a heavy lands, then light in the air</dd></div>
       <div><dt>Spike</dt><dd>heavy in the air</dd></div>
       <div><dt>Big move</dt><dd>down, then forward, then heavy</dd></div>
