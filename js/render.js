@@ -1,7 +1,7 @@
 // Draws the fight. It only reads the state, so it can never change the result.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MAP, BALL_R, WINS_NEEDED, MOVES, isSafe, hitBox, areaOf, timing } = root.Sim;
+  const { ONE, FIGHTERS, MAP, BALL_R, WINS_NEEDED, MOVES, GUARD, CHARGE, isCharged, isSafe, hitBox, areaOf, timing } = root.Sim;
   const LOOK = {
     victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80' },
     evenfall: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78' },
@@ -35,6 +35,7 @@
         if (e.type === 'dodge') dust(x, y - 14, 16, '#a8f0ff');
         if (e.type === 'hit' && !e.damage) dust(x, y - 14, 18, '#ff6b4a');
         if (e.type === 'block') { dust(x, y, 8, '#a8f0ff', e.dir); sparks.push({ x, y, life: 7, size: 10, color: '#a8f0ff' }); }
+        if (e.type === 'charged') { dust(x, y - 14, 16, '#ffd27a'); sparks.push({ x, y: y - 16, life: 8, size: 20, color: '#ffd27a' }); }
         if (e.type === 'armor') say(x, y - 20, 'Shrugged off!', '#6fe0b8');
         if (e.type === 'break') say(x, y - 24, 'Guard broken!', '#ffd27a');
         if (e.type === 'throw') say(x, y - 24, 'Thrown!', '#ffd27a');
@@ -106,7 +107,10 @@
       if (p.block) {
         const sx = Math.round(x + p.face * (w / 2 + 4)) - 2;
         g.fillStyle = '#0c1024'; g.fillRect(sx - 1, T - 3, 6, h + 4);
-        g.fillStyle = p.lag ? '#ffffff' : '#a8f0ff'; g.fillRect(sx, T - 2, 4, h + 2);
+        // One piece of shield for each heavy it can still take
+        const piece = (h + 2) / GUARD;
+        g.fillStyle = p.lag ? '#ffffff' : p.guard === 1 ? '#ff8a5a' : '#a8f0ff';
+        for (let k = GUARD - p.guard; k < GUARD; k++) g.fillRect(sx, Math.round(T - 2 + k * piece), 4, Math.round(piece) - 1);
       }
       if (p.move) limb(p, x, y);
     }
@@ -156,6 +160,7 @@
       // Soft light on top of the big pixels
       out.globalCompositeOperation = 'lighter';
       s.players.forEach((p, i) => { if (isSafe(p)) glow(at[i][0], at[i][1] - 16, 44, LOOK[p.kind].light, 0.55); });
+      s.players.forEach((p, i) => { if (p.move && p.charge) glow(at[i][0], at[i][1] - 16, 20 + 26 * Math.min(1, p.charge / CHARGE), isCharged(p) ? '#ffd27a' : LOOK[p.kind].light, isCharged(p) ? 0.9 : 0.5); });
       for (const q of sparks) glow(q.x, q.y, q.size * 2.4, '#ffd27a', q.life / 14);
       if (ball) glow(ball[0], ball[1], 40, '#ff8a4a', 0.5);
       out.globalCompositeOperation = 'source-over';

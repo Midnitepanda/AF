@@ -86,13 +86,31 @@ for (const a of Object.keys(FIGHTERS)) for (const b of Object.keys(FIGHTERS)) {
     assert.ok(best >= 5, `only ${best} hits`);
   });
 }
-test('blocking stops lights, heavies break it, throws ignore it', () => {
+test('blocking stops lights, throws ignore it', () => {
   const full = FIGHTERS.victor.health;
   const light = duel(['victor', 'victor'], 40, tap(IN.LIGHT, 20), guard);
   assert.ok(light.of('block').length && !light.of('hit').length);
   assert.strictEqual(light.s.players[1].health, full);
-  assert.strictEqual(duel(['victor', 'victor'], 30, (i) => (i === 0 ? IN.HEAVY : 0), guard).of('break').length, 1);
   assert.strictEqual(duel(['victor', 'victor'], 30, (i) => (i === 0 ? IN.LIGHT | IN.BLOCK : 0), guard).of('throw').length, 1);
+});
+test('a guard breaks on the third quick heavy, or on one charged heavy', () => {
+  for (const kind of Object.keys(FIGHTERS)) {
+    const near = (press) => (i, s) => { s.players[1].x = s.players[0].x + 30 * ONE; return press(i); };
+    const quick = duel([kind, 'victor'], 200, near(tap(IN.HEAVY, 60)), guard).events.filter((e) => e.type === 'block' || e.type === 'break').map((e) => e.type);
+    assert.deepStrictEqual(quick.slice(0, 3), ['block', 'block', 'break'], kind);
+    const held = duel([kind, 'victor'], 80, near((i) => (i < 60 ? IN.HEAVY : 0)), guard);
+    assert.deepStrictEqual([held.of('block').length, held.of('break').length], [0, 1], kind);
+    const early = duel([kind, 'victor'], 80, near((i) => (i < 30 ? IN.HEAVY : 0)), guard);
+    assert.deepStrictEqual([early.of('block').length, early.of('break').length], [1, 0], kind);
+  }
+});
+test('a worn guard comes back after a rest', () => {
+  const s = Sim.create(['victor', 'victor'], { practice: true });
+  s.players[1].guard = 1; s.players[1].guardWait = 120;
+  for (let i = 0; i < 110; i++) Sim.step(s, [0, 0]);
+  assert.strictEqual(s.players[1].guard, 1);
+  for (let i = 0; i < 90; i++) Sim.step(s, [0, 0]);
+  assert.strictEqual(s.players[1].guard, Sim.GUARD);
 });
 test('a roll goes through an attack', () => {
   const r = duel(['victor', 'victor'], 14, (i) => (i === 0 ? IN.LIGHT : 0), (i) => (i === 0 ? IN.ROLL | IN.RIGHT : 0));
@@ -121,4 +139,8 @@ test('a match ends when someone wins three rounds', () => {
     kos += Sim.step(s, [i % 4 ? 0 : IN.LIGHT, 0]).filter((e) => e.type === 'ko').length;
   }
   assert.deepStrictEqual([s.phase, s.wins, kos], [3, [3, 0], 3]);
+});
+test('two attacks landing at the same moment both count', () => {
+  const r = duel(['victor', 'victor'], 20, (i) => (i === 0 ? IN.LIGHT : 0), (i) => (i === 0 ? IN.LIGHT : 0));
+  assert.deepStrictEqual(r.of('hit').map((e) => e.player).sort(), [0, 1]);
 });

@@ -62,6 +62,11 @@
     defeater: { name: 'Horn charge', armor: 1 },
     narendra: { name: 'Leg lance', reach: 14 },
   };
+  // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
+  const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
+  // Hold heavy on the ground to charge it. It's full after CHARGE steps and lets go by itself at CHARGE_MAX.
+  const CHARGE = 36, CHARGE_MAX = 80;
+  const isCharged = (p) => p.move === M.HEAVY && p.charge >= CHARGE;
   const WINS_NEEDED = 3, READY = 80, KO_TIME = 130;
   // Later hits in a combo do less damage, so no combo lasts forever.
   const damageScale = (n) => Math.max(30, 100 - (n - 1) * 8);
@@ -116,7 +121,7 @@
       roll: 0, rollDir: 0, rest: 0, wall: 0, wallLock: 0, drop: 0, fast: 0, rising: 0,
       stun: 0, hitWait: 0, dodgeWait: 0, hits: 0, dodges: 0, prev: 0,
       health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, airHits: 0,
-      block: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
+      block: 0, guard: GUARD, guardWait: 0, charge: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
     };
   }
   // options.practice: no rounds, and health comes back. options.ball: the practice ball.
@@ -147,6 +152,9 @@
     const dir = (input & IN.RIGHT ? 1 : 0) - (input & IN.LEFT ? 1 : 0);
 
     readAttack(p, input, hit, dir);
+    // A worn guard comes back once nothing has hit it for a while.
+    if (p.guardWait) p.guardWait--;
+    else if (p.guard < GUARD) { p.guard++; p.guardWait = GUARD_REFILL; }
 
     if (p.stun) {
       p.stun--;
@@ -242,12 +250,15 @@
     if (id === M.BIG) { p.face = p.motionDir; p.motion = 0; } else if (dir) p.face = dir;
     if (id === M.AIR && p.airHits >= 4) { p.wantFor = 0; return; }
     if (id === M.AIR) p.airHits++;
-    p.move = id; p.time = 0; p.landed = 0; p.wantFor = 0; p.rising = 0; p.fast = 0;
+    p.move = id; p.time = 0; p.charge = 0; p.landed = 0; p.wantFor = 0; p.rising = 0; p.fast = 0;
     say('swing');
   }
   function stepMove(p, f, input, dir, say) {
     const m = MOVES[p.move], t = timing(p.kind, m), big = p.move === M.BIG ? BIG[p.kind] : null;
-    p.time++;
+    if (p.move === M.HEAVY && p.time === Math.max(1, t.start - 4) && (input & IN.HEAVY) && p.charge < CHARGE_MAX) {
+      p.charge++;
+      if (p.charge === CHARGE) say('charged');
+    } else p.time++;
     if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
     else if (dir && !big) p.vx = toward(p.vx, dir * f.run, f.airAccel >> 1);
     if (p.time === Math.max(1, t.start - 3) && m.step) {
@@ -262,7 +273,7 @@
         if (next === M.L1 && p.move < M.L3) go = p.move + 1;
         else if (next === M.HEAVY && p.move <= M.L3) go = M.HEAVY;
         else if (next === M.BIG && p.move <= M.HEAVY) go = M.BIG;
-        if (go) { if (go === M.BIG) { p.face = p.motionDir; p.motion = 0; } p.move = go; p.time = 0; p.landed = 0; p.wantFor = 0; say('swing'); return; }
+        if (go) { if (go === M.BIG) { p.face = p.motionDir; p.motion = 0; } p.move = go; p.time = 0; p.charge = 0; p.landed = 0; p.wantFor = 0; say('swing'); return; }
       } else if (p.wantFor && p.move === M.AIR && next !== M.THROW) {
         p.move = 0; startMove(p, 0, say); return;
       }
@@ -301,20 +312,23 @@
       const x = q.x >> 8, y = q.y >> 8, half = g.w >> 1;
       if (b.x1 < x - half || b.x0 > x + half || b.y1 < y - g.h || b.y0 > y) return;
       if (MOVES[p.move].grabs && (!q.ground || q.stun)) return;
-      hits.push([p, q, i]);
+      hits.push([p, q, i, p.move, isCharged(p), p.face, q.block && q.face === -p.face]);
     });
-    for (const [p, q, i] of hits) {
-      const m = MOVES[p.move], f = FIGHTERS[p.kind];
-      const say = (type, extra) => events.push(Object.assign({ type, player: 1 - i, x: (q.x + p.x) >> 1, y: q.y - ((FIGHTERS[q.kind].h * ONE) >> 1), dir: p.face, move: p.move }, extra));
+    for (const [p, q, i, id, charged, face, blocked] of hits) {
+      const m = MOVES[id], f = FIGHTERS[p.kind];
+      const say = (type, extra) => events.push(Object.assign({ type, player: 1 - i, x: (q.x + p.x) >> 1, y: q.y - ((FIGHTERS[q.kind].h * ONE) >> 1), dir: face, move: id }, extra));
       p.landed = 1;
-      const facing = q.face === -p.face;
-      if (q.block && facing && !m.breaks && !m.grabs) {
-        q.lag = 9; q.vx = p.face * px(1.8); p.vx = -p.face * px(1);
-        say('block'); continue;
+      const guarding = blocked && !m.grabs;
+      if (guarding && m.breaks) { q.guard = charged ? 0 : q.guard - 1; q.guardWait = GUARD_WAIT; }
+      const broke = guarding && q.guard <= 0;
+      if (guarding && !broke) {
+        q.lag = m.breaks ? 13 : 9; q.vx = face * px(m.breaks ? 2.6 : 1.8); p.vx = -face * px(1);
+        say('block', { heavy: m.breaks | 0 }); continue;
       }
-      const broke = q.block && facing && m.breaks;
+      if (broke) { q.guard = GUARD; q.guardWait = 0; }
       q.combo++;
       let damage = div(div(m.damage * f.power, 100) * damageScale(q.combo), 100);
+      if (charged) damage = div(damage * 3, 2);
       if (broke) damage >>= 1;
       q.health = Math.max(0, q.health - damage);
       q.calm = 0; q.block = 0;
@@ -322,12 +336,12 @@
       // Dung Defeater doesn't flinch in the middle of a horn charge.
       if (q.move === M.BIG && BIG[q.kind].armor && !m.grabs && q.health > 0) { q.combo = 0; say('armor', { damage }); continue; }
       q.stun = broke ? 42 : Math.max(8, m.stun - Math.max(0, q.combo - 6) * 2);
-      q.move = 0; q.roll = 0; q.lag = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.face = -p.face;
-      q.vx = p.face * px(broke ? 1 : m.push[0]);
+      q.move = 0; q.roll = 0; q.lag = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.face = -face;
+      q.vx = face * px(broke ? 1 : m.push[0]);
       if (!broke && (m.push[1] || !q.ground)) {
         q.vy = -px(m.push[1] || 2.4); q.ground = 0; q.coyote = 0; q.launched = 1;
       }
-      if (q.health <= 0) { q.stun = 200; q.vx = p.face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
+      if (q.health <= 0) { q.stun = 200; q.vx = face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
       say(broke ? 'break' : m.grabs ? 'throw' : 'hit', { damage, combo: q.combo });
     }
   }
@@ -453,6 +467,6 @@
     return events;
   }
 
-  const api = { ONE, IN, FIGHTERS, MOVES, M, BIG, MAP, BALL_R, WINS_NEEDED, create, makePlayer, step, isSafe, hitBox, areaOf, timing };
+  const api = { ONE, IN, FIGHTERS, MOVES, M, BIG, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, timing };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
