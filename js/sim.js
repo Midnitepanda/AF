@@ -8,30 +8,66 @@
   'use strict';
 
   const ONE = 256;
+  const div = (a, b) => Math.trunc(a / b);
   const px = (n) => Math.round(n * ONE); // only for the constants below
-  const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16 };
+  const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128 };
 
   const FIGHTERS = {
     victor: {
-      name: 'Victor', w: 28, h: 35, run: px(2.9), groundAccel: px(0.42), airAccel: px(0.26),
+      name: 'Victor', speed: 100, power: 110, reach: 0, health: 1050,
+      w: 28, h: 35, run: px(2.9), groundAccel: px(0.42), airAccel: px(0.26),
       gravity: px(0.305), jump: px(6.7), airJump: px(6.1), airJumps: 1, maxFall: px(6),
       rollSpeed: px(4.4), rollFrames: 26, rollSafe: 16, rollRest: 10, glide: 0,
     },
     evenfall: {
-      name: 'Evenfall', w: 18, h: 26, run: px(2.6), groundAccel: px(0.36), airAccel: px(0.3),
+      name: 'Evenfall', speed: 88, power: 88, reach: 2, health: 900,
+      w: 18, h: 26, run: px(2.6), groundAccel: px(0.36), airAccel: px(0.3),
       gravity: px(0.26), jump: px(6.3), airJump: px(4.9), airJumps: 3, maxFall: px(5),
       rollSpeed: px(4.2), rollFrames: 20, rollSafe: 11, rollRest: 12, glide: px(0.9),
     },
     defeater: {
-      name: 'Dung Defeater', w: 28, h: 32, run: px(2.1), groundAccel: px(0.28), airAccel: px(0.18),
+      name: 'Dung Defeater', speed: 125, power: 135, reach: 3, health: 1150,
+      w: 28, h: 32, run: px(2.1), groundAccel: px(0.28), airAccel: px(0.18),
       gravity: px(0.36), jump: px(7.25), airJump: px(6.3), airJumps: 1, maxFall: px(7.5),
       rollSpeed: px(3.1), rollFrames: 32, rollSafe: 21, rollRest: 14, glide: 0,
     },
     narendra: {
-      name: 'Narendra', w: 28, h: 20, run: px(3.1), groundAccel: px(0.55), airAccel: px(0.24),
+      name: 'Narendra', speed: 95, power: 92, reach: 6, health: 900,
+      w: 28, h: 20, run: px(3.1), groundAccel: px(0.55), airAccel: px(0.24),
       gravity: px(0.32), jump: px(6.9), airJump: px(6), airJumps: 1, maxFall: px(6.5),
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
     },
+  };
+
+  // Every attack. Times are in steps (60 a second).
+  // start: wind-up, on: when it can hit, end: recovery. push: how the enemy flies (forward, up).
+  // box: how far forward it starts and ends from the edge of the body, then its low and high edge
+  // as a percentage of body height.
+  const MOVES = [
+    null,
+    { id: 'light1', start: 4, on: 3, end: 9, damage: 32, stun: 17, push: [1, 0], step: 1.4, box: [-6, 17, 40, 85] },
+    { id: 'light2', start: 5, on: 3, end: 10, damage: 32, stun: 18, push: [1, 0], step: 1.8, box: [-6, 19, 25, 75] },
+    { id: 'light3', start: 7, on: 3, end: 15, damage: 48, stun: 22, push: [1.2, 0], step: 2.4, box: [-6, 22, 30, 95] },
+    { id: 'heavy', start: 12, on: 4, end: 20, damage: 80, stun: 38, push: [0.9, 6.4], step: 2.2, box: [-8, 23, 0, 150], breaks: 1 },
+    { id: 'air', start: 5, on: 4, end: 9, damage: 34, stun: 24, push: [1.1, 3.4], step: 0, box: [-8, 18, -10, 95], air: 1 },
+    { id: 'airheavy', start: 9, on: 4, end: 16, damage: 80, stun: 28, push: [4.6, -2.5], step: 0, box: [-8, 21, -30, 100], air: 1, breaks: 1 },
+    { id: 'big', start: 15, on: 7, end: 22, damage: 135, stun: 40, push: [5.4, 5], step: 4.2, box: [-14, 26, -5, 125], breaks: 1 },
+    { id: 'throw', start: 6, on: 2, end: 22, damage: 95, stun: 30, push: [4.2, 4.4], step: 1, box: [-10, 11, 10, 90], grabs: 1 },
+  ];
+  const M = { L1: 1, L2: 2, L3: 3, HEAVY: 4, AIR: 5, AIRHEAVY: 6, BIG: 7, THROW: 8 };
+  // What makes each fighter's big move (down, forward, heavy) their own.
+  const BIG = {
+    victor: { name: 'Belly flop', rise: px(5.2) },
+    evenfall: { name: 'Night swoop', rise: px(3), fast: 1 },
+    defeater: { name: 'Horn charge', armor: 1 },
+    narendra: { name: 'Leg lance', reach: 14 },
+  };
+  const WINS_NEEDED = 3, READY = 80, KO_TIME = 130;
+  // Later hits in a combo do less damage, so no combo lasts forever.
+  const damageScale = (n) => Math.max(30, 100 - (n - 1) * 8);
+  const timing = (kind, m) => {
+    const speed = FIGHTERS[kind].speed, t = (n) => Math.max(1, div(n * speed + 50, 100));
+    return { start: t(m.start), on: m.on, end: t(m.end) };
   };
 
   // Shapes measured from assets/first-map.png.
@@ -54,7 +90,6 @@
   const FRICTION = px(0.38), FAST_FALL = px(8.5);
   const BALL_R = 9;
 
-  const div = (a, b) => Math.trunc(a / b);
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   function toward(v, target, step) {
     return v < target ? Math.min(v + step, target) : Math.max(v - step, target);
@@ -80,13 +115,19 @@
       coyote: 0, buffer: 0, airJumps: FIGHTERS[kind].airJumps, airRoll: 1,
       roll: 0, rollDir: 0, rest: 0, wall: 0, wallLock: 0, drop: 0, fast: 0, rising: 0,
       stun: 0, hitWait: 0, dodgeWait: 0, hits: 0, dodges: 0, prev: 0,
+      health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, airHits: 0,
+      block: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
     };
   }
-  function create(kinds, ball) {
+  // options.practice: no rounds, and health comes back. options.ball: the practice ball.
+  function create(kinds, options) {
+    const o = options || {};
     return {
-      frame: 0,
+      frame: 0, practice: o.practice ? 1 : 0,
+      phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over
+      timer: READY, round: 1, wins: [0, 0], winner: -1,
       players: [makePlayer(kinds[0], 200, 1), makePlayer(kinds[1], 360, -1)],
-      ball: { on: ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
+      ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
   }
   function isSafe(p) {
@@ -100,21 +141,44 @@
     const say = (type) => events.push({ type, player: i, x: p.x, y: p.y, dir: p.face });
     const hit = input & ~p.prev;
     p.prev = input;
-    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait']) if (p[t]) p[t]--;
+    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     if (hit & IN.JUMP) p.buffer = BUFFER;
     const dir = (input & IN.RIGHT ? 1 : 0) - (input & IN.LEFT ? 1 : 0);
 
+    readAttack(p, input, hit, dir);
+
     if (p.stun) {
       p.stun--;
+      p.buffer = 0;
       if (p.ground) p.vx = toward(p.vx, 0, FRICTION >> 1);
+      else {
+        // The longer the combo, the more the player being hit can steer.
+        const steer = 3 * Math.min(p.combo, 12);
+        p.vx = clamp(p.vx + dir * steer, -px(6), px(6));
+        if (input & IN.DOWN) p.vy += steer; else if (input & IN.JUMP) p.vy -= steer;
+      }
+      if (!p.stun) { p.combo = 0; p.launched = 0; }
+    } else if (p.lag) {
+      if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
+    } else if (p.move) {
+      stepMove(p, f, input, dir, say);
     } else if (p.roll) {
       p.roll--;
       // Full speed first, then slow down over the last third.
       p.vx = p.rollDir * f.rollSpeed;
       if (p.roll * 3 < f.rollFrames) p.vx = div(p.vx * (p.roll * 3 + f.rollFrames), f.rollFrames * 2);
       if (!p.roll) p.rest = f.rollRest;
+    } else if (p.wantFor) {
+      p.block = 0;
+      startMove(p, dir, say);
+    } else if ((input & IN.BLOCK) && p.ground && !(hit & IN.ROLL)) {
+      if (dir) p.face = dir;
+      p.block = 1;
+      p.vx = toward(p.vx, 0, FRICTION);
+      p.buffer = 0;
     } else {
+      p.block = 0;
       if (dir && !p.wallLock) p.face = dir;
       const accel = p.ground ? f.groundAccel : p.wallLock ? 0 : f.airAccel;
       if (dir) p.vx = toward(p.vx, dir * f.run, accel);
@@ -153,13 +217,141 @@
     // Falling
     if (!p.ground) {
       p.vy += p.roll ? f.gravity >> 1 : f.gravity;
-      let limit = p.fast ? FAST_FALL : f.maxFall;
+      let limit = p.stun ? px(7) : p.fast ? FAST_FALL : f.maxFall;
       if (f.glide && (input & IN.JUMP) && !p.fast && !p.roll && !p.stun) limit = f.glide;
       if (p.wall && dir === p.wall && !p.fast && !p.roll && !p.stun) limit = Math.min(limit, WALL_SLIDE);
       if (p.vy > limit) p.vy = limit;
     }
 
     move(p, f, say);
+  }
+
+  // Works out which attack was asked for. It's remembered for a few steps so combos flow.
+  function readAttack(p, input, hit, dir) {
+    if (hit & IN.DOWN) p.downFor = 16;
+    if (dir && p.downFor && (hit & (IN.LEFT | IN.RIGHT))) { p.motion = 12; p.motionDir = dir; }
+    let want = 0;
+    if ((hit & IN.LIGHT) && (input & IN.BLOCK)) want = M.THROW;
+    else if (hit & IN.HEAVY) want = p.motion ? M.BIG : M.HEAVY;
+    else if (hit & IN.LIGHT) want = M.L1;
+    if (want) { p.want = want; p.wantFor = 9; }
+  }
+  function startMove(p, dir, say) {
+    let id = p.want;
+    if (!p.ground) id = id === M.BIG ? M.BIG : id === M.HEAVY ? M.AIRHEAVY : M.AIR;
+    if (id === M.BIG) { p.face = p.motionDir; p.motion = 0; } else if (dir) p.face = dir;
+    if (id === M.AIR && p.airHits >= 4) { p.wantFor = 0; return; }
+    if (id === M.AIR) p.airHits++;
+    p.move = id; p.time = 0; p.landed = 0; p.wantFor = 0; p.rising = 0; p.fast = 0;
+    say('swing');
+  }
+  function stepMove(p, f, input, dir, say) {
+    const m = MOVES[p.move], t = timing(p.kind, m), big = p.move === M.BIG ? BIG[p.kind] : null;
+    p.time++;
+    if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
+    else if (dir && !big) p.vx = toward(p.vx, dir * f.run, f.airAccel >> 1);
+    if (p.time === Math.max(1, t.start - 3) && m.step) {
+      p.vx = p.face * div(px(m.step) * (big && big.fast ? 135 : 100), 100);
+      if (big && big.rise) { p.vy = -big.rise; p.ground = 0; p.coyote = 0; }
+    }
+    // Once a hit lands you can go straight into the next attack.
+    if (p.landed && p.time > t.start) {
+      const next = p.want;
+      if (p.wantFor && p.ground) {
+        let go = 0;
+        if (next === M.L1 && p.move < M.L3) go = p.move + 1;
+        else if (next === M.HEAVY && p.move <= M.L3) go = M.HEAVY;
+        else if (next === M.BIG && p.move <= M.HEAVY) go = M.BIG;
+        if (go) { if (go === M.BIG) { p.face = p.motionDir; p.motion = 0; } p.move = go; p.time = 0; p.landed = 0; p.wantFor = 0; say('swing'); return; }
+      } else if (p.wantFor && p.move === M.AIR && next !== M.THROW) {
+        p.move = 0; startMove(p, 0, say); return;
+      }
+      // Jump after a launcher or an air hit to chase them.
+      if (p.buffer && (p.move === M.HEAVY && p.ground || p.move === M.AIR && p.airJumps)) {
+        if (!p.ground) p.airJumps--;
+        p.vy = -(p.ground ? f.jump : f.airJump); p.ground = 0; p.coyote = 0; p.buffer = 0; p.rising = 0; p.move = 0; p.airHits = 0;
+        p.vx = p.face * (f.run >> 1);
+        say('jump'); return;
+      }
+    }
+    if (p.time >= t.start + t.on + t.end) p.move = 0;
+  }
+  // The area an attack can hit right now, in whole map pixels, or null.
+  function hitBox(p) {
+    if (!p.move) return null;
+    const m = MOVES[p.move], t = timing(p.kind, m), f = FIGHTERS[p.kind];
+    if (p.time < t.start || p.time >= t.start + t.on) return null;
+    return areaOf(p, m, f);
+  }
+  function areaOf(p, m, f) {
+    const half = f.w >> 1, x = p.x >> 8, y = p.y >> 8;
+    const extra = f.reach + (p.move === M.BIG ? BIG[p.kind].reach | 0 : 0);
+    const near = half + m.box[0], far = half + m.box[1] + extra;
+    return {
+      x0: p.face > 0 ? x + near : x - far, x1: p.face > 0 ? x + far : x - near,
+      y0: y - div(f.h * m.box[3], 100), y1: y - div(f.h * m.box[2], 100),
+    };
+  }
+  function strike(s, events) {
+    // Look at both players first, so two attacks at the same moment both count.
+    const hits = [];
+    s.players.forEach((p, i) => {
+      const q = s.players[1 - i], b = hitBox(p), g = FIGHTERS[q.kind];
+      if (!b || p.landed || isSafe(q) || q.mercy || q.health <= 0) return;
+      const x = q.x >> 8, y = q.y >> 8, half = g.w >> 1;
+      if (b.x1 < x - half || b.x0 > x + half || b.y1 < y - g.h || b.y0 > y) return;
+      if (MOVES[p.move].grabs && (!q.ground || q.stun)) return;
+      hits.push([p, q, i]);
+    });
+    for (const [p, q, i] of hits) {
+      const m = MOVES[p.move], f = FIGHTERS[p.kind];
+      const say = (type, extra) => events.push(Object.assign({ type, player: 1 - i, x: (q.x + p.x) >> 1, y: q.y - ((FIGHTERS[q.kind].h * ONE) >> 1), dir: p.face, move: p.move }, extra));
+      p.landed = 1;
+      const facing = q.face === -p.face;
+      if (q.block && facing && !m.breaks && !m.grabs) {
+        q.lag = 9; q.vx = p.face * px(1.8); p.vx = -p.face * px(1);
+        say('block'); continue;
+      }
+      const broke = q.block && facing && m.breaks;
+      q.combo++;
+      let damage = div(div(m.damage * f.power, 100) * damageScale(q.combo), 100);
+      if (broke) damage >>= 1;
+      q.health = Math.max(0, q.health - damage);
+      q.calm = 0; q.block = 0;
+      p.best = Math.max(p.best, q.combo);
+      // Dung Defeater doesn't flinch in the middle of a horn charge.
+      if (q.move === M.BIG && BIG[q.kind].armor && !m.grabs && q.health > 0) { q.combo = 0; say('armor', { damage }); continue; }
+      q.stun = broke ? 42 : Math.max(8, m.stun - Math.max(0, q.combo - 6) * 2);
+      q.move = 0; q.roll = 0; q.lag = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.face = -p.face;
+      q.vx = p.face * px(broke ? 1 : m.push[0]);
+      if (!broke && (m.push[1] || !q.ground)) {
+        q.vy = -px(m.push[1] || 2.4); q.ground = 0; q.coyote = 0; q.launched = 1;
+      }
+      if (q.health <= 0) { q.stun = 200; q.vx = p.face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
+      say(broke ? 'break' : m.grabs ? 'throw' : 'hit', { damage, combo: q.combo });
+    }
+  }
+  // Rounds: get ready, fight until someone drops, first to three.
+  function referee(s, events) {
+    const [a, b] = s.players;
+    if (s.practice) {
+      for (const p of s.players) if (!p.stun && ++p.calm > 45) p.health = FIGHTERS[p.kind].health;
+      return;
+    }
+    if (s.phase === 1 && (a.health <= 0 || b.health <= 0)) {
+      s.phase = 2; s.timer = KO_TIME;
+      s.winner = a.health > 0 ? 0 : b.health > 0 ? 1 : -1; // both down: nobody scores
+      if (s.winner >= 0) s.wins[s.winner]++;
+      events.push({ type: 'ko', player: s.winner, x: a.x, y: a.y, dir: 1 });
+    } else if (s.phase === 0 || s.phase === 2) {
+      if (--s.timer > 0) return;
+      if (s.phase === 0) { s.phase = 1; events.push({ type: 'fight', player: 0, x: 0, y: 0, dir: 1 }); }
+      else if (s.winner >= 0 && s.wins[s.winner] >= WINS_NEEDED) s.phase = 3;
+      else {
+        s.round++; s.phase = 0; s.timer = READY; s.winner = -1;
+        s.players = [makePlayer(a.kind, 200, 1), makePlayer(b.kind, 360, -1)];
+      }
+    }
   }
 
   function move(p, f, say) {
@@ -206,7 +398,13 @@
     if (land) {
       p.y = floor; p.vy = 0; p.fast = 0; p.wall = 0;
       p.airJumps = f.airJumps; p.airRoll = 1;
-      if (!was) say('land');
+      p.airHits = 0;
+      if (!was) {
+        say('land');
+        if (p.move && MOVES[p.move].air) { p.move = 0; p.lag = 5; }
+        // After being knocked down you get a moment to stand up.
+        if (p.stun && p.launched && p.health > 0) { p.stun = 0; p.combo = 0; p.launched = 0; p.lag = 12; p.mercy = 24; p.vx >>= 1; }
+      }
     }
   }
   function platformAt(x, half, from, to) {
@@ -232,11 +430,12 @@
       const f = FIGHTERS[p.kind];
       const dx = Math.abs(b.x - p.x) >> 8, dy = Math.abs(b.y - (p.y - ((f.h * ONE) >> 1))) >> 8;
       if (dx > (f.w >> 1) + BALL_R - 2 || dy > (f.h >> 1) + BALL_R - 2) return;
+      if (p.mercy) return;
       if (isSafe(p)) {
         if (!p.dodgeWait && !p.hitWait) { p.dodges++; events.push({ type: 'dodge', player: i, x: p.x, y: p.y, dir: p.face }); }
         p.dodgeWait = 30;
       } else if (!p.hitWait && !p.dodgeWait) {
-        p.hits++; p.hitWait = 50; p.stun = 20; p.roll = 0; p.ground = 0; p.coyote = 0; p.fast = 0; p.rising = 0;
+        p.hits++; p.hitWait = 50; p.stun = 20; p.roll = 0; p.move = 0; p.lag = 0; p.block = 0; p.ground = 0; p.coyote = 0; p.fast = 0; p.rising = 0;
         p.vx = (b.vx > 0 ? 1 : -1) * px(4); p.vy = -px(3.6);
         events.push({ type: 'hit', player: i, x: p.x, y: p.y, dir: p.face });
       }
@@ -246,11 +445,14 @@
   function step(s, inputs) {
     const events = [];
     s.frame++;
-    s.players.forEach((p, i) => stepPlayer(p, i, inputs[i] | 0, events));
+    const live = s.phase === 1;
+    s.players.forEach((p, i) => stepPlayer(p, i, live ? inputs[i] | 0 : 0, events));
+    if (live) strike(s, events);
     stepBall(s, events);
+    referee(s, events);
     return events;
   }
 
-  const api = { ONE, IN, FIGHTERS, MAP, BALL_R, create, makePlayer, step, isSafe };
+  const api = { ONE, IN, FIGHTERS, MOVES, M, BIG, MAP, BALL_R, WINS_NEEDED, create, makePlayer, step, isSafe, hitBox, areaOf, timing };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

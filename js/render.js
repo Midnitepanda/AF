@@ -1,7 +1,7 @@
 // Draws the fight. It only reads the state, so it can never change the result.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MAP, BALL_R, isSafe } = root.Sim;
+  const { ONE, FIGHTERS, MAP, BALL_R, WINS_NEEDED, MOVES, isSafe, hitBox, areaOf, timing } = root.Sim;
   const LOOK = {
     victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80' },
     evenfall: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78' },
@@ -16,7 +16,7 @@
     const small = document.createElement('canvas');
     small.width = MAP.width; small.height = MAP.height;
     const g = small.getContext('2d');
-    let bits = [], ghosts = [], squash = [0, 0];
+    let bits = [], ghosts = [], squash = [0, 0], words = [], combo = [null, null], shown = [1, 1], shake = 0, sparks = [];
 
     function dust(x, y, n, color, push) {
       for (let i = 0; i < n; i++) {
@@ -33,16 +33,55 @@
         if (e.type === 'land') { squash[e.player] = -6; dust(x, y, 6, '#e8f6c8'); }
         if (e.type === 'roll') dust(x, y, 8, '#e8f6c8', -e.dir);
         if (e.type === 'dodge') dust(x, y - 14, 16, '#a8f0ff');
-        if (e.type === 'hit') dust(x, y - 14, 18, '#ff6b4a');
+        if (e.type === 'hit' && !e.damage) dust(x, y - 14, 18, '#ff6b4a');
+        if (e.type === 'block') { dust(x, y, 8, '#a8f0ff', e.dir); sparks.push({ x, y, life: 7, size: 10, color: '#a8f0ff' }); }
+        if (e.type === 'armor') say(x, y - 20, 'Shrugged off!', '#6fe0b8');
+        if (e.type === 'break') say(x, y - 24, 'Guard broken!', '#ffd27a');
+        if (e.type === 'throw') say(x, y - 24, 'Thrown!', '#ffd27a');
+        if (e.damage) {
+          const heavy = e.damage > 60;
+          dust(x, y, heavy ? 24 : 12, '#ffe9a8', e.dir * 1.5);
+          sparks.push({ x, y, life: heavy ? 10 : 7, size: heavy ? 22 : 13, color: '#fff6d8' });
+          shake = Math.max(shake, heavy ? 8 : 3);
+          if (e.combo > 1) combo[1 - e.player] = { n: e.combo, life: 70 };
+        }
+        if (e.type === 'ko') shake = 18;
       }
     }
+    function say(x, y, text, color) { words.push({ x, y, text, color, life: 45 }); }
+    function clear() { bits = []; ghosts = []; words = []; sparks = []; combo = [null, null]; shown = [1, 1]; shake = 0; }
     function tick(s) {
+      words = words.filter((w) => { w.y -= 0.4; return --w.life > 0; });
+      sparks = sparks.filter((q) => --q.life > 0);
+      combo = combo.map((c) => (c && --c.life > 0 ? c : null));
+      if (shake) shake--;
+      shown = shown.map((v, i) => { const h = healthOf(s.players[i]); return v < h ? h : s.players[i].stun ? v : Math.max(h, v - 0.012); });
       bits = bits.filter((b) => { b.x += b.vx; b.y += b.vy; b.vy += 0.05; return --b.life > 0; });
       ghosts = ghosts.filter((q) => --q.life > 0);
       squash = squash.map((v) => (v > 0 ? v - 1 : v < 0 ? v + 1 : 0));
       for (const p of s.players) if (p.roll && s.frame % 3 === 0) ghosts.push({ kind: p.kind, x: p.x / ONE, y: p.y / ONE, life: 9 });
     }
 
+    const healthOf = (p) => p.health / FIGHTERS[p.kind].health;
+    // The swinging limb: pulled back in the wind-up, then thrown out to the exact spot that can hit.
+    function limb(p, x, y) {
+      const m = MOVES[p.move], f = FIGHTERS[p.kind], c = LOOK[p.kind], t = timing(p.kind, m), face = p.face;
+      const a = areaOf(p, m, f), ox = Math.round(x) - (p.x >> 8), oy = Math.round(y) - (p.y >> 8);
+      const x0 = a.x0 + ox, x1 = a.x1 + ox, y0 = a.y0 + oy, y1 = a.y1 + oy, mid = (y0 + y1) >> 1;
+      if (p.time < t.start) {
+        const bx = Math.round(x - face * (f.w / 2 + 3 * p.time / t.start)) - 4;
+        g.fillStyle = '#0c1024'; g.fillRect(bx - 1, mid - 5, 10, 10); g.fillStyle = c.light; g.fillRect(bx, mid - 4, 8, 8);
+      } else if (hitBox(p)) {
+        const tip = face > 0 ? x1 : x0, root = face > 0 ? x0 : x1, bend = Math.min(16, (y1 - y0) / 2);
+        // A curved slash that covers the whole hit area
+        shape([[root, y0], [tip - face * 8, y0], [tip, y0 + bend], [tip, y1 - bend], [tip - face * 8, y1], [root, y1], [tip - face * 9, mid]], '#fff6d8', 0);
+        shape([[root, y0 + 3], [tip - face * 10, y0 + 3], [tip - face * 4, mid], [tip - face * 10, y1 - 3], [root, y1 - 3], [tip - face * 12, mid]], c.light, 0);
+      } else {
+        const left = 1 - (p.time - t.start - t.on) / t.end, len = Math.max(2, (x1 - x0) * 0.7 * left), sx = face > 0 ? x + f.w / 2 : x - f.w / 2 - len;
+        g.fillStyle = '#0c1024'; g.fillRect(Math.round(sx) - 1, mid - 4, Math.round(len) + 2, 8);
+        g.fillStyle = c.base; g.fillRect(Math.round(sx), mid - 3, Math.round(len), 6);
+      }
+    }
     function block(p, i, x, y) {
       const f = FIGHTERS[p.kind], c = LOOK[p.kind];
       let w = f.w - squash[i], h = f.h + squash[i];
@@ -55,14 +94,21 @@
         g.fillStyle = c.dark; g.fillRect(Math.round(x + Math.cos(turn) * r * 0.5) - 2, Math.round(y - r + Math.sin(turn) * r * 0.5) - 2, 4, 4);
         return;
       }
+      if (p.stun && p.launched) { const q = w; w = h; h = q; } // knocked off their feet
       const L = Math.round(x - w / 2), T = Math.round(y - h);
       g.fillStyle = '#0c1024'; g.fillRect(L - 1, T - 1, w + 2, h + 2);
-      g.fillStyle = p.stun ? '#ffffff' : c.base; g.fillRect(L, T, w, h);
+      g.fillStyle = p.stun && p.stun % 6 > 2 ? '#ffffff' : p.lag || p.mercy % 6 > 2 ? c.light : c.base; g.fillRect(L, T, w, h);
       g.fillStyle = c.light; g.fillRect(L, T, w, 3); g.fillRect(p.face > 0 ? L + w - 3 : L, T, 3, h);
       g.fillStyle = c.dark; g.fillRect(L, T + h - 4, w, 4);
       const ex = p.face > 0 ? L + w - 14 : L + 5;
       g.fillStyle = '#fff6d8'; g.fillRect(ex, T + 9, 4, 5); g.fillRect(ex + 6, T + 9, 4, 5);
       g.fillStyle = '#0c1024'; g.fillRect(ex + (p.face > 0 ? 2 : 0), T + 10, 2, 3); g.fillRect(ex + 6 + (p.face > 0 ? 2 : 0), T + 10, 2, 3);
+      if (p.block) {
+        const sx = Math.round(x + p.face * (w / 2 + 4)) - 2;
+        g.fillStyle = '#0c1024'; g.fillRect(sx - 1, T - 3, 6, h + 4);
+        g.fillStyle = p.lag ? '#ffffff' : '#a8f0ff'; g.fillRect(sx, T - 2, 4, h + 2);
+      }
+      if (p.move) limb(p, x, y);
     }
     function shape(pts, color, grow) {
       g.fillStyle = color; g.beginPath();
@@ -88,6 +134,11 @@
         g.fillRect(Math.round(at[i][0] - w / 2), MAP.ground, Math.round(w), 2);
       });
       s.players.forEach((p, i) => block(p, i, at[i][0], at[i][1]));
+      for (const q of sparks) {
+        const r1 = q.size, r2 = q.size * 0.35, pts = [];
+        for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, rr = k % 2 ? r2 : r1 * (k % 4 ? 0.65 : 1); pts.push([Math.round(q.x + Math.cos(a) * rr), Math.round(q.y + Math.sin(a) * rr)]); }
+        g.globalAlpha = Math.min(1, q.life / 5); shape(pts, q.color, 0); g.globalAlpha = 1;
+      }
       for (const b of bits) { g.fillStyle = b.color; g.fillRect(Math.round(b.x), Math.round(b.y), b.life > 12 ? 2 : 1, b.life > 12 ? 2 : 1); }
       let ball = null;
       if (s.ball.on) {
@@ -98,12 +149,14 @@
       }
 
       out.imageSmoothingEnabled = true;
+      const jolt = () => Math.round((Math.random() - 0.5) * shake) * Z / 2;
       out.drawImage(mapImage, 0, 0, canvas.width, canvas.height);
       out.imageSmoothingEnabled = false;
-      out.drawImage(small, 0, 0, canvas.width, canvas.height);
+      out.drawImage(small, shake ? jolt() : 0, shake ? jolt() : 0, canvas.width, canvas.height);
       // Soft light on top of the big pixels
       out.globalCompositeOperation = 'lighter';
       s.players.forEach((p, i) => { if (isSafe(p)) glow(at[i][0], at[i][1] - 16, 44, LOOK[p.kind].light, 0.55); });
+      for (const q of sparks) glow(q.x, q.y, q.size * 2.4, '#ffd27a', q.life / 14);
       if (ball) glow(ball[0], ball[1], 40, '#ff8a4a', 0.5);
       out.globalCompositeOperation = 'source-over';
       out.font = '700 34px "Pixelify Sans", monospace'; out.textAlign = 'center'; out.lineWidth = 8; out.strokeStyle = '#0c1024';
@@ -111,13 +164,41 @@
         const y = (at[i][1] - FIGHTERS[p.kind].h - 8) * Z;
         out.strokeText('P' + (i + 1), at[i][0] * Z, y); out.fillStyle = i ? '#ffd27a' : '#ffffff'; out.fillText('P' + (i + 1), at[i][0] * Z, y);
       });
+      for (const w of words) text(w.text, w.x * Z, w.y * Z, 40, w.color);
+      hud(s);
+    }
+    function text(t, x, y, size, color, align) {
+      out.font = `700 ${size}px "Pixelify Sans", monospace`; out.textAlign = align || 'center';
+      out.lineWidth = size / 4; out.lineJoin = 'round'; out.strokeStyle = '#0c1024';
+      out.strokeText(t, x, y); out.fillStyle = color; out.fillText(t, x, y);
+    }
+    function hud(s) {
+      const W = 860, H = 44, Y = 34;
+      s.players.forEach((p, i) => {
+        const c = LOOK[p.kind], x = i ? canvas.width - 40 - W : 40, h = healthOf(p);
+        const bar = (part, color) => { const w = Math.round(W * part); out.fillStyle = color; out.fillRect(i ? x : x + W - w, Y, w, H); };
+        out.fillStyle = '#0c1024'; out.fillRect(x - 8, Y - 8, W + 16, H + 16);
+        bar(1, '#3a2230'); bar(shown[i], '#fff6d8'); bar(h, h < 0.25 ? '#ff5a4a' : c.light);
+        out.fillStyle = 'rgba(0,0,0,.18)'; out.fillRect(x, Y + H - 12, W, 12);
+        text(FIGHTERS[p.kind].name, i ? x + W : x, Y + H + 52, 44, '#ffffff', i ? 'right' : 'left');
+        if (!s.practice) for (let k = 0; k < WINS_NEEDED; k++) {
+          const px = i ? x + k * 44 : x + W - 32 - k * 44;
+          out.fillStyle = '#0c1024'; out.fillRect(px - 5, Y + H + 17, 42, 42);
+          out.fillStyle = k < s.wins[i] ? '#ffd27a' : '#40505c'; out.fillRect(px + 1, Y + H + 23, 30, 30);
+        }
+        if (combo[i]) text(combo[i].n + ' hits', i ? x + W : x, 250, 84, '#ffd27a', i ? 'right' : 'left');
+      });
+      const mid = canvas.width / 2;
+      text(s.practice ? 'Practice' : 'Round ' + s.round, mid, 76, 46, '#ffffff');
+      if (s.phase === 0) text(s.timer > 30 ? 'Round ' + s.round : 'Fight!', mid, 480, 170, '#ffd27a');
+      if (s.phase === 2) text(s.winner < 0 ? 'Double knockout!' : FIGHTERS[s.players[s.winner].kind].name + ' wins the round', mid, 480, 120, '#ffd27a');
     }
     function glow(x, y, r, color, a) {
       const q = out.createRadialGradient(x * Z, y * Z, 0, x * Z, y * Z, r * Z);
       q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)');
       out.globalAlpha = a; out.fillStyle = q; out.fillRect((x - r) * Z, (y - r) * Z, r * 2 * Z, r * 2 * Z); out.globalAlpha = 1;
     }
-    return { draw, react, tick };
+    return { draw, react, tick, clear };
   }
   root.Render = { create, LOOK };
 })(self);

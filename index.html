@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Law of the Wild: movement test</title>
-<meta name="claude:search" content="A two-player movement test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, bounce off walls and roll as plain colored blocks on a mountain and sea map with floating platforms. A practice ball lets you test rolling through attacks.">
+<title>Law of the Wild: combat test</title>
+<meta name="claude:search" content="A two-player combat test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw and chain combos as plain colored blocks on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
 <style>
@@ -11,19 +11,26 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 "Pixelify Sans",ui-monospace,monospace}
-main{max-width:min(1500px,calc((100vh - 230px)*2.089));min-width:min(100%,560px);margin:0 auto;padding:12px 16px 24px}
+main{max-width:min(1500px,calc((100vh - 260px)*2.089));min-width:min(100%,560px);margin:0 auto;padding:12px 16px 24px}
 header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:10px}
 h1{margin:0;font-size:32px;line-height:1.05;color:var(--sun)}
 .stage{position:relative;line-height:0;border:4px solid var(--deep)}
 canvas{width:100%;height:auto;aspect-ratio:564/270;display:block}
-#start{position:absolute;inset:0;width:100%;border:0;background:#0920198c;color:#fff;font:700 clamp(20px,3vw,40px)/1.2 inherit;font-family:inherit;cursor:pointer}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#092019b0;line-height:1.1;text-align:center}
+#menu strong{font-size:clamp(24px,4.5vw,64px);color:var(--sun)}
+#menu .tools{justify-content:center}
+#menu button{font-size:clamp(18px,2vw,28px)}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px 32px;margin-top:12px}
 h2{margin:0 0 6px;font-size:22px;line-height:1.2;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
-h2 span{font-size:17px;font-weight:400;color:var(--sun)}
 .pick{display:flex;flex-wrap:wrap;gap:8px}
 button{font:inherit;color:var(--ink);background:var(--deep);border:3px solid transparent;padding:6px 14px;min-height:44px;cursor:pointer}
 .pick button[aria-pressed=true]{background:var(--c);border-color:var(--ink)}
-#ball[aria-pressed=true]{background:#a83a1c}
+.pick2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pick2 button[aria-pressed=true]{background:#a83a1c;border-color:var(--ink)}
+.moves{margin-top:18px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 32px}
+dt{color:var(--sun)}
+dd{margin:0;color:var(--soft)}
 button:hover{border-color:var(--soft)}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 p{margin:8px 0 0;color:var(--soft)}
@@ -36,27 +43,45 @@ b{color:var(--ink)}
   <header>
     <h1>Law of the Wild</h1>
     <div class="tools">
-      <button type="button" id="ball" aria-pressed="false">Throw in a practice ball</button>
-      <button type="button" id="reset">Start over</button>
+      <button type="button" id="back">Change mode</button>
+      <button type="button" id="reset">Start over (Enter)</button>
     </div>
   </header>
   <div class="stage">
     <canvas id="game" aria-label="The arena with two block fighters"></canvas>
-    <button type="button" id="start">Click here, then move</button>
+    <div id="menu">
+      <strong id="menuTitle">Law of the Wild</strong>
+      <div class="tools">
+        <button type="button" id="alone">Practice alone</button>
+        <button type="button" id="versus">Two players</button>
+      </div>
+    </div>
   </div>
   <div class="players">
     <section>
-      <h2>Player 1 <span id="score0"></span></h2>
+      <h2>Player 1</h2>
       <div class="pick" data-player="0"></div>
-      <p><b>A D</b> run, <b>W</b> jump, <b>S</b> drop or fall fast, <b>F</b> roll</p>
+      <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block</p>
     </section>
     <section>
-      <h2>Player 2 <span id="score1"></span></h2>
+      <h2 id="who2">Player 2</h2>
       <div class="pick" data-player="1"></div>
-      <p><b>← →</b> run, <b>↑</b> jump, <b>↓</b> drop or fall fast, <b>/</b> roll</p>
+      <div class="pick2" id="dummy" hidden></div>
+      <p id="keys2"><b>← →</b> run, <b>↑</b> jump, <b>↓</b> down, <b>/</b> roll<br><b>.</b> light, <b>,</b> heavy, <b>M</b> block (or number pad 1, 2, 3 and 0 to roll)</p>
     </section>
   </div>
-  <p>Jump again in the air, or next to the cliff or the tree to bounce off. Evenfall glides if you hold jump.</p>
+  <section class="moves">
+    <h2>Moves</h2>
+    <dl>
+      <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
+      <div><dt>Chase</dt><dd>jump right after a heavy lands, then light in the air</dd></div>
+      <div><dt>Spike</dt><dd>heavy in the air</dd></div>
+      <div><dt>Big move</dt><dd>down, then forward, then heavy</dd></div>
+      <div><dt>Throw</dt><dd>hold block, press light. Beats blocking</dd></div>
+      <div><dt>Break a block</dt><dd>any heavy or big move</dd></div>
+      <div><dt>Escape a combo</dt><dd>hold a direction. It works better the longer the combo</dd></div>
+    </dl>
+  </section>
 </main>
 <script src="js/sim.js"></script>
 <script src="js/render.js"></script>
