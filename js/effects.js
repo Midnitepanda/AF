@@ -7,16 +7,20 @@
   const { ONE, MOVES, moveOf, timing } = root.Sim, { ID } = root.Attacks, { Sound } = root;
 
   // Every sound, and how many versions of it there are. A different one each time, so nothing sounds like a machine.
-  const HAVE = Object.fromEntries(('hit-light:5 hit-heavy:5 hit-small:4 cut:4 cut-heavy:3 crack:4 spike:1 swing:5 swing-heavy:4 swing-blade:4 block:4 block-heavy:3 parry:2 guard-break:1 armor:2 counter:1 absorb:2 throw:1 slam:2 bounce:2 ko:1 root:1 jump:3 land:4 flap:3 kick-off:2 roll:3 dash:3 dash-magic:2 dive:1 skid:2 crater:2 crater-big:1 rock:3 dig:3 crumble:3 ball-roll:1 world:1 cast:3 cast-big:1 smoke:3 stance:1 charged:1 boom:3 boom-big:1 boom-magic:2 shock:1 beam:2 royal:1 night:1 tornado:1 thunder:2 burn:3 ice:2 heal:1 wild:1 super:1 thread:2 web:2 cocoon:1 struggle:4 free:1 bolt:3 spear:1 build:1 snap:1 feathers:3 knives:2 spin:1 drill:1 shield-throw:2 clang:3 catch:2 whistle:1 growl:3 howl:1 transform:1 bell:1 calm:1 fight:1 victory:1 card:3 menu-move:3 menu-press:2 not-yet:2').split(' ').map((q) => { const [name, n] = q.split(':'); return [name, Number(n)]; }));
+  const HAVE = Object.fromEntries(('hit-light:5 hit-heavy:5 hit-small:4 cut:4 cut-heavy:3 crack:4 spike:1 swing:5 swing-heavy:4 swing-blade:4 block:4 block-heavy:3 parry:2 guard-break:1 armor:2 counter:1 absorb:2 throw:1 slam:2 bounce:2 ko:1 root:1 jump:3 land:4 flap:3 kick-off:2 roll:3 dash:3 dash-magic:2 dive:1 skid:2 crater:2 crater-big:1 rock:3 dig:3 crumble:3 ball-roll:1 world:1 cast:3 cast-big:1 smoke:3 stance:1 charged:1 boom:3 boom-big:1 boom-magic:2 shock:1 beam:2 royal:1 night:1 tornado:1 thunder:2 burn:3 ice:2 heal:1 wild:1 super:1 thread:2 web:2 cocoon:1 struggle:4 free:1 bolt:3 spear:1 build:1 snap:1 feathers:3 knives:2 spin:1 drill:1 shield-throw:2 clang:3 catch:2 whistle:1 growl:3 howl:1 transform:1 bell:1 calm:1 fight:1 victory:1 card:3 menu-move:3 menu-press:2 staff:4 tongue:3 tongue-stick:3 slurp:2 croak:3 croak-big:1 squelch:3 splash:3 splash-big:2 plop:3 boing:2 sprout:1 gulp:2 spit:2 munch:2 wave:1 not-yet:2').split(' ').map((q) => { const [name, n] = q.split(':'); return [name, Number(n)]; }));
 
   // What a fighter hits with. Someone new gets a body like everyone else's until they're added here.
+  // own: attacks that sound different from the rest, [what you hear when they hit, what you hear in the air], as [sound, how loud, pitch].
   // pitch: bigger animals sound lower. edge: what you hear on top of the punch. swing: what their attacks sound like in the air.
+  const TONGUE = [['tongue-stick', 0.9], ['tongue', 0.9]], KICK = [['tongue-stick', 0.5, 0.8], null];
+  const BOG = { side: TONGUE, throw: TONGUE, light3: [['splash', 0.7, 1.3], null], heavyup: [['splash', 0.6], ['splash', 0.8, 1.1]], down: KICK, heavyside: KICK, airside: KICK, airback: KICK, airdown: KICK, airheavyside: KICK, airheavyup: KICK, big: KICK };
   const BODY = {
     victor: { pitch: 0.92, edge: 'cut', swing: 'swing-blade' },
     evenfall: { pitch: 1.12, edge: 'cut', swing: 'feathers' },
     defeater: { pitch: 0.85, edge: 'crack' },
     narendra: { pitch: 1.06, edge: 'crack' },
     wiggles: { pitch: 1, edge: 'cut', swing: 'swing-blade' },
+    bogwick: { pitch: 1.05, edge: 'staff', own: BOG },
   };
   const bodyOf = (kind) => BODY[kind] || { pitch: 1 };
 
@@ -33,7 +37,7 @@
     cocoon: () => ['cocoon', 1], mash: () => ['struggle', 0.8], free: () => ['free', 1],
     wild: () => ['wild', 1], super: () => ['super', 1], calm: () => ['calm', 0.9],
     cooling: () => ['not-yet', 0.7], empty: () => ['not-yet', 0.7],
-    crumble: (e) => (e.thing === 'ice' ? ['ice', 0.9] : e.thing === 'web' || e.thing === 'hook' ? ['free', 0.6, 1.2] : e.thing === 'nest' ? ['snap', 0.8] : e.thing === 'shield' ? ['clang', 0.9] : e.thing === 'dung' ? ['crumble', 1] : ['crumble', 0.6, 1.3]),
+    crumble: (e) => (e.thing === 'ice' ? ['ice', 0.9] : e.thing === 'web' || e.thing === 'hook' ? ['free', 0.6, 1.2] : e.thing === 'nest' ? ['snap', 0.8] : e.thing === 'shield' ? ['clang', 0.9] : e.thing === 'dung' ? ['crumble', 1] : e.thing === 'pad' ? ['squelch', 0.7] : e.thing === 'fly' || e.thing === 'tad' ? ['plop', 0.8, 1.2] : e.thing === 'glob' ? null : ['crumble', 0.6, 1.3]),
     knock: () => [['hit-heavy', 0.7], ['crumble', 0.5]], pickup: () => ['dig', 0.7],
     ko: () => ['ko', 1], fight: () => ['fight', 0.9], card: () => ['card', 1], skip: () => ['card', 0.6, 0.85],
   };
@@ -48,6 +52,10 @@
     throw: () => ['shield-throw', 1], whistle: () => ['whistle', 0.7], catch: () => ['catch', 1], clang: () => ['clang', 0.9], skid: () => ['skid', 0.9],
     kickoff: () => [['clang', 1, 1.1], ['jump', 0.8]], scoop: () => ['dig', 0.8], under: () => ['dig', 1, 0.8], burst: () => ['crater', 1, 1.05],
     howl: () => ['howl', 1], bell: () => ['bell', 0.9], transform: () => ['transform', 1],
+    lick: () => ['tongue', 1], stick: () => ['tongue-stick', 1], slurp: () => ['slurp', 1], spring: () => [['croak', 0.7], ['jump', 1]], letgo: () => ['swing-heavy', 0.7, 1.2],
+    splat: () => ['squelch', 1], slip: () => ['squelch', 0.9, 1.2], puffed: () => ['croak', 1, 0.75], splash: (e) => (e.big > 24 ? ['splash-big', 1] : [['splash', 1], ['crater', 0.4]]), wet: (e) => (e.big ? ['splash-big', 0.8, 1.15] : ['splash', 0.8]),
+    sprout: () => ['sprout', 1], boing: () => ['boing', 1], plop: () => ['plop', 1], gulp: (e) => (e.big ? [['slurp', 0.6], ['gulp', 1]] : ['gulp', 0.8, 1.1]), spit: (e) => (e.big ? [['spit', 1, 0.8], ['splash', 0.7]] : ['spit', 0.9]),
+    flood: () => [['croak-big', 1], ['wave', 1]], yum: () => ['munch', 0.8, 1.15], chomp: () => ['munch', 1, 0.85], pop: () => ['plop', 1, 1.3], toxin: () => [['burn', 1], ['squelch', 0.5]],
   };
   const CAST = {
     ballista: (e) => (e.big ? ['spear', 1] : ['bolt', 1]), web: () => ['web', 1], nest: () => ['build', 1], kunai: () => ['knives', 1],
@@ -56,12 +64,12 @@
   // Things that show up by themselves, at this age: [age, sound, how loud]
   const APPEARS = {
     boom: [1, (o) => (o.big ? 'boom-big' : o.tint ? 'boom-magic' : 'boom'), 1], beam: [17, () => 'beam', 0.9], tornado: [1, () => 'tornado', 0.9], night: [1, () => 'night', 1],
-    world: [1, () => 'world', 1], crescent: [1, () => 'dash-magic', 0.7], hook: [1, () => 'thread', 0.8], bark: [1, (o) => (o.big ? null : 'growl'), 0.7], grove: [2, () => 'rock', 0.6], comet: [50, () => 'dive', 1],
+    world: [1, () => 'world', 1], crescent: [1, () => 'dash-magic', 0.7], hook: [1, () => 'thread', 0.8], bark: [1, (o) => (o.big ? null : 'growl'), 0.7], grove: [2, () => 'rock', 0.6], comet: [50, () => 'dive', 1], wave: [1, () => 'splash-big', 0.7], tad: [1, () => 'plop', 0.7],
   };
-  // Moments in a special that nothing else tells about: [step, sound, how loud]
+  // Moments in a special that nothing else tells about: [step, sound, how loud, pitch, in which stage]
   const MOMENTS = {
     cyclone: [5, 'spin', 1], roller: [6, 'ball-roll', 1], drill: [5, 'drill', 0.9], meteor: [8, 'dive', 1], crash: [7, 'dive', 1], nosedive: [8, 'dive', 0.9], lift: [6, 'thread', 0.8],
-    royal: [25, 'royal', 1], bite: [2, 'growl', 0.9], pounce: [3, 'growl', 1, 0.85], fang: [4, 'swing-blade', 1, 0.85], hundred: [96, 'dive', 1], recall: [1, 'swing', 0.5], geyser: [3, 'swing-heavy', 0.8], answer: [4, 'swing-blade', 1, 0.8],
+    royal: [25, 'royal', 1], bite: [2, 'growl', 0.9], pounce: [3, 'growl', 1, 0.85], fang: [4, 'swing-blade', 1, 0.85], hundred: [96, 'dive', 1, 1, 1], cannon: [5, 'dive', 0.9, 1.1, 1], recall: [1, 'swing', 0.5], geyser: [3, 'swing-heavy', 0.8], answer: [4, 'swing-blade', 1, 0.8],
   };
 
   // ---- Playing ----
@@ -98,9 +106,12 @@
     const from = s.players[1 - e.player], me = bodyOf(from.kind), m = e.move && MOVES[e.move], climb = 1 + Math.min(e.combo || 0, 12) * 0.012;
     if (e.multi) { play('hit-small', 0.8, climb, sideOf(e.x)); if (me.edge && !e.thing) play(me.edge, 0.4, 1.1, sideOf(e.x)); return; }
     play(e.hard ? 'hit-heavy' : 'hit-light', e.hard ? 1 : 0.9, climb / bodyOf(s.players[e.player].kind).pitch ** 0.5 * me.pitch, sideOf(e.x));
-    if (me.edge && !e.thing) play(me.edge === 'cut' && e.hard ? 'cut-heavy' : me.edge, e.hard ? 0.8 : 0.65, 1, sideOf(e.x));
+    const own = ownOf(from.kind, m, 0);
+    if (own && !e.thing) all(own, e.x); else if (me.edge && !e.thing && !(me.own && m && m.special)) play(me.edge === 'cut' && e.hard ? 'cut-heavy' : me.edge, e.hard ? 0.8 : 0.65, 1, sideOf(e.x));
     if (m && m.push && m.push[1] < 0) play('spike', 0.9, 1, sideOf(e.x));
   }
+  // Attacks that have a sound of their own: when 0 it hits, 1 it goes through the air. undefined: like the rest
+  const ownOf = (kind, m, when) => { const own = bodyOf(kind).own; return m && own && own[m.id] ? own[m.id][when] : undefined; };
   // Everything that happened in a step, right after render.js has drawn it
   function react(events, s) {
     for (const e of events) {
@@ -121,13 +132,15 @@
       if (!m || was.done) return;
       if (m.special) {
         const q = MOMENTS[m.id];
-        if (q && p.time >= q[0] && (m.id !== 'hundred' || p.stage === 1)) { was.done = 1; play(q[1], q[2], q[3] || 1, sideOf(p.x)); }
+        if (q && p.time >= q[0] && (q[4] === undefined || p.stage === q[4])) { was.done = 1; play(q[1], q[2], q[3] || 1, sideOf(p.x)); }
         return;
       }
       // The air is loudest just before the attack can hit.
       const heavy = !m.light, me = bodyOf(p.kind);
       if (p.time < timing(p.kind, moveOf(p.kind, p.move), p.quick).start - (heavy ? 6 : 4)) return;
       was.done = 1;
+      const own = ownOf(p.kind, m, 1);
+      if (own) { all(own, p.x); if (!heavy) return; }
       if (p.move === ID.throw) { play('swing', 0.6, 0.85, sideOf(p.x)); return; }
       play(heavy ? 'swing-heavy' : 'swing', heavy ? 1 : 0.9, me.pitch, sideOf(p.x));
       if (me.swing) play(me.swing, heavy ? 0.75 : 0.5, heavy ? 0.85 : 1, sideOf(p.x));
