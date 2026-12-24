@@ -294,6 +294,7 @@ td{color:#e9dfc4;text-transform:none}
     </section>
   </div>
   <section id="setup" class="panel" hidden>
+    <div class="rules"><div class="wide"><h3>Fight against</h3><div class="pick2" id="foe"></div></div></div>
     <div class="versus with">
       <div><h3>Player 1 plays with</h3><div class="pick2" id="seat0"></div></div>
       <div><h3>Player 2 plays with</h3><div class="pick2" id="seat1"></div></div>
@@ -481,7 +482,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);

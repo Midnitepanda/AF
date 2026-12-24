@@ -8,13 +8,13 @@
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
   const HINTS = {
-    local: 'Fight a friend on this computer, or practice alone.',
+    local: 'Fight a friend on this computer, fight a bot, or practice alone.',
     online: 'Fight friends on other computers. With three or more, play a tournament.',
     options: 'Change music, sounds, keys, controllers and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',
     skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
-    setup: 'Choose the rules, then start. After that you pick your fighters.',
+    setup: 'Choose the rules, then start. After that you pick the fighters.',
     bye: '',
   };
   const TITLES = { home: 'Main menu', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', bye: 'Goodbye' };
