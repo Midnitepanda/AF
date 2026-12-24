@@ -133,6 +133,8 @@
   reset();
   Render.loadAll().then((art) => {
     view = Render.create($('game'), art); view.wear([skin, 0], ['', '']);
+    const fit = () => view.size($('stage').clientWidth, $('stage').clientHeight);
+    fit(); addEventListener('resize', fit);
     let last = performance.now(), owed = 0;
     const still = /still/.test(location.hash);
     function frame(now) {

@@ -16,9 +16,9 @@ header div{display:flex;flex-wrap:wrap;gap:0 24px;align-items:baseline;padding-b
 h1{margin:0;font-weight:400;font-size:44px;line-height:1.05;color:var(--gold)}
 header p{margin:0;color:#dfe6ff}
 main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:16px;padding-block:16px 32px;align-items:start}
-.stage{position:relative;border:5px solid var(--edge);line-height:0;outline:0}
-canvas{display:block;width:100%;height:auto;aspect-ratio:564/270}
-#told{position:absolute;left:0;right:0;bottom:17%;margin:auto;width:fit-content;max-width:90%;padding:6px 18px 8px;background:var(--navy);border:4px solid var(--edge);font-size:clamp(18px,2.2vw,30px);line-height:1.1;text-align:center}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border:5px solid var(--edge);line-height:0;outline:0}
+canvas{display:block;width:100%;height:100%}
+#told{position:absolute;left:0;right:0;top:15%;margin:auto;width:fit-content;max-width:90%;padding:6px 18px 8px;background:var(--navy);border:4px solid var(--edge);font-size:clamp(18px,2.2vw,30px);line-height:1.1;text-align:center}
 [hidden]{display:none!important}
 button{font:inherit;line-height:1;min-height:44px;color:var(--ink);background:#214629;border:3px solid var(--edge);box-shadow:inset 0 3px #4c8052;padding:6px 14px;cursor:pointer}
 button:hover{background:#2f6039}
@@ -43,7 +43,7 @@ kbd{font:700 16px ui-monospace,Consolas,Menlo,monospace;color:var(--edge);backgr
 </style>
 </head>
 <body>
-<header><div><h1>Mr. Wiggles' yard</h1><p>Click a move to watch him do it, or play him yourself. He isn't in the game yet.</p></div></header>
+<header><div><h1>Mr. Wiggles' yard</h1><p>Click a move to watch him do it, or play him yourself.</p></div></header>
 <main>
   <section>
     <div class="stage" id="stage" tabindex="0"><canvas id="game" aria-label="The arena"></canvas><div id="told" hidden></div></div>

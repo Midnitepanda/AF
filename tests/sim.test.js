@@ -409,3 +409,37 @@ test('every fighter has an animation for every move, and no pose is ever broken'
     }
   }
 });
+
+test('either player can pause, the fight stands still, and only that player goes on', () => {
+  for (const who of [0, 1]) {
+    const s = Sim.create(['victor', 'evenfall'], { seed: 1 }), press = (i, key = Sim.PAUSE) => Sim.step(s, i ? [0, key] : [key, 0]);
+    const wait = (n) => { for (let k = 0; k < n; k++) Sim.step(s, [0, 0]); };
+    while (s.phase !== 1) wait(1);
+    wait(20);
+    const fight = () => { const { paused, back, pausing, ...rest } = s; return JSON.stringify(rest); }, before = fight();
+    for (let k = 0; k < 30; k++) press(who); // held down: still one press
+    assert.strictEqual(s.paused, who + 1);
+    for (const key of Object.values(IN)) { press(0, key); press(1, key); }
+    wait(100); press(1 - who); wait(2);
+    assert.strictEqual(s.paused, who + 1, 'the other player can not go on');
+    press(who);
+    assert.strictEqual(s.paused, 0);
+    assert.strictEqual(s.back, Sim.BACK);
+    wait(Sim.BACK);
+    assert.strictEqual(fight(), before, 'nothing moved, also not while everyone gets ready');
+    wait(1);
+    assert.notStrictEqual(fight(), before);
+  }
+});
+test('pausing again while everyone gets ready works, practice goes on at once, and a finished match can not be paused', () => {
+  const s = Sim.create(['victor', 'evenfall'], { seed: 1 }), p = Sim.create(['victor', 'evenfall'], { practice: true }), tap = (q, keys) => { Sim.step(q, keys); Sim.step(q, [0, 0]); };
+  tap(s, [Sim.PAUSE, 0]); tap(s, [Sim.PAUSE, 0]);
+  assert.ok(s.back > 0);
+  tap(s, [0, Sim.PAUSE]);
+  assert.deepStrictEqual([s.paused, s.back], [2, 0]);
+  tap(p, [Sim.PAUSE, 0]); assert.strictEqual(p.paused, 1);
+  tap(p, [Sim.PAUSE, 0]); assert.deepStrictEqual([p.paused, p.back], [0, 0]);
+  const end = Sim.create(['victor', 'evenfall'], { seed: 1 });
+  end.phase = 3; tap(end, [Sim.PAUSE, 0]);
+  assert.strictEqual(end.paused, 0);
+});

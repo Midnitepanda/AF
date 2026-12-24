@@ -439,7 +439,7 @@
     $('copy').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText($('roomLink').value); $('copy').textContent = 'Copied!'; } catch (e) { $('roomLink').select(); $('copy').textContent = 'Press Ctrl+C to copy'; }
     });
-    $('ready').addEventListener('click', () => ready(!me.ready));
+    $('ready').addEventListener('click', () => { if (!me.ready) game.full(); ready(!me.ready); });
     $('cupGo').addEventListener('click', cup);
     $('cupEnd').addEventListener('click', () => {
       if (!host || !all || !all.cup) return;

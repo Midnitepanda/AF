@@ -8,12 +8,12 @@
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
   const HINTS = {
-    local: 'Fight a friend on this keyboard, or practice alone.',
+    local: 'Fight a friend on this computer, or practice alone.',
     online: 'Fight friends on other computers. With three or more, play a tournament.',
-    options: 'Change your keys, the screen shake, the soft light and more.',
+    options: 'Change your keys, controllers, light and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',
-    skins: 'A and D change the skin, Q and E change the fighter.',
+    skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
     setup: 'Choose your fighters and the rules, then start.',
     bye: '',
   };
@@ -30,8 +30,7 @@
     return `url(${c.toDataURL()})`;
   }
   // The slanted bar from Alex's drawing. The edges go up in steps, because they are pixels too.
-  const BW = 168, BH = 18, SLANT = 28;
-  function bar({ fill, top, low, accent }) {
+  function bar(BW, BH, SLANT, { fill, top, low, accent }) {
     return picture(BW, BH, (x, y) => {
       const off = Math.round((SLANT * y) / (BH - 1)), a = SLANT - off, b = BW - 1 - off; // this row goes from a to b
       if (x < a || x > b) return null;
@@ -50,13 +49,36 @@
     });
   }
 
+  // A list of slanted buttons: one is always chosen, by pointing at it or with keys.
+  function list(nav, chosen) {
+    const all = [...nav.querySelectorAll('button')], seen = () => all.filter((b) => !b.hidden);
+    let now = all[0];
+    function choose(b, focus) {
+      now = b;
+      for (const q of all) q.classList.toggle('on', q === b);
+      chosen(b);
+      if (focus) b.focus({ preventScroll: true });
+    }
+    for (const b of all) {
+      b.addEventListener('pointermove', (e) => { if (b !== now && (e.movementX || e.movementY)) choose(b); }); // only a mouse that really moves
+      b.addEventListener('focus', () => { if (b !== now) choose(b); });
+    }
+    return {
+      get now() { return now; },
+      first() { choose(seen()[0]); },
+      again() { choose(now); },
+      move(d) { const s = seen(); choose(s[(s.indexOf(now) + d + s.length) % s.length], true); },
+      press() { if (now.hidden) choose(seen()[0]); else now.click(); },
+    };
+  }
+
   // game: go(name) opens something, worn(kind, skin) hears about a new skin.
   function create(game) {
     const css = document.documentElement.style, forest = Forest.create($('forest'));
-    const buttons = [...document.querySelectorAll('#buttons button')];
-    let P = 0, where = 'home', at = 0, still = false;
-    css.setProperty('--slab', bar({ fill: '#214629', top: '#4c8052', low: '#183520' }));
-    css.setProperty('--slab-on', bar({ fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' }));
+    let P = 0, where = 'home', still = false;
+    const green = { fill: '#214629', top: '#4c8052', low: '#183520' }, bright = { fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' };
+    css.setProperty('--slab', bar(168, 18, 28, green)); css.setProperty('--slab-on', bar(168, 18, 28, bright));
+    css.setProperty('--slim', bar(104, 15, 22, green)); css.setProperty('--slim-on', bar(104, 15, 22, bright));
     const arrow = (color) => picture(7, 9, (x, y) => (x > 6 - Math.abs(y - 4) * 1.5 ? null : color));
     css.setProperty('--arrow', arrow('#f3f1e2')); css.setProperty('--arrow-on', arrow('#df8a2c'));
     css.setProperty('--crate', box(118, 122, 12, { fill: '#4a3220', top: '#7a5835', low: '#38251a' }));
@@ -70,18 +92,9 @@
     }
 
     // ---- The five buttons ----
-    function select(n, focus) {
-      at = (n + buttons.length) % buttons.length;
-      buttons.forEach((b, i) => b.classList.toggle('on', i === at));
-      hint(buttons[at].dataset.go);
-      if (focus) buttons[at].focus();
-    }
     const hint = (id) => { $('hint').textContent = HINTS[id] || ''; };
-    buttons.forEach((b, i) => {
-      b.addEventListener('pointerenter', () => select(i));
-      b.addEventListener('focus', () => select(i));
-      b.addEventListener('click', () => { b.blur(); game.go(b.dataset.go); });
-    });
+    const buttons = list($('buttons'), (b) => hint(b.dataset.go));
+    $('buttons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { b.blur(); game.go(b.dataset.go); } });
 
     // ---- Skins ----
     const worn = Object.fromEntries(KINDS.map((k) => [k, 0]));
@@ -103,7 +116,7 @@
     function turnFighter(d) { kind = KINDS[(KINDS.indexOf(kind) + d + KINDS.length) % KINDS.length]; save('law-shown', kind); p = null; tell(); hint('skins'); }
     document.querySelectorAll('#skins button').forEach((b) => b.addEventListener('click', () => (b.dataset.turn === 'skin' ? turnSkin : turnFighter)(Number(b.dataset.d))));
     $('skins').addEventListener('pointerenter', () => hint('skins'));
-    $('skins').addEventListener('pointerleave', () => hint(buttons[at].dataset.go));
+    $('skins').addEventListener('pointerleave', () => buttons.again());
 
     const SHOW = [M.L2, M.DOWN]; // now and then they show an attack: the ones that stay inside the box
     function act() { // one step of the fighter in the box
@@ -150,26 +163,29 @@
       $('where').textContent = TITLES[name];
       for (const id of ['mainMenu', 'setup', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
       $('toHome').hidden = name === 'home'; hint(name);
-      if (name === 'home') select(at, false);
+      if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
     }
+    // What the five buttons and the skins do with keys, and with a controller
+    const DOES = {
+      up: () => buttons.move(-1), down: () => buttons.move(1), left: () => turnSkin(-1), right: () => turnSkin(1),
+      before: () => turnFighter(-1), after: () => turnFighter(1), yes: () => buttons.press(),
+    };
+    const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'before', KeyE: 'after', Enter: 'yes' };
     addEventListener('keydown', (e) => {
       if (!where || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
       if (e.code === 'Escape' && where !== 'home') { game.go('home'); return; }
       if (where !== 'home') return;
-      const does = {
-        ArrowUp: () => select(at - 1, true), KeyW: () => select(at - 1, true), ArrowDown: () => select(at + 1, true), KeyS: () => select(at + 1, true),
-        ArrowLeft: () => turnSkin(-1), KeyA: () => turnSkin(-1), ArrowRight: () => turnSkin(1), KeyD: () => turnSkin(1), KeyQ: () => turnFighter(-1), KeyE: () => turnFighter(1),
-        Enter: e.target.closest('button') ? null : () => game.go(buttons[at].dataset.go),
-      }[e.code];
-      if (does) { e.preventDefault(); does(); }
+      if (!KEYS[e.code] || (e.code === 'Enter' && e.target.closest('button'))) return;
+      e.preventDefault(); DOES[KEYS[e.code]]();
     });
-    addEventListener('resize', () => { if (where) size(); });
-    size(); tell(); select(0);
+    addEventListener('resize', size);
+    size(); tell(); buttons.first();
 
     let owed = 0, last = 0, time = 0;
     return {
       show, worn, wear, cleanName, save, load,
+      press(what) { if (DOES[what]) DOES[what](); },
       get where() { return where; },
       get name() { return cleanName(field.value); },
       set still(on) { still = on; },
@@ -185,5 +201,5 @@
       },
     };
   }
-  root.Menu = { create, cleanName };
+  root.Menu = { create, list, cleanName };
 })(self);
