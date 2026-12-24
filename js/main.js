@@ -37,9 +37,9 @@
       'vanish and cut from every side, then drop from the sky',
     ],
     evenfall: [
-      'hold it to fly the orb yourself with the arrows, let go to blow it up',
-      '5 feathers stop in the air, then all dart at them',
-      'a tornado that lifts you and traps them',
+      'hold it to fly the orb yourself with the arrows, let go to blow it up. It takes a mine it touches along, and that goes off too if the orb hits',
+      '5 feathers stop in the air, then all dart at them. Each one that flies through a mine becomes two',
+      'a tornado that lifts you and traps them, and throws your mines up into the air',
       'a mine that launches whoever touches it, up to 3, on the ground or in the air. It also goes off when they hit it',
       'warp to the mine nearest them. It blows up, and so does the spot you left. With no mine, blink the way you hold',
       'night falls: every mine goes off and moonbeams hunt them while you keep fighting',

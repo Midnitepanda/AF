@@ -528,6 +528,24 @@
     const blast = (k) => boom(k, k.o.x, k.o.y, { damage: k.me.c_store ? 36 : 74, w: 26, h: 30, tint: 1, up: 1 }); // a rune mine
     // Is this Narendra pulling someone in on his silk line right now?
     function pullTo(k, x, y) { const { o, me } = k; me.stage = 2; me.time = 0; me.tx = clamp(x, 20 * ONE, 505 * ONE); me.ty = Math.min(y, (MAP.ground - 20) * ONE); o.life = o.age; k.fx('thread'); }
+    // Evenfall's spells change the mines they touch: Updraft throws them up, a steered Moon orb takes one along (and sets it off if the orb hits), and feathers split on them.
+    const meet = (a, b) => Math.abs(a.x - b.x) <= (a.w + b.w) * ONE && Math.abs(a.y - b.y) <= (a.h + b.h) * ONE;
+    const spells = (k, type) => k.s.things.filter((q) => q.type === type && q.maker === k.o.maker);
+    function driftRune(k) {
+      const { o } = k, orb = spells(k, 'moon').find((q) => q.steer && spells(k, 'rune').find((r) => meet(r, q)) === o); // one mine for each orb
+      if (orb) {
+        if (!o.held) { o.held = 1; k.fx('woke'); }
+        o.vx = div(orb.x - o.x, 3); o.vy = div(orb.y - o.y, 3);
+      } else {
+        if (o.held) { o.held = 0; o.vx = 0; o.vy = 0; o.time = 6; } // time: how long the mine waits to see if the orb hit
+        if (o.time) { o.time--; if (k.foe.stun && Math.abs(k.foe.x - o.x) < 50 * ONE && Math.abs(mid(k.foe) - o.y) < 50 * ONE) o.life = o.age; }
+        if (!o.vy && spells(k, 'tornado').some((q) => q.age > 1 && meet(o, q))) { o.vy = -px(8); k.fx('woke'); }
+        o.vy = toward(o.vy, 0, px(0.3));
+      }
+      if (!o.vx && !o.vy) return;
+      const x = inside(o.x + o.vx), y = clamp(o.y + o.vy, (MAP.ceiling + 14) * ONE, (MAP.ground - 10) * ONE);
+      o.vx = x - o.x; o.vy = y === o.y + o.vy ? o.vy : 0; o.x = x; o.y = y;
+    }
     const reeling = (p) => p.move > 0 && p.stage === 1 && K.moveOf(p.kind, p.move).id === 'line';
     const THINGS = {
       clone: {
@@ -605,12 +623,16 @@
         onEnd(k) { boom(k, k.o.x, k.o.y, { damage: k.o.side < 0 ? 50 : 78, w: 31, h: 31, tint: 1 }); },
       },
       feather: {
-        w: 6, h: 4, life: 120, most: 10, clash: 1, hit: { damage: 14, stun: 20, push: [1, 2.6], multi: 1 },
+        w: 6, h: 4, life: 120, most: 20, clash: 1, hit: { damage: 14, stun: 20, push: [1, 2.6], multi: 1 },
         step(k) {
           const { o, foe } = k, wait = 34 + o.slot * 4;
           if (o.age < 22) { o.vx -= div(o.vx, 9); o.vy -= div(o.vy, 9); }
           else if (o.age < wait) { o.vx = 0; o.vy = 0; }
           else if (o.age === wait) [o.vx, o.vy] = toward2(foe.x - o.x, mid(foe) - o.y, px(9));
+          // act: it already split on a mine, or came out of one
+          if (!o.act && spells(k, 'rune').some((q) => q.age >= 30 && meet(o, q))) {
+            o.act = 1; k.spawn('feather', o.x, o.y + (o.slot & 1 ? -9 : 9) * ONE, { vx: o.vx, vy: o.vy, slot: o.slot, age: o.age, act: 1 }); k.fx('woke');
+          }
           fly(k);
           if (o.age > wait && offMap(k)) o.life = o.age;
         },
@@ -633,6 +655,7 @@
           const { o, me, foe } = k;
           if (o.burst) o.life = o.age;
           if (o.zap) o.zap--;
+          driftRune(k);
           // Tripwire: a line of light to the next mine. It fizzles out half the time, which is the moment to get through.
           if (!me.c_wire || !K.wireOn(k.s.frame) || o.zap || !k.live || o.age < 30) return;
           const next = k.s.things.slice(k.s.things.indexOf(o) + 1).find((q) => q.type === 'rune' && q.maker === o.maker && q.age >= 30);

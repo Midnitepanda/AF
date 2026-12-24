@@ -69,6 +69,7 @@
   Object.assign(FX, {
     poof: () => ['pop', 0.8, 1.2], swat: () => [['paw', 0.9, 1.25], ['swing-heavy', 0.6, 1.1]], smash: (e) => LANDS[e.act | 0], planted: () => ['dig', 0.7, 1.2], singe: () => ['burn', 0.5, 1.3],
     pounce: () => [['meow', 0.6, 1.25], ['dash', 0.9]], missed: () => ['bap', 0.7], spook: () => [['hiss', 1], ['jump', 0.8]], ripe: () => ['charged', 0.6, 1.2],
+    woke: () => ['cast', 0.7, 1.4],
     dream: () => ['dream', 0.9], asleep: () => [['dream', 1, 0.8], ['purr', 0.8]], popped: () => ['plop', 0.9, 1.4],
     unfold: () => ['cardboard', 0.9], hop: () => ['cardboard', 0.8, 1.2], surprise: () => [['cardboard', 1, 0.9], ['meow', 0.7, 1.15]], mail: () => ['cardboard', 0.8, 1.35], torn: () => ['cardboard', 0.8, 0.8],
     awake: () => [['meow-big', 1], ['boom-magic', 0.7]], slam: () => [['crater-big', 1], ['paw', 1, 0.7]],
