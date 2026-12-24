@@ -40,7 +40,9 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/wiggles.js`: Mr. Wiggles' specials and what his cards add. `js/wiggles-art.js`: their effects.
 - `js/bogwick.js`: Bogwick's specials and what his cards add. `js/bogwick-art.js`: their effects.
 - `js/tribbles.js`: Tribbles' specials and what his cards add. `js/tribbles-art.js`: their effects.
-- `yard.html` and `js/yard.js`: a page to try these three in.
+- `js/fox.js`: Saffron's masks, specials and what her cards add. `js/fox-art.js`: their effects.
+- `js/crow.js`: Omen's specials and what his cards add. `js/crow-art.js`: their effects.
+- `yard.html` and `js/yard.js`: a page to try these five in.
 - `js/rigs.js`: the fighters, cut into body parts that can move.
 - `js/poses-*.js`: each fighter's animations, one entry for every move. Change these to change how a move looks.
 - `js/puppet.js`: draws a fighter in a pose, as pixels.

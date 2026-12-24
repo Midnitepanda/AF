@@ -139,6 +139,7 @@
         b.left = (f.x - pad) * P + 'px'; b.top = (f.y - high) * P + 'px'; b.width = (w + SLANT) * P + 'px'; b.height = high * P + 'px';
         b.clipPath = `polygon(${(100 * SLANT) / (w + SLANT)}% 0,100% 0,${(100 * w) / (w + SLANT)}% 100%,0 100%)`;
         f.name.style.left = (f.x - pad + 1 + w / 2) * P + 'px'; f.name.style.top = (f.y - PLATE + 3) * P + 'px';
+        f.name.style.transform = `translateX(-50%) scaleX(${Math.min(1, ((w - 3) * P) / (f.name.offsetWidth || 1))})`; // long names stay on their own plate
       }
       seats.forEach(place);
     }

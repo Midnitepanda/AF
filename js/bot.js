@@ -102,7 +102,28 @@
     box: { when: (c) => (c.gap > 120 && mine(c, 'box').length < 2 ? 1.2 : 0) },
     mail: { when: (c) => (mine(c, 'box').some((o) => close(o, c.foe, 60) && Math.abs(o.x - c.p.x) > 40 * ONE) ? 6 : 0) },
 
+    mask: { when: (c) => (c.gap > 30 && c.gap < 130 && Math.abs(c.dy) < 30 ? 3.5 : 0) },
+    dance: { far: 90, combo: 1, when: (c) => (flat(c, 24) && c.gap < 90 ? 4 : 0), run: (c, t) => c.to | (t > 4 && c.p.landed ? c.beat(SPECIAL, 3) : 0) },
+    charge: { far: 130, when: (c) => (flat(c, 24) && c.gap > 15 && c.gap < 110 ? 4 : 0) },
+    drift: { far: 140, when: (c) => (flat(c, 24) && c.gap > 5 && c.gap < 100 ? 4 : 0) },
+    flip: { combo: 1, when: (c) => (c.gap < 14 && c.dy > -5 && c.dy < 60 ? 3.5 : 0) },
+    uproot: { combo: 1, when: (c) => (c.gap < 26 && c.dy > -5 && c.dy < 70 ? 3.5 : 0) },
+    waft: { when: (c) => (c.danger || c.gap < 40 && c.dy > 50 ? 3 : 0), run: (c) => c.to },
+    flames: { when: (c) => (c.gap > 50 ? 4 : 0) },
+    stomper: { when: (c) => (flat(c, 20) && c.gap < 70 ? 3.5 : 0) },
+    sink: { when: (c) => (c.gap > 40 ? 3.5 : 0) },
+    pocket: { combo: 1, when: (c) => (flat(c, 16) && c.gap < 26 ? 3 : 0) },
+
+    letter: { combo: 1, when: (c) => (c.gap > 20 && Math.abs(c.dy) < 26 + c.gap * 0.3 ? 5 : 0), run: (c, t) => (t > 10 || flat(c, 20) ? 0 : c.dy > 0 ? JUMP : DOWN) },
+    unseal: { when: (c) => (c.foe.stun && c.gap < 60 ? 3 : 0) },
+    murder: { far: 160, when: (c) => (c.gap > 20 && c.gap < 140 ? 3 : 0), run: (c) => c.to | (c.dy > 20 ? JUMP : c.dy < -20 ? DOWN : 0) },
+    airmail: { when: (c) => (c.danger || c.dy > 60 ? 2.5 : 0), run: (c, t) => (c.p.stage || t > 20 && c.across < 20 && c.dy < -20 ? 0 : SPECIAL | c.to) },
+    appoint: { combo: 1, when: (c) => (c.gap > 10 && c.gap < 70 ? 3.5 : 0) },
+    postpone: { when: (c) => (c.danger || c.shot ? 5 : 0) },
+
     // The supers
+    masque: { when: () => 1 },
+    notice: { when: () => 1 },
     hundred: { when: (c) => (Math.abs(c.dy) < 34 && c.gap < 130 ? 1 : 0) },
     nightfall: { when: () => 1 },
     world: { when: (c) => (c.dy < 60 ? 1 : 0) },
@@ -115,7 +136,7 @@
   // Things that lie in wait. Everything else that can hurt is a shot.
   const TRAPS = new Set(['rune', 'web', 'bramble', 'grove', 'hole', 'slime', 'slop', 'box']);
   // Fighters who like to keep away, and how far
-  const FAR = { evenfall: 110, narendra: 120, tribbles: 90 };
+  const FAR = { evenfall: 110, narendra: 120, tribbles: 90, crow: 100 };
 
   // random: a function that gives numbers from 0 to 1. Pass your own to get the same fight every time.
   function create({ level = 1, me: i = 1, random = Math.random } = {}) {

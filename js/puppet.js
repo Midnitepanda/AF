@@ -16,8 +16,8 @@
   // plant: 1 when Narendra's feet hold on to the ground as he walks. aim: 1 when he turns to point the ballista.
   // disc: the rune platform under Evenfall. held, grip and mouth: whether Mr. Wiggles has his shield, and the sword in his paw or his teeth.
   // knight and wolf: Mr. Wiggles as himself, and under the full moon. orb: the water in Bogwick's hand; grip is also his staff.
-  const PARAMS = { wings: 0, bladeF: 0, bladeB: 0, loaded: 1, pull: 1, plant: 0, aim: 0, disc: 0, held: 1, grip: 1, mouth: 0, knight: 1, wolf: 0, orb: 0, awake: 0, ride: 1 };
-  // awake: Tribbles' eyes. ride: his cushion.
+  const PARAMS = { wings: 0, bladeF: 0, bladeB: 0, loaded: 1, pull: 1, plant: 0, aim: 0, disc: 0, held: 1, grip: 1, mouth: 0, knight: 1, wolf: 0, orb: 0, awake: 0, ride: 1, fans: 1, maskOni: 0, maskGhost: 0, mail: 1 };
+  // awake: Tribbles' eyes. ride: his cushion. fans, maskOni, maskGhost: what Saffron holds and wears. mail: the letter in Omen's hand.
   const OUTLINE = [12, 16, 36], RIM = [255, 224, 160];
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const pack = ([r, g, b]) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;

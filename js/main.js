@@ -84,6 +84,22 @@
       'puts down a cardboard box. With two of them, press again next to one: in here, out there, claws first. Shots that fly into one come out of the other, at your enemy',
       'he wakes up. His eight other lives run them over, then a huge paw drops from the sky',
     ],
+    fox: [
+      'change masks and throw the old one, which comes back. No mask is quick. The Oni is slower and hits harder, and its heavies shrug off hits. With the Ghost, every hit lands again a moment later. All your specials change with the mask',
+      'no mask: a dash with your fans, press again for two more. Oni: a charge that sticks them to a wall. Ghost: walk right through them, and they feel it later',
+      'no mask: a flip with all three tails. Oni: rips them out of the ground. Ghost: vanish and float up, then strike',
+      'no mask: three foxfires that circle you and then fly at them. Oni: a stomp that sets the floor on fire. Ghost: sink away and come up behind them',
+      'pickpocket: takes up to a third of their energy bar and makes their specials take longer',
+      'all three of you at once, then a bonfire',
+    ],
+    crow: [
+      'send a letter; hold up or down to aim. It sticks to them, opens after 2 seconds and repeats the last hit you landed. Press again to open it early, for less',
+      'burst into crows and fly where you hold, right through them',
+      'two crows carry you. Hold to stay up and steer, let go to come down feet first',
+      'mark a spot. A little over a second later a giant quill lands there',
+      'postpone: hits don’t hurt now, but you have 4 seconds to land one of your own. Then they pay for it, otherwise you do',
+      'the sky fills with letters, and then the last one arrives',
+    ],
   };
   // The settings before a match: [name, what it's called, [value, label] for each choice].
   // One with pictures shows them on its buttons: [value, label, picture].

@@ -96,6 +96,37 @@
       ['', 'Block, roll, hop about', 'Just how he moves.', { gap: 150, keys: [[0, 40, BLOCK], [50, 100, R], tap(102, ROLL), [130, 160, L], tap(162, L, 3), tap(168, L, 3), [190, 210, J], tap(222, J)], len: 280 }],
     ]],
   ];
+  LISTS.fox = [
+    ['Without a mask', [
+      ['D + T, three times', 'Fan dance', 'A dash with both fans, then two more, each one your way.', { gap: 70, keys: [tap(0, R | S), tap(8, S), tap(22, S)], len: 90 }],
+      ['W + T', 'Tail flip', 'Three tails, twice around.', { gap: 24, keys: [tap(0, J | S)], len: 80 }],
+      ['S + T', 'Foxfire', 'Three flames circle you, then fly at them.', { gap: 120, keys: [tap(0, D | S)], len: 170 }],
+      ['R + T', 'Pickpocket', 'Takes their energy, and their specials rest longer.', { gap: 46, keys: [tap(0, BLOCK | S)], len: 80 }],
+      ['T', 'Change masks', 'Puts on the next mask and throws the old one. It comes back.', { gap: 120, keys: [tap(0, S)], len: 110 }],
+      ['H + T', 'Masquerade', 'The super. All three at once.', { gap: 90, keys: [tap(0, HEAVY | S)], len: 190 }],
+    ]],
+    ['In the Oni mask', [
+      ['T, then D + T', 'Oni charge', 'Sticks them to a wall.', { gap: 150, keys: [tap(0, S), tap(40, R | S)], len: 130 }],
+      ['T, then W + T', 'Uproot', 'Rips them out of the ground.', { gap: 34, keys: [tap(0, S), tap(60, J | S)], len: 130 }],
+      ['T, then S + T', 'Oni stomp', 'Sets the floor on fire on both sides.', { gap: 60, keys: [tap(0, S), tap(60, D | S)], len: 140 }],
+    ]],
+    ['In the Ghost mask', [
+      ['T T, then D + T', 'Ghost walk', 'Right through them. They feel it later.', { gap: 70, keys: [tap(0, S), tap(84, S), tap(120, R | S)], len: 210 }],
+      ['T T, then W + T', 'Ghost rise', 'Gone, and back above them.', { gap: 40, keys: [tap(0, S), tap(84, S), tap(120, J | S)], len: 190 }],
+      ['T T, then S + T', 'Behind you', 'Sinks away and comes up behind them.', { gap: 140, keys: [tap(0, S), tap(84, S), tap(120, D | S)], len: 200 }],
+    ]],
+  ];
+  LISTS.crow = [
+    ['Specials', [
+      ['T', 'Letter', 'Sticks to them, opens after 2 seconds and repeats the last hit you landed.', { gap: 110, keys: [tap(0, S)], len: 180 }],
+      ['T, a hit, then T', 'Read it now', 'Opens the letter early, for less.', { gap: 36, keys: [tap(0, S), tap(40, HEAVY), tap(90, S)], len: 140 }],
+      ['D + T', 'Murder of crows', 'Bursts into birds and flies where you hold.', { gap: 60, keys: [tap(0, R | S), [1, 26, R]], len: 80 }],
+      ['Hold W + T', 'Airmail', 'Two crows carry you. Let go to come down feet first.', { gap: 90, keys: [hold(0, 50, J | S), [14, 44, R]], len: 120 }],
+      ['S + T', 'Appointment', 'A giant quill lands there a little later.', { gap: 34, keys: [tap(0, D | S)], len: 130 }],
+      ['R + T, then a hit', 'Postpone', 'The hit waits. Land one of your own and they pay for it.', { gap: 34, keys: [tap(0, BLOCK | S), tap(70, LIGHT), tap(90, LIGHT)], them: [tap(4, HEAVY)], len: 150 }],
+      ['H + T', 'Final notice', 'The super. The whole mail at once.', { gap: 100, keys: [tap(0, HEAVY | S)], len: 200 }],
+    ]],
+  ];
   LISTS.tribbles = [
     ['Specials', [
       ['T', 'Knock it off', 'Puts something in the air. Always in this order: vase, cactus, fishbowl, anvil. T again and a giant paw knocks it at them.', { gap: 110, keys: [tap(0, S), tap(34, S)], len: 90 }],
