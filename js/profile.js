@@ -13,8 +13,9 @@
   const KEY = 'law-profile', MOST = 999999;
   // The campaign unlocks fighters. Set this to false to open all of them to everyone.
   const LOCKS = true;
-  // How to unlock each fighter that isn't there from the start
-  const LOCKED = { wiggles: 'Beat the boss of chapter 1', bogwick: 'Beat the boss of chapter 2', tribbles: 'Beat the boss of chapter 3', fox: 'Beat the boss of chapter 3', crow: 'Beat the boss of chapter 4' };
+  // The fighters that aren't there from the start
+  // The game only ever says that they are locked: how to get them would give the story away.
+  const LOCKED = { wiggles: 1, bogwick: 1, tribbles: 1, fox: 1, crow: 1 };
   // Coins for [losing, winning]. Bots: easy, medium, hard.
   const PAY = { bot: [[5, 20], [10, 35], [15, 60]], online: [25, 60], level: [10, 40], boss: [20, 150] };
 

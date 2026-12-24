@@ -3,7 +3,7 @@
 // look: the colors of their magic and of everything they leave in the arena. base, light and dark are the main ones.
 // swap: old color: new color, for the body parts in rigs.js. 'head #cdd6f2' changes that color only on the head.
 // To add a skin, add an entry at the end of a fighter's list. The menu, the shop, the locker, both ways to play and online all use these lists.
-// id: how it is saved, so never change it. price: what it costs in the shop. boss: how to win it, for skins that aren't sold.
+// id: how it is saved, so never change it. price: what it costs in the shop. boss: 1 for skins that a boss drops instead.
 // Without a price or a boss it belongs to everyone. fx: what floats around whoever wears it, see motes.
 (function (root) {
   'use strict';
@@ -173,9 +173,9 @@
   add('crow', 'last-post', 'Last post', '#5a6ad8 #c8d8ff #14184a #7a94ff #ffffff #060820', { feathers: '#080a24 #181e50 #303c8c #8ca0f0', trim: '#2a1050 #6a30c0 #b080ff' }, { price: 800, fx: { shape: 'wisp', colors: ['#c8d8ff', '#7a94ff', '#ffffff'] } });
   // Won, not sold: how they looked while the villain had them
   const CURSED = '#7a2a8a #e08aff #240c34 #c83aff #ffd8ff #12041c', smoke = { shape: 'smoke', colors: ['#3a1450', '#7a2a8a', '#c83aff'] };
-  add('wiggles', 'cursed', 'Cursed knight', CURSED, { armor: '#120c1c #2a1c3c #4a3466 #8a68b0', cape: '#2c0838 #5a1470', trim: '#5a1a70 #c83aff #ffd8ff', plume: '#5a1a70 #c83aff' }, { boss: 'Beat him in chapter 1', fx: smoke });
-  add('bogwick', 'cursed', 'Cursed frog', CURSED, { body: '#241834 #443058 #6a5080 #a890b8 #8a70a0', legs: '#120a1c #281a38 #503868 #8a70a0', leaves: '#1c0c28 #3c1c50 #7a2a8a #c83aff', cap: '#c83aff #ffd8ff', water: '#5a1a70 #c83aff #ffd8ff' }, { boss: 'Beat him in chapter 2', fx: smoke });
-  add('tribbles', 'cursed', 'Cursed dreamer', CURSED, { fur: '#0e0a16 #241a34 #40305a #6a5488', hat: '#1c0828 #4a1460 #8a2ab0 #e08aff', cushion: '#1c1424 #3a2c48 #5c4a70 #8a78a0', magic: '#c83aff #ffd8ff', eyes: '#e04aff #ffd8ff' }, { boss: 'Beat him in chapter 3', fx: smoke });
+  add('wiggles', 'cursed', 'Cursed knight', CURSED, { armor: '#120c1c #2a1c3c #4a3466 #8a68b0', cape: '#2c0838 #5a1470', trim: '#5a1a70 #c83aff #ffd8ff', plume: '#5a1a70 #c83aff' }, { boss: 1, fx: smoke });
+  add('bogwick', 'cursed', 'Cursed frog', CURSED, { body: '#241834 #443058 #6a5080 #a890b8 #8a70a0', legs: '#120a1c #281a38 #503868 #8a70a0', leaves: '#1c0c28 #3c1c50 #7a2a8a #c83aff', cap: '#c83aff #ffd8ff', water: '#5a1a70 #c83aff #ffd8ff' }, { boss: 1, fx: smoke });
+  add('tribbles', 'cursed', 'Cursed dreamer', CURSED, { fur: '#0e0a16 #241a34 #40305a #6a5488', hat: '#1c0828 #4a1460 #8a2ab0 #e08aff', cushion: '#1c1424 #3a2c48 #5c4a70 #8a78a0', magic: '#c83aff #ffd8ff', eyes: '#e04aff #ffd8ff' }, { boss: 1, fx: smoke });
 
   // What floats around a fighter in a rare skin, at step t: a list of [x, y, wide, tall, color, how bright]. 0, 0 is between their feet.
   function motes(kind, n, t) {
