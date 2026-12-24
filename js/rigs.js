@@ -370,5 +370,11 @@
   }
 
   const api = { victor: victor(), evenfall: evenfall(), defeater: defeater(), narendra: narendra(), wiggles: wiggles(), bogwick: bogwick(), tribbles: tribbles(), hollow: hollow() };
+  // The taken-over fighters: the same shapes, much bigger, with dead antlers growing out of them and eyes that shine.
+  // [size, where the antlers grow: x, y, how big, eye colors]
+  for (const [soul, [size, x, y, k, eyes]] of Object.entries({ wiggles: [1.65, 8, -128, 1, ['#ffca48']], bogwick: [1.75, 26, -100, 0.8, ['#ffe14a']], tribbles: [1.8, 16, -84, 0.85, ['#ffb02e', '#fff0a8']] })) {
+    const src = api[soul], twig = (g, color, more) => [[0, 4, -4 * g, -16, -16 * g, -28, -18 * g, -48, -10 * g, -30, 4 * g, -14, 8 * g, 4], [-12 * g, -24, -30 * g, -30, -38 * g, -44, -24 * g, -36, -12 * g, -30], [-4 * g, -14, 6 * g, -30, 4 * g, -42, 11 * g, -28, 4 * g, -12]].map((p) => ['head', color, p.map((v, i) => (i % 2 ? y + v * k : x + (v - g * 10 + more) * k)), { twig: 1 }]);
+    api[soul + 'Boss'] = Object.assign({}, src, { unit: src.unit * size, parts: [...twig(1, '#3a2c44', -2), ...src.parts.map((q) => (q[0] === 'head' && eyes.includes(q[1]) ? [q[0], '#d9b8ff', q[2], Object.assign({}, q[3], { glow: 1 })] : q)), ...twig(-1, '#5c4668', 4)] });
+  }
   if (typeof module !== 'undefined') module.exports = api; else root.Rigs = api;
 })(typeof self !== 'undefined' ? self : this);
