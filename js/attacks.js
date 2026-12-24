@@ -127,6 +127,31 @@
       airheavyup: { start: 11, box: [0, 20, 8, 62] },
       airheavydown: { start: 14, damage: 84, box: [0, 15, -48, 0] },
     },
+    // Two iron fans: quick, wide, never far. The masks do the rest
+    fox: {
+      light1: { start: 3, damage: 24 }, light2: { start: 4, damage: 24 },
+      light3: { damage: 42, both: 1, out: 1, box: [0, 26, 0, 4] },
+      side: { damage: 38, start: 7, step: 3.6 },
+      down: { box: [0, 26, -2, 0], both: 1, out: 1 },
+      heavy: { box: [-8, 36, 0, 20] },
+      heavyside: { damage: 88, step: 4.4 },
+      air: { on: 10, box: [0, 25, -8, 5] },
+      airside: { damage: 38 },
+      airdown: { hop: 5.2 },
+      airheavydown: { box: [0, 14, -30, 0] },
+    },
+    // A quill as long as a sword: slow and exact, best at the very tip
+    crow: {
+      light1: { start: 5, box: [-6, 38, 6, -4] }, light2: { start: 6, box: [-6, 40, 4, -8] },
+      light3: { box: [-6, 44, 4, 0] },
+      side: { damage: 46, start: 9, box: [-2, 60, 8, -8] },
+      up: { box: [0, 14, 4, 40] },
+      heavyside: { damage: 98, start: 16, box: [-4, 66, 6, 0] },
+      heavyup: { box: [0, 15, 8, 60] },
+      airside: { box: [-8, 48, -4, 0] },
+      airup: { box: [0, 14, 8, 42] },
+      airheavydown: { damage: 90, box: [0, 9, -46, 0] },
+    },
   };
 
   const ID = Object.fromEntries(LIST.map((m, i) => (m ? [m.id, i] : ['none', 0])));

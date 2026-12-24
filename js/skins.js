@@ -87,6 +87,27 @@
         },
       },
     ],
+    fox: [
+      { id: 'foxfire', name: 'Foxfire', look: { base: '#148f98', light: '#7af8e8', dark: '#0c3a4c', magic: '#28e8d4', hot: '#e0fffa', night: '#06202c' } },
+      {
+        id: 'silver', name: 'Silver fox', look: { base: '#b02c5c', light: '#ff9ac0', dark: '#4a1030', magic: '#ff4a88', hot: '#ffe4ee', night: '#24061a' },
+        swap: {
+          '#7a2412': '#3c4258', '#d4521c': '#8088a4', '#ff8a34': '#b8c2d8', '#ffbe6e': '#e4eaf6', '#c8a894': '#a8b0c4', '#fbeedd': '#ffffff', // fur
+          '#1a1640': '#2a0c1c', '#2f2c78': '#5c1a38', '#5552b8': '#98385c', // cloth
+          '#0f8f98': '#b01c5c', '#3ff0dc': '#ff5c98', '#e0fffa': '#ffe4ee', // fire
+        },
+      },
+    ],
+    crow: [
+      { id: 'bad-news', name: 'Bad news', look: { base: '#5a6484', light: '#d0d6e6', dark: '#1a2034', magic: '#c4d2ff', hot: '#ffffff', night: '#0a0c16' } },
+      {
+        id: 'white-raven', name: 'White raven', look: { base: '#a87a28', light: '#ffe08a', dark: '#3a2410', magic: '#ffc84a', hot: '#fff8dc', night: '#1a1006' },
+        swap: {
+          '#0e1220': '#6a7088', '#20283e': '#b4bccc', '#3c4866': '#eef0f8', '#7484a8': '#ffffff', // feathers and coat
+          '#4a0c1c': '#1c2a4c', '#a01c30': '#34569c', '#e8485a': '#6c9cf0', // seals and trim
+        },
+      },
+    ],
     hollow: [{ name: 'The Hollow King', look: { base: '#5a2cc0', light: '#b98aff', dark: '#1c1038', magic: '#7a3cf0', hot: '#efe2ff', night: '#0a0618' } }],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
@@ -114,6 +135,8 @@
     wiggles: { armor: '#38425e #6d7ea2 #aebfdb #f0f6ff', cape: '#182458 #2c48ac', trim: '#a8691a #ffca48 #fff0b0', plume: '#7a1530 #cf2c3e' },
     bogwick: { body: '#8f2f14 #ea6420 #ff9c3c #ffd592 #ffb25c', legs: '#14204c #294a9e #5f8ce6 #a9c8ff', leaves: '#17321f #2d6636 #5ea348 #b9e070', cap: '#e8432a #ff9c80', water: '#1f86c8 #5ce8ff #e4fdff' },
     tribbles: { fur: '#20212c #3a3c4a #595d6e #8a90a4', hat: '#5a1c5c #a0347c #e060a8 #ffb8dc', cushion: '#2c4420 #56783a #8cb052 #c4dc84', magic: '#ff5cb8 #ffe4f4', eyes: '#ffb02e #fff0a8' },
+    fox: { fur: '#7a2412 #d4521c #ff8a34 #ffbe6e #c8a894 #fbeedd', cloth: '#1a1640 #2f2c78 #5552b8', fire: '#0f8f98 #3ff0dc #e0fffa' },
+    crow: { feathers: '#0e1220 #20283e #3c4866 #7484a8', trim: '#4a0c1c #a01c30 #e8485a' },
   };
   // look: base light dark magic hot night, in that order.
   function add(kind, id, name, look, dye, more) {
@@ -142,6 +165,12 @@
   add('tribbles', 'ginger', 'Ginger', '#d8782a #ffc27a #5a2a10 #ff9a3a #fff0dc #241004', { fur: '#5a2810 #a8521c #e08434 #ffbc70', hat: '#1c4a5a #2c8aa0 #5ac8d0 #c0fff4', cushion: '#4a1c1c #8a3434 #c85a4a #ffa890' }, { price: 100 });
   add('tribbles', 'snow', 'Snow cat', '#5a8ad8 #c8e8ff #203c70 #7ac0ff #ffffff #0a1630', { fur: '#8a94b0 #c0c8dc #e8eef8 #ffffff', hat: '#1c3470 #3464b8 #70a8f0 #d0ecff', cushion: '#702040 #b03a60 #e87898 #ffc8d8', magic: '#7ac0ff #ffffff', eyes: '#3aa0ff #c8f0ff' }, { price: 250 });
   add('tribbles', 'starry', 'Starry night', '#5a3ac8 #b8a0ff #1a1050 #8a6aff #fff4c0 #08041e', { fur: '#080820 #14143c #242860 #4a50a0', hat: '#1c1050 #3a28a0 #7a60f0 #ffe88a', cushion: '#3a1458 #6a2890 #a850d0 #e8a8ff', magic: '#8a6aff #fff4c0', eyes: '#ffe04a #fffbd0' }, { price: 800, fx: { shape: 'star', colors: ['#ffe88a', '#b8a0ff', '#ffffff'] } });
+  add('fox', 'arctic', 'Arctic fox', '#3a78c8 #b8e4ff #1a3464 #6ac4ff #ffffff #081428', { fur: '#5a6c8c #a8bcd8 #dce8f6 #ffffff #a8b8d0 #ffffff', cloth: '#0c2a4a #1c5488 #4a94cc', fire: '#2a7ac8 #6ac4ff #f0faff' }, { price: 100 });
+  add('fox', 'midnight', 'Midnight thief', '#6a3ac8 #c8a4ff #1c1040 #9a5aff #f4e8ff #0c0620', { fur: '#0c0a1a #221c3c #3c3462 #6a5c98 #4a4070 #a898d0', cloth: '#3a0c24 #7a1c44 #c0406c', fire: '#6a2cc8 #b070ff #f4e8ff' }, { price: 250 });
+  add('fox', 'festival', 'Lantern festival', '#d8482a #ffd05a #5a1214 #ffa02a #fff4c8 #240806', { fur: '#5a1a10 #b8401c #f07a30 #ffb45a #d8a878 #fff4dc', cloth: '#4a0a14 #a01c24 #e84a34', fire: '#d8681a #ffc83a #fffbd8' }, { price: 800, fx: { shape: 'flame', colors: ['#ffc83a', '#ff7a2a', '#fff4c8'] } });
+  add('crow', 'magpie', 'Magpie', '#1a7a9a #8ae8ff #0c2c40 #2ac0f0 #f0fcff #04141c', { feathers: '#0a141c #14384c #1c6480 #f0f8ff', trim: '#0c2c40 #1a7a9a #5ad0f0' }, { price: 100 });
+  add('crow', 'plague', 'Plague doctor', '#5a8a2a #c8f07a #20341a #8ae03a #f4ffd8 #0a1406', { feathers: '#14120e #342e22 #5a5038 #9a8c64', trim: '#1c3410 #4a8a1c #a0e04a' }, { price: 250 });
+  add('crow', 'last-post', 'Last post', '#5a6ad8 #c8d8ff #14184a #7a94ff #ffffff #060820', { feathers: '#080a24 #181e50 #303c8c #8ca0f0', trim: '#2a1050 #6a30c0 #b080ff' }, { price: 800, fx: { shape: 'wisp', colors: ['#c8d8ff', '#7a94ff', '#ffffff'] } });
   // Won, not sold: how they looked while the villain had them
   const CURSED = '#7a2a8a #e08aff #240c34 #c83aff #ffd8ff #12041c', smoke = { shape: 'smoke', colors: ['#3a1450', '#7a2a8a', '#c83aff'] };
   add('wiggles', 'cursed', 'Cursed knight', CURSED, { armor: '#120c1c #2a1c3c #4a3466 #8a68b0', cape: '#2c0838 #5a1470', trim: '#5a1a70 #c83aff #ffd8ff', plume: '#5a1a70 #c83aff' }, { boss: 'Beat him in chapter 1', fx: smoke });

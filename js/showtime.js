@@ -13,7 +13,7 @@
   const play = (name, loud, pitch) => { if (root.Effects) root.Effects.play(name, loud, pitch); };
 
   // Predators and their prey: it changes what they say and do before the fight, never the fight.
-  const HUNTS = { evenfall: ['bogwick', 'defeater', 'narendra'], bogwick: ['defeater', 'narendra'], tribbles: ['evenfall', 'bogwick', 'narendra', 'defeater'], wiggles: ['tribbles'], narendra: ['defeater'] };
+  const HUNTS = { evenfall: ['bogwick', 'defeater', 'narendra'], bogwick: ['defeater', 'narendra'], tribbles: ['evenfall', 'bogwick', 'narendra', 'defeater', 'crow'], fox: ['crow', 'evenfall', 'bogwick'], wiggles: ['tribbles', 'fox'], crow: ['bogwick', 'defeater', 'narendra'], narendra: ['defeater'] };
   const hunts = (a, b) => !!HUNTS[a] && HUNTS[a].includes(b);
   // 'who starts, who answers': the lines, one pair for each time they might meet. The hunter always starts.
   const LINES = {
@@ -27,7 +27,22 @@
     'wiggles defeater': [['A ball! Throw it! Throw it!', "It's not that kind of ball."]],
     'narendra wiggles': [['Sit. Stay. My webs will help.', 'Good dogs fetch. Nice arrows you have there.']],
     'wiggles bogwick': [['I buried a bone in your swamp once.', 'I know. I ate it.']],
+    'fox victor': [['Nice belt. Is it yours?', "It was. Where did it go?"]],
+    'fox defeater': [['I steal gold, jewels and hearts. Not that.', 'Good. It bites back.']],
+    'fox narendra': [['A spider with a crown? I know a buyer.', 'You would steal from a queen? Bold. Sticky, but bold.']],
+    'fox tribbles': [['What a comfy cushion. Shame if it vanished.', 'Zzz... touch it... and vanish with it...']],
+    'crow victor': [['A letter for the large gentleman.', 'Is it a menu?']],
+    'crow evenfall': [['You are up late, owl.', 'So is your bad news.']],
+    'crow wiggles': [['Kindly do not bark at the postman.', "I can't help it. It's the law."]],
     // Hunters and prey
+    'fox crow': [['Something shiny in that bag, birdie?', 'Only your final notice.'], ['Drop the cheese. Works every time.', 'I have read that fable, madam. I sent it.']],
+    'fox evenfall': [['Come down, owl. I only want to talk.', "Your tails say 'dinner'."], ['Which of my masks do you like best?', 'The one lying on the ground.']],
+    'fox bogwick': [['A frog in a leaf hat. That is a wrapped snack.', "Poison center. Didn't you read the label?"], ['Hop to the left. No, my other plate.', "I'll hop on your head, fox."]],
+    'wiggles fox': [['Thief! Halt! Is that MY bone?', 'Your bone? It was in my pocket.'], ['I smell a fox. And mischief. And ham.', 'Two out of three. I ate the ham.']],
+    'crow bogwick': [['Sign here, here, and lie down there.', 'I ate the pen.'], ['Your appointment is now, Mr. Bogwick.', "I'm a frog. I don't do calendars."]],
+    'crow defeater': [['A parcel this round needs extra stamps.', 'Touch it and you need extra wings.'], ['Beetles are due on Thursdays. You are late.', 'The ball goes when the ball goes.']],
+    'crow narendra': [['I regret to inform you that you are lunch.', 'Return to sender.'], ['Eight legs, and none of them signed.', 'Come closer, postman. My web takes deliveries.']],
+    'tribbles crow': [['Birdie with a hat... ek-ek-ek...', 'I do not deliver to cats.'], ['Paper! I will sit on all of it.', 'Those are confidential, sir.']],
     'evenfall bogwick': [['I can hear your heart from here, little frog.', "That's my stomach. You look filling."], ["Owls eat frogs. It's nothing personal.", "Frogs flood forests. It's a little personal."]],
     'evenfall defeater': [['Crunchy outside. Soft inside. I remember.', "That was my cousin. I don't crunch."], ['Beetles should stay under the leaves at night.', 'Come down here and say that, bird.']],
     'evenfall narendra': [['Such a big spider. Enough for two nights.', 'Big spiders catch birds. Look it up.'], ['I see every thread, spider. Even in the dark.', 'Every one? Then check your left wing.']],
@@ -47,6 +62,8 @@
     'wiggles wiggles': [['You smell just like me!', 'YOU smell just like ME!']],
     'bogwick bogwick': [['Are you my reflection?', 'Then why am I better looking?']],
     'tribbles tribbles': [['Zzz...', 'Zzz...']],
+    'fox fox': [['Nice mask. Whose face is it?', 'Yours. I took it this morning.']],
+    'crow crow': [['I have a letter for you.', 'How odd. I have the same one for you.']],
   };
   // Bosses always start.
   const BOSS_LINES = {
@@ -55,8 +72,8 @@
     tribbles: ['Zzz... the dream has teeth now...', 'Wake up, little cat.'],
     hollow: ['I wrote the Law. I may break it.', 'Then I will hold you to it.'],
   };
-  const VOICE = { wigglesBoss: ['growl', 1, 0.7], bogwickBoss: ['croak', 1, 0.6], tribblesBoss: ['meow', 1, 0.55], hollow: ['night', 1, 0.8], victor: ['growl', 0.5, 1.15], evenfall: ['feathers', 0.8, 0.9], defeater: ['growl', 0.7, 0.72], narendra: ['web', 0.7, 0.9], wiggles: ['growl', 0.6, 1.35], bogwick: ['croak', 0.8, 1], tribbles: ['meow', 0.7, 0.95] };
-  const TITLE = { victor: 'Cut from the shadows', evenfall: 'Lights out', defeater: 'Rolled flat', narendra: 'Gift wrapped', wiggles: 'Buried like a bone', bogwick: 'Swallowed whole', tribbles: 'Off the shelf' };
+  const VOICE = { wigglesBoss: ['growl', 1, 0.7], bogwickBoss: ['croak', 1, 0.6], tribblesBoss: ['meow', 1, 0.55], hollow: ['night', 1, 0.8], victor: ['growl', 0.5, 1.15], evenfall: ['feathers', 0.8, 0.9], defeater: ['growl', 0.7, 0.72], narendra: ['web', 0.7, 0.9], wiggles: ['growl', 0.6, 1.35], bogwick: ['croak', 0.8, 1], tribbles: ['meow', 0.7, 0.95], fox: ['growl', 0.45, 1.6], crow: ['feathers', 0.8, 0.75] };
+  const TITLE = { victor: 'Cut from the shadows', evenfall: 'Lights out', defeater: 'Rolled flat', narendra: 'Gift wrapped', wiggles: 'Buried like a bone', bogwick: 'Swallowed whole', tribbles: 'Off the shelf', fox: 'Now you see me', crow: 'Final delivery' };
   const special = (id) => MOVES.findIndex((m) => m && m.id === id && m.special);
   const act = (p, id, time, stage = 0) => { p.move = special(id); p.time = Math.max(1, Math.round(time)); p.stage = stage; };
 
@@ -128,6 +145,24 @@
         if (u > 0) { go(p, -d * 130 * u, -74 * u - 1 + Math.sin(t * 0.09) * 3 * u); p.show = 'float'; }
         cue(4, () => play('purr', 0.8));
       },
+      // Three masks spin in. She is behind the last one
+      fox(p, t, cue, d, x, y, c) {
+        if (t < 52) {
+          p.hidden = 1; const u = 1 - out(part(t, 0, 46));
+          drawn.push(() => { for (const k of [0, 1, 2]) { const q = t * 0.13 + (k * TAU) / 3, X = x - d * 210 * u + Math.cos(q) * (10 + 20 * u), Y = y - 24 - 60 * arc(u) + Math.sin(q) * (8 + 12 * u); if (k) T.foxArt.face(k, X, Y, t * 0.3 * d, 1.1); burst(X, Y, 1, k ? [c.hot] : [c.magic, c.light], { speed: 0.7, life: 20, grav: -0.03 }); } });
+        } else if (t < 62) p.show = 'land';
+        cue(2, () => play('shield-throw', 0.7, 1.2)); cue(26, () => play('cast', 0.5, 1.2));
+        cue(52, () => { ring(x, y - 18, 4, 44, 14, c.hot, 1, 3); burst(x, y - 18, 30, [c.magic, c.hot, '#e02c48'], { speed: 4, life: 26 }); play('smoke', 0.8, 1.2); play('clang', 0.4, 1.5); });
+      },
+      // The crows bring him, one by one
+      crow(p, t, cue, d, x, y, c) {
+        if (t < 48) {
+          p.hidden = 1;
+          drawn.push(() => { for (let k = 0; k < 9; k++) { const u = 1 - out(part(t, k * 2, 34 + k * 1.6)), a = k * 1.7 + t * 0.12; T.crowArt.bird(x - d * 260 * u + Math.cos(a) * (6 + 14 * u), y - 24 - 90 * u + Math.sin(a) * 15, d, t + k * 4, 1); } });
+        } else if (t < 60) p.show = 'fall';
+        cue(2, () => play('flap', 0.8)); cue(22, () => play('flap', 0.8, 0.9));
+        cue(48, () => { burst(x, y - 24, 30, ['#0e1220', '#3c4866', c.light], { speed: 3.4, life: 36, grav: 0.04, glow: 0, size: 3 }); play('feathers', 1, 0.8); });
+      },
     };
 
     // ---- A hunter goes for the prey, w from 0 to 1, and thinks better of it. x, y: the prey's feet ----
@@ -145,6 +180,15 @@
       },
       wiggles(p, w, cue, d, far) { go(p, d * (far - 24) * arc(w), 0); act(p, 'zoomies', 8 + ((w * 40) % 24)); if (w > 0.5) p.face = -d; p.vx = p.face * ONE * 6; cue(2, () => play('growl', 1, 1.2)); cue(20, () => play('skid', 0.9)); },
       narendra(p, w, cue, d, far, x, y) { act(p, 'ballista', 5); drawn.push(() => strand(p.x / ONE + d * 14, p.y / ONE - 16, p.x / ONE + d * (14 + (far - 20) * out(part(w, 0, 0.4))), y - 14, '#ffffff', 2)); cue(3, () => play('web', 1)); cue(22, () => play('thread', 0.9)); },
+    };
+
+    LUNGE.fox = (p, w, cue, d, far, x, y, c) => { // a pounce, and she lands behind them with something in her hands
+      go(p, d * (far + 24) * both(part(w, 0, 0.45)) * (1 - both(part(w, 0.6, 1))), -40 * Math.abs(Math.sin(TAU * w)) - 1); p.show = 'airjump'; if (w > 0.45) p.face = -d;
+      cue(4, () => play('dash-magic', 0.8, 1.2)); cue(16, () => { play('catch', 0.8, 1.2); burst(x, y - 18, 10, ['#ffca48', c.hot], { speed: 3 }); });
+    };
+    LUNGE.crow = (p, w, cue, d, far, x, y) => { // two birds go and have a look
+      p.show = 'win'; const u = arc(w); drawn.push(() => { for (const k of [0, 1, 2]) T.crowArt.bird(p.x / ONE + d * (12 + (far - 20) * Math.min(1, u * (1 + k * 0.1))), y - 34 - k * 9 + Math.sin(w * 20 + k) * 4, w < 0.5 ? d : -d, w * 60 + k * 4, 1.1); });
+      cue(3, () => play('flap', 1)); cue(20, () => play('feathers', 0.8, 1.2));
     };
 
     // ---- How each fighter ends a match. w: the winner, l: the loser, f: steps since the finisher began ----
@@ -237,6 +281,35 @@
         cue(68, () => { play('paw', 1, 0.8); play('hit-heavy', 1); jolt(16); punch(0.06); flash(x, y - 16, 160, c.magic, 14); ring(x, y - 16, 6, 90, 18, '#ffffff', 1, 5); for (const v of [-10, 0, 10]) line(x + d * 90, y - 20 + v - 20, -0.5 * d, 220, 14, v ? c.magic : '#ffffff', 7); burst(x, y - 16, 40, [c.hot, c.magic, '#ffffff'], { speed: 7, angle: d > 0 ? -0.5 : Math.PI + 0.5, spread: 1 }); });
         cue(96, () => { play('glass', 1); jolt(5); const edge = d > 0 ? 540 : 24; say(clamp(edge, 60, 500), 40, 'Crash!', '#ffffff', 60); burst(edge, 30, 30, ['#ffffff', '#c8f4ff', c.light], { speed: 5, grav: 0.18, life: 40, size: 3 }); });
         cue(116, () => { say(w.x / ONE, w.y / ONE - 48, 'Oops.', c.light, 56); play('meow', 0.9); });
+      },
+      // All three of her take a turn. Nobody sees who did it, and then the fire goes up
+      fox(w, l, f, cue, d, x, y, c) {
+        const home = [w.x / ONE, w.y / ONE], turns = [[12, -1, 0, ID.heavyside], [28, 1, 1, ID.heavy], [44, -1, 2, ID.heavyside]];
+        const turn = turns.find(([from]) => f >= from && f < from + 13);
+        if (turn) { const [from, side, mask, move] = turn, u = part(f, from, from + 13); w.x = Math.round((x + side * d * (46 - 80 * out(u))) * ONE); w.y = l.y; w.ground = 1; w.face = -side * d; w.mask = mask; w.move = move; w.time = 6 + f - from; } else if (f >= 8 && f < 66) w.hidden = 1;
+        else if (f >= 66) { w.mask = 0; w.face = f < 104 ? -d : d; w.show = f < 104 ? 'idle' : 'win'; }
+        cue(8, () => { burst(...home, 24, [c.magic, c.hot], { speed: 3, life: 26, grav: -0.04 }); play('smoke', 0.8, 1.3); });
+        for (const [from, side, mask] of turns) cue(from + 5, () => { const tint = [c.magic, '#e02c48', '#d8f4ff'][mask]; line(x, y - 16, side * 0.4, 190, 12, tint, 9); line(x, y - 16, side * 0.4, 170, 9, '#ffffff', 3); ring(x, y - 16, 5, 50, 13, tint, 1, 3); jolt(5); play('cut-heavy', 0.9, 1 + mask * 0.1); });
+        if (f >= 60 && f < 132) drawn.push(() => { for (const k of [0, 1, 2]) { const u = part(f, 60, 90), a = f * 0.12 + (k * TAU) / 3, r = 46 * (1 - u * 0.8); if (f < 92) T.foxArt.face(k ? k : 1 + (f >> 3) % 2, x + Math.cos(a) * r, y - 26 + Math.sin(a) * r * 0.5, 0, 1); } });
+        cue(92, () => { flash(x, y - 20, 200, c.magic, 20); for (const [r, q] of [[110, c.hot], [80, '#e02c48'], [50, c.magic]]) ring(x, y - 20, 6, r, 22, q, 1, 4); burst(x, y - 8, 90, [c.magic, c.hot, c.light, '#e02c48'], { speed: 8, angle: -Math.PI / 2, spread: 1.8, life: 46, grav: -0.02, size: 4 }); jolt(18); punch(0.07); play('boom-big', 1); play('burn', 1, 0.8); });
+        if (f >= 92 && f < 130) { go(l, 0, -100 * arc(part(f, 92, 130)) - 1); l.show = 'launched'; }
+        cue(130, () => { dust(x, y, 20); jolt(5); play('land', 1, 0.8); });
+        cue(112, () => { say(w.x / ONE, w.y / ONE - 48, "Wasn't me.", c.light, 60); play('pop', 0.6, 1.4); });
+      },
+      // He bows. Then the whole mail comes at once, and the last letter is a quill the size of a tree
+      crow(w, l, f, cue, d, x, y, c) {
+        w.face = d; w.show = 'win'; if (f > 30 && f < 92) act(w, 'notice', 20 + (f - 30) * 0.6);
+        if (f > 34 && f < 88) drawn.push(() => { for (let k = 0; k < 16; k++) { const u = part(f, 34 + k * 2, 56 + k * 2); if (u > 0 && u < 1) { const a = k * 2.4; T.crowArt.letter(x + Math.cos(a) * 150 * (1 - u), y - 14 - 170 * (1 - u) * Math.abs(Math.sin(a) * 0.5 + 0.6), a + f * 0.3, 1.1, now ? now.players.findIndex((p) => p.x === w.x && p.kind === w.kind) : 0); } } });
+        if (f < 92) for (let k = 0; k < 4; k++) drawn.push(() => T.crowArt.bird(x + Math.cos(f * 0.06 + k * 1.6) * 74, y - 96 + Math.sin(f * 0.1 + k) * 12, Math.sin(f * 0.06 + k * 1.6) > 0 ? -1 : 1, f + k * 5, 1.2));
+        for (let k = 0; k < 6; k++) cue(56 + k * 5, () => { play('bap', 0.7, 1.1 + k * 0.08); jolt(2); burst(x, y - 16, 8, ['#f2eada', '#ffffff', '#e8485a'], { speed: 3.4, life: 30, grav: 0.08, glow: 0, size: 3 }); });
+        const fall = part(f, 92, 100) ** 2, gone = 1 - part(f, 140, 160);
+        if (f >= 92 && gone > 0) drawn.push(() => T.crowArt.pen(x, y - 330 * (1 - fall), 1.6, c, gone));
+        if (f >= 86 && f < 100) drawn.push(() => ring(x, y, 40, 8, 6, '#e8485a', 0.2, 2));
+        cue(4, () => play('feathers', 0.8, 0.8)); cue(86, () => play('bell', 0.9, 0.7));
+        cue(100, () => { flash(x, y - 24, 210, c.magic, 20); ring(x, y, 6, 150, 24, c.hot, 0.24, 5); crater(x, y, c, 1); burst(x, y - 8, 80, ['#f2eada', '#ffffff', '#b8ac98', '#e8485a'], { speed: 8, angle: -Math.PI / 2, spread: 2.4, life: 54, grav: 0.12, glow: 0, size: 3 }); jolt(20); punch(0.08); play('crater-big', 1); play('spike', 1, 0.7); });
+        if (f >= 100 && f < 144) { go(l, d * 46 * part(f, 100, 128), -60 * arc(part(f, 100, 128)) - 1); l.show = 'launched'; } else if (f >= 128) go(l, d * 46, 0);
+        cue(128, () => { dust(x + d * 46, y, 16); jolt(4); play('land', 1, 0.8); });
+        cue(134, () => { say(w.x / ONE, w.y / ONE - 54, 'Delivered.', '#f2eada', 60); play('card', 0.8, 0.9); });
       },
     };
 

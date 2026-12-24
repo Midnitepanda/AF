@@ -25,6 +25,8 @@
     wiggles: { pitch: 1, edge: 'cut', swing: 'swing-blade' },
     bogwick: { pitch: 1.05, edge: 'staff', own: BOG },
     tribbles: { pitch: 1.1, own: CAT },
+    fox: { pitch: 1.08, edge: 'cut', swing: 'swing-blade' },
+    crow: { pitch: 0.98, edge: 'cut', swing: 'swing-blade' },
   };
   const bodyOf = (kind) => BODY[kind] || { pitch: 1 };
 
@@ -70,6 +72,13 @@
     dream: () => ['dream', 0.9], asleep: () => [['dream', 1, 0.8], ['purr', 0.8]], popped: () => ['plop', 0.9, 1.4],
     unfold: () => ['cardboard', 0.9], hop: () => ['cardboard', 0.8, 1.2], surprise: () => [['cardboard', 1, 0.9], ['meow', 0.7, 1.15]], mail: () => ['cardboard', 0.8, 1.35], torn: () => ['cardboard', 0.8, 0.8],
     awake: () => [['meow-big', 1], ['boom-magic', 0.7]], slam: () => [['crater-big', 1], ['paw', 1, 0.7]],
+  });
+  // Saffron and Omen
+  Object.assign(FX, {
+    masked: (e) => [['clang', 0.4, 1.5], [e.act === 1 ? 'growl' : e.act === 2 ? 'dream' : 'pop', 0.8, 1.1]], fan: () => [['flap', 1, 1.2], ['swing-blade', 0.6]], stamp: () => ['crater', 0.9, 0.9], vanish: () => ['smoke', 0.7, 1.3], chilled: () => ['ice', 0.5, 1.2],
+    late: (e) => [['cut', 0.9, 0.8], ['ice', e.act ? 0.7 : 0.4, 1.2]], lit: () => ['cast', 0.9, 1.1], stole: () => [['catch', 1, 1.2], ['pop', 0.7, 1.4]], masque: () => [['boom-magic', 0.9], ['clang', 0.6, 1.4]], bonfire: () => [['boom-big', 1], ['burn', 1, 0.8]],
+    sent: () => ['shield-throw', 0.7, 1.4], delivered: () => ['bap', 0.8, 1.3], opened: () => [['cardboard', 0.8, 1.4], ['cut-heavy', 0.9]], flock: () => [['feathers', 1, 0.85], ['flap', 0.8]], drop: () => ['dive', 0.8], signed: () => ['cast', 0.7, 1.3],
+    kept: () => [['spike', 1, 0.9], ['crater', 0.8]], owed: () => ['card', 0.8, 0.9], paid: () => [['bell', 0.8, 1.2], ['cut-heavy', 0.8]], due: () => ['bell', 0.8, 0.8], notice: () => [['night', 1], ['feathers', 1, 0.7]], verdict: () => [['crater-big', 1], ['spike', 1, 0.7]],
   });
   const CAST = {
     ballista: (e) => (e.big ? ['spear', 1] : ['bolt', 1]), web: () => ['web', 1], nest: () => ['build', 1], kunai: () => ['knives', 1],

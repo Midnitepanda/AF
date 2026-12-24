@@ -99,6 +99,24 @@
     strays: { name: 'Stray Cats', tier: 3, kind: 'tribbles', most: 1, text: 'When a giant paw hits, one of your other lives runs over them too' },
     moving: { name: 'Moving Day', tier: 3, kind: 'tribbles', most: 1, text: 'When you burst out of a box, a giant paw springs out of both of them' },
     awake: { name: 'Wide Awake', tier: 3, kind: 'tribbles', most: 1, text: 'Below a third of your health you wake up: your specials come back twice as fast' },
+
+    // ---------------------------------------------------------------- Saffron
+    pockets: { name: 'Deep Pockets', tier: 2, kind: 'fox', most: 1, text: 'Pickpocket takes some health too' },
+    kindling: { name: 'Kindling', tier: 2, kind: 'fox', most: 1, text: 'Foxfire lights five flames instead of three' },
+    quickchange: { name: 'Quick Change', tier: 2, kind: 'fox', most: 1, text: 'Change masks twice as often, and nothing can hit you for a moment when you do' },
+    sleight: { name: 'Sleight of Paw', tier: 2, kind: 'fox', most: 1, text: 'You throw two masks instead of one' },
+    twofaced: { name: 'Two-Faced', tier: 3, kind: 'fox', most: 1, text: 'Hits in the Oni mask land again a moment later, like the Ghost’s' },
+    ninetails: { name: 'Nine Tails', tier: 3, kind: 'fox', most: 1, text: 'Every heavy hit lights a flame that flies at them' },
+    encore: { name: 'Encore', tier: 3, kind: 'fox', most: 1, text: 'Hitting someone with a thrown mask makes your other specials ready again' },
+
+    // ---------------------------------------------------------------- Omen
+    express: { name: 'Express Mail', tier: 2, kind: 'crow', most: 1, text: 'Your letters open twice as soon' },
+    straggler: { name: 'Straggler', tier: 2, kind: 'crow', most: 1, text: 'One bird stays behind after Murder of crows and flies at them' },
+    interest: { name: 'Interest', tier: 2, kind: 'crow', most: 1, text: 'When they pay your bill, they pay more than you owed' },
+    chainmail: { name: 'Chain Letter', tier: 2, kind: 'crow', most: 1, text: 'When a letter opens there is another one inside' },
+    booked: { name: 'Double Booked', tier: 3, kind: 'crow', most: 1, text: 'Appointment marks two places at once' },
+    flock: { name: 'Bad Company', tier: 3, kind: 'crow', most: 1, text: 'Every heavy hit calls a crow that flies at them' },
+    forgiven: { name: 'Lost in the Mail', tier: 3, kind: 'crow', most: 1, text: 'You never have to pay the bill for Postpone yourself' },
   };
   for (const [id, c] of Object.entries(CARDS)) c.id = id;
   const LIST = Object.keys(CARDS);
