@@ -2,7 +2,7 @@
 //
 // Each entrance is written in steps, 60 a second, from the moment someone points at the fighter:
 //   len: how long it takes.   moves: [step, move, stage] of the fight's own animations. '' stands still again.
-//   shift(t): how far from their place they are.   gone(t): whether you can't see them.   sounds: [step, sound, how loud].
+//   shift(t): how far from their place they are.   gone(t): whether you can't see them.   sounds: [step, sound, how loud, pitch].   chosen: [sound, how loud, pitch] when someone picks them.
 //   under(T, t, all) draws inside the frame, behind(T, t, all) outside it too but still behind the fighter, over(T, t, all) in front. all: steps since you pointed at them, also after len.
 // T draws in fight pixels from the fighter's feet: forward is positive, up is negative.
 (function (root) {
@@ -14,6 +14,7 @@
     // His shadow clone steps out, they trade places in smoke, and he cuts his way back
     victor: {
       len: 100, moves: [[0, 'clone'], [20, 'cut'], [66, '']],
+      chosen: [['cut-heavy', 0.8], ['smoke', 0.6, 0.85]],
       sounds: [[3, 'smoke', 0.5], [18, 'smoke', 0.6], [29, 'swing-blade', 0.7], [40, 'cut-heavy', 0.6]],
       shift: (t) => (t < 18 ? 0 : t < 29 ? -20 : t < 32 ? -20 + 38 * ((t - 28) / 3) : t < 48 ? 14 : 14 * (1 - out(part(t, 48, 66)))),
       gone: (t) => t >= 17 && t < 20,
@@ -36,7 +37,8 @@
     // Feathers burst out of her, hang in the air under the moon, then all dart away
     evenfall: {
       len: 96, moves: [[4, 'feathers'], [30, 'rune'], [51, '']],
-      sounds: [[4, 'cast', 0.5], [12, 'feathers', 0.6], [38, 'swing-blade', 0.4]],
+      chosen: [['boom-magic', 0.6], ['feathers', 0.8]],
+      sounds: [[1, 'night', 0.35], [4, 'cast', 0.5], [12, 'feathers', 0.8], [34, 'dash-magic', 0.4], [40, 'swing-blade', 0.5]],
       under(T, t, all) {
         const rise = out(part(all, 0, 26)), y = -36 - Math.sin(all * 0.02) * 1.5 + (1 - rise) * 34;
         T.ball(4, y, 21 * rise, T.look.magic, 0.35); T.ball(4, y, 18 * rise, '#8fc4ff', 0.9); T.ball(4, y, 16.5 * rise, '#e8f6ff', 1);
@@ -58,7 +60,8 @@
     // One sumo stomp: rock bursts out on both sides and his ball jumps
     defeater: {
       len: 90, moves: [[0, 'quake'], [44, '']],
-      sounds: [[1, 'growl', 0.4], [13, 'slam', 0.7], [14, 'rock', 0.7], [44, 'slam', 0.3]],
+      chosen: [['crater-big', 0.7], ['growl', 0.8, 0.75]],
+      sounds: [[1, 'growl', 0.5, 0.75], [13, 'slam', 0.8], [14, 'rock', 0.8], [44, 'bounce', 0.6], [58, 'crumble', 0.4]],
       ball: (t) => (t < 14 || t > 44 ? 0 : 34 * Math.sin(Math.PI * part(t, 14, 44))),
       behind(T, t) {
         const up = out(part(t, 14, 21)) * (1 - part(t, 58, 74)); // and back into the ground, so they don't hide the others
@@ -74,7 +77,8 @@
     // Loads the ballista, and the shot goes straight across the screen
     narendra: {
       len: 96, moves: [[4, 'ballista'], [32, 'ballista'], [56, '']],
-      sounds: [[5, 'thread', 0.5], [11, 'bolt', 0.8], [39, 'bolt', 0.7]],
+      chosen: [['spear', 0.8], ['web', 0.6]],
+      sounds: [[1, 'web', 0.5], [5, 'thread', 0.5], [11, 'bolt', 0.8], [39, 'bolt', 0.7]],
       shift: (t) => -7 * (t < 11 ? 0 : t < 39 ? 1 - out(part(t, 11, 24)) : 1 - out(part(t, 39, 52))), // it kicks
       under(T, t, all) {
         const grow = out(part(all, 0, 18)), n = 8, at = (k, r) => [Math.cos((k * TAU) / n + 0.2) * 44 * r * grow, -20 + Math.sin((k * TAU) / n + 0.2) * 38 * r * grow];
@@ -97,6 +101,7 @@
     // Throws the shield across the screen, catches it, and howls at the moon
     wiggles: {
       len: 128, moves: [[0, 'fetch'], [26, ''], [58, 'howl'], [102, '']],
+      chosen: [['howl', 0.7, 1.1], ['clang', 0.6]],
       sounds: [[8, 'shield-throw', 0.7], [44, 'catch', 0.7], [72, 'howl', 0.6]],
       bare: (t) => t >= 9 && t < 44,
       caught: (t) => (t >= 44 && t < 58 ? 58 - t : 0),
@@ -119,7 +124,8 @@
     // Snaps a firefly out of the air with his tongue, and the flood comes with him
     bogwick: {
       len: 110, moves: [[2, 'tongue'], [20, 'tongue', 1], [44, 'spit'], [72, '']],
-      sounds: [[9, 'tongue', 0.7], [20, 'slurp', 0.6], [30, 'gulp', 0.6], [51, 'spit', 0.6], [53, 'splash', 0.6]],
+      chosen: [['croak-big', 0.8], ['splash-big', 0.6]],
+      sounds: [[1, 'croak', 0.5], [9, 'tongue', 0.7], [20, 'slurp', 0.6], [30, 'gulp', 0.6], [51, 'spit', 0.6], [53, 'splash', 0.6]],
       under(T, t, all) {
         for (let k = 0; k < 6; k++) { const u = (all * 0.008 + wave(k, 4)) % 1; T.ngon(-30 + k * 12 + Math.sin(all * 0.05 + k * 2) * 2, -4 - u * 46, 2.4, 8, 0, T.look.hot, 0.8 * (1 - u)); } // bubbles
       },

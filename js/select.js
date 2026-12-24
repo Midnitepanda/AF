@@ -6,17 +6,18 @@
   'use strict';
   const { FIGHTERS, IN, MOVES, makePlayer } = root.Sim, { Puppet, Acting, Skins, Entrances } = root;
   const $ = (id) => document.getElementById(id);
-  const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a', SEAT = ['#df8a2c', '#5fb4f0'], SLANT = 14, PLATE = 13, REST = 170; // SEAT: the color of each player. PLATE: the dark part with the name. REST: steps between two shows
+  const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a', SEAT = ['#df8a2c', '#5fb4f0'], SLANT = 14, PLATE = 13, REST = 170;
+  // SEAT: the color of each player. PLATE: the dark part with the name. REST: steps between two shows
   const moveNumber = (id) => MOVES.findIndex((m) => m && m.id === id && m.special);
 
-  // game: menu, coat(i, kinds) says which skin player i wears, wear(i, kind, n), keys, answer(i, n): what player i presses for yes (0) or no (1), using(i), still(), play(sound, loud)
+  // game: menu, coat(i, kinds) says which skin player i wears, wear(i, kind, n), keys, answer(i, n): what player i presses for yes (0) or no (1), using(i), still(), play(sound, loud, pitch)
   function create(game) {
     const canvas = $('roster'), g = canvas.getContext('2d'), { menu } = game;
     const layer = () => { const c = document.createElement('canvas'); c.width = Puppet.W; c.height = Puppet.H; return c.getContext('2d'); };
     const base = layer(), toned = layer(), rim = layer(), boulder = new Image(); boulder.src = 'assets/boulder.png';
-    let P = 4, W = 0, H = 0, high = 0, wide = 0, clock = 0, jolt = 0, seats = [], plan = null, soon = 0, last = 0, owed = 0;
+    let P = 4, columns = 6, pad = 8, from = 0, W = 0, H = 0, high = 0, wide = 0, clock = 0, jolt = 0, seats = [], plan = null, soon = 0, last = 0, owed = 0;
     // One frame for each fighter. k: how far it popped out, 0 to about 1. v: how fast.
-    const frames = KINDS.map((kind) => ({ kind, k: 0, v: 0, x: 0, y: 0, shake: 0, skin: 0, doll: Puppet.create(1), still: null, stood: null }));
+    const frames = KINDS.map((kind) => ({ kind, k: 0, v: 0, wide: 0, x: 0, y: 0, shake: 0, skin: 0, doll: Puppet.create(1), still: null, stood: null }));
 
     // ---- Drawing in big pixels ----
     function poly(points, color, alpha = 1) {
@@ -68,14 +69,14 @@
         },
         // Water across the frame, as deep as deep
         water(deep, t) {
-          const f = frames[s.at], left = f.x - 5 * f.k, across = wide + 10 * f.k - 2;
+          const f = s.box, left = f.x - 5 * f.k, across = f.wide + 10 * f.k - 2;
           if (deep < 1) return;
           for (let k = 2; k < across - 1; k++) { const h = Math.round(deep * z * 0.6 + Math.sin(k * 0.22 + t * 0.09) * 1.6 + Math.sin(k * 0.09 - t * 0.05) * 1.4), at = Math.round(left + k + (SLANT * (PLATE + h * 0.5)) / high); g.globalAlpha = 0.6; g.fillStyle = look.magic; g.fillRect(at, Math.round(y) + 2 - h, 1, h); g.globalAlpha = 1; g.fillStyle = look.hot; g.fillRect(at, Math.round(y) + 2 - h, 1, 1); }
         },
         ghost(a, alpha) { shape(s.doll, X(a), y, look.magic, alpha); },
         jolt(n) { if (!game.still()) jolt = Math.max(jolt, n); },
         // Something flies past: the gray fighters there get a shove
-        bump(a, n) { const f = frames.find((q) => q.k < 0.2 && q.y === frames[s.at].y && X(a) > q.x && X(a) < q.x + wide); if (f && f.shake < n) f.shake = n; },
+        bump(a, n) { if (together()) return; const f = frames.find((q) => q.k < 0.2 && q.y === frames[s.at].y && X(a) > q.x && X(a) < q.x + q.wide); if (f && f.shake < n) f.shake = n; },
       };
       return T;
     }
@@ -105,28 +106,45 @@
     // ---- Where everything is ----
     function size() {
       P = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--p'), 10) || 4;
-      const across = document.documentElement.clientWidth, narrow = across < 700, columns = narrow ? 3 : KINDS.length, rows = Math.ceil(KINDS.length / columns);
-      const pad = narrow ? 4 : 8, room = Math.floor(innerHeight / P) - 21 - 15 - (narrow ? 40 : 12) - 24;
+      const across = document.documentElement.clientWidth, narrow = across < 700;
+      columns = narrow ? 3 : KINDS.length; pad = narrow ? 4 : 8;
+      const rows = Math.ceil(KINDS.length / columns), room = Math.floor(innerHeight / P) - 21 - 15 - (narrow ? 40 : 12) - 24;
       W = Math.ceil(across / P);
       high = Math.max(62, Math.min(narrow ? 78 : 116, Math.floor(room / rows) - 21)); wide = Math.min(66, Math.floor((W - 12 - SLANT) / columns));
       H = rows * (high + 21);
       canvas.width = W; canvas.height = H; canvas.style.width = W * P + 'px'; canvas.style.height = H * P + 'px'; canvas.style.left = -pad * P + 'px';
       $('fighters').style.height = H * P + 'px'; g.imageSmoothingEnabled = false;
-      const from = Math.round((W - columns * wide - SLANT) / 2);
+      from = Math.round((W - columns * wide - SLANT) / 2);
       frames.forEach((f, n) => {
-        f.x = from + (n % columns) * wide; f.face = n % columns === columns - 1 ? -1 : 1; // the last one looks back at the others
+        f.face = n % columns === columns - 1 ? -1 : 1; // the last one looks back at the others
         f.y = (Math.floor(n / columns) + 1) * (high + 21) - 4; f.stood = null;
-        const b = f.button.style;
-        b.left = (f.x - pad) * P + 'px'; b.top = (f.y - high) * P + 'px'; b.width = (wide + SLANT) * P + 'px'; b.height = high * P + 'px';
-        b.clipPath = `polygon(${(100 * SLANT) / (wide + SLANT)}% 0,100% 0,${(100 * wide) / (wide + SLANT)}% 100%,0 100%)`;
-        f.name.style.left = (f.x - pad + 1 + wide / 2) * P + 'px'; f.name.style.top = (f.y - PLATE + 3) * P + 'px';
       });
+      spread(1);
+    }
+    const together = () => seats.length > 1 && seats[0].at === seats[1].at;
+    // Gives every frame its width. When both players are in one frame it opens up, and the others in its row make room. part: how much of the way to go now
+    function spread(part) {
+      const both = together() ? seats[0].at : -1, row = Math.floor(both / columns), double = columns < 6 ? 1.4 : 1.8; // how much wider it gets
+      let moved = part === 1, x = from;
+      frames.forEach((f, n) => {
+        const to = wide * (n === both ? double : both >= 0 && Math.floor(n / columns) === row ? (columns - double) / (columns - 1) : 1), next = Math.abs(to - f.wide) < 0.2 ? to : f.wide + (to - f.wide) * part;
+        if (n % columns === 0) x = from;
+        if (next !== f.wide) moved = true;
+        f.wide = next; f.x = x; x += next;
+      });
+      if (!moved) return;
+      for (const f of frames) {
+        const b = f.button.style, w = f.wide;
+        b.left = (f.x - pad) * P + 'px'; b.top = (f.y - high) * P + 'px'; b.width = (w + SLANT) * P + 'px'; b.height = high * P + 'px';
+        b.clipPath = `polygon(${(100 * SLANT) / (w + SLANT)}% 0,100% 0,${(100 * w) / (w + SLANT)}% 100%,0 100%)`;
+        f.name.style.left = (f.x - pad + 1 + w / 2) * P + 'px'; f.name.style.top = (f.y - PLATE + 3) * P + 'px';
+      }
       seats.forEach(place);
     }
     // The little flag of player i, over the frame
     function place(s, i) {
-      const f = frames[s.at], both = seats.length > 1 && seats[0].at === seats[1].at, tag = tags[i].style;
-      tag.left = (f.x + SLANT + wide / 2 - (canvas.offsetLeft / -P || 0) + (both ? (i ? 14 : -14) : 0)) * P + 'px'; tag.top = (f.y - high - 17) * P + 'px';
+      const f = frames[s.at], tag = tags[i].style;
+      tag.left = (f.x + SLANT + f.wide * (together() ? (i ? 0.75 : 0.25) : 0.5) - pad) * P + 'px'; tag.top = (f.y - high - 17) * P + 'px';
     }
 
     // ---- Who points at whom ----
@@ -139,7 +157,7 @@
     function point(i, n) {
       const s = seats[i];
       if (!s || s.locked || n === s.at) return;
-      s.at = n; show(s); dress(); game.play('menu-move', 0.9);
+      s.at = n; show(s); dress(); game.play('menu-move', 0.9); game.play('pop', 0.8);
     }
     function skin(i, d) {
       const s = seats[i], list = Skins.SKINS[s.kind];
@@ -152,7 +170,8 @@
     function lock(i) {
       const s = seats[i];
       if (!s || s.locked) return;
-      s.locked = true; s.since = 0; s.white = 14; s.p.move = 0; jolt = game.still() ? 0 : 5; game.play('charged', 0.8); game.play('cut-heavy', 0.5);
+      s.locked = true; s.since = 0; s.white = 14; s.p.move = 0; jolt = game.still() ? 0 : 5; game.play('chosen', 0.9);
+      for (const [sound, loud, pitch] of (Entrances[s.kind] || {}).chosen || []) game.play(sound, loud, pitch);
       tell();
       if (!seats.every((q) => q.locked)) return;
       if (plan.foe) plan.done(kinds()); else soon = 60; // a moment to look cool
@@ -228,14 +247,15 @@
         if (!to && f.k < 0.01) f.k = f.v = 0;
         f.shake = f.shake < 0.3 ? 0 : f.shake * 0.82;
       });
+      spread(game.still() ? 1 : 0.25);
       for (const s of seats) {
         const e = Entrances[s.kind] || { len: 1, moves: [] }, p = s.p;
         if (s.white > 0) s.white--;
         s.all++; s.t++;
         if (s.locked) { s.since++; s.t = 1e6; p.move = p.bare = p.caught = 0; } else {
-          if (s.t > e.len + REST) s.t = 0;
+          if (s.t > e.len + REST && !together()) s.t = 0; // side by side, one show each is enough
           for (const [at, id, stage] of e.moves) if (s.t === Math.max(1, at)) { p.move = id ? Math.max(0, moveNumber(id)) : 0; p.time = 0; p.stage = stage || 0; }
-          for (const [at, sound, loud] of e.sounds || []) if (s.t === at && s.all < e.len + 20) game.play(sound, loud); // the shows after the first one are silent
+          for (const [at, sound, loud, pitch] of e.sounds || []) if (s.t === at && s.all < e.len + 20) game.play(sound, loud, pitch); // the shows after the first one are silent
           if (p.move) p.time++;
           p.bare = e.bare && e.bare(s.t) ? 1 : 0; p.caught = e.caught ? e.caught(s.t) : 0;
         }
@@ -246,13 +266,22 @@
     }
     // The slanted frame of a fighter as rows, for filling and for clipping
     function rows(f, inset) {
-      const k = f.k, x = f.x - 5 * k + inset, across = wide + 10 * k - 2 * inset + 1, h = Math.round(high + 7 * k), bottom = Math.round(f.y + 3 * k), list = [];
+      const k = f.k, x = f.x - 5 * k + inset, across = f.wide + 10 * k - 2 * inset + 1, h = Math.round(high + 7 * k), bottom = Math.round(f.y + 3 * k), list = [];
       for (let y = inset; y < h - inset; y++) list.push([Math.round(x + (SLANT * y) / high), bottom - 1 - y, Math.round(across)]);
       return list;
     }
     function drawFrame(f, n) {
-      const here = seats.filter((s) => s.at === n), lit = Math.min(1, f.k), look = Skins.look(f.kind, f.skin), jig = f.shake ? Math.round(Math.sin(clock * 2.3) * f.shake) : 0;
-      const top = f.y - high - 7 * f.k, floor = Math.round(f.y + 3 * f.k - PLATE - 1), face = f.face, cx = f.x + wide / 2 + (SLANT * (PLATE + 18)) / high + jig;
+      const here = seats.filter((s) => s.at === n);
+      if (here.length < 2) { drawBox(f, here); return; }
+      // Both players: everyone has their own half, and stays inside it
+      const more = 5 * f.k, half = f.wide / 2 - more;
+      here.forEach((s) => drawBox({ ...f, wide: half, x: f.x + (seats.indexOf(s) ? f.wide / 2 + more : 0), skin: s.skin, half: seats.indexOf(s) ? -1 : 1 }, [s]));
+      const y = Math.round(f.y + 3 * f.k); g.fillStyle = INK; g.fillRect(Math.round(f.x + f.wide / 2) - 8, y - 11, 18, 8); // one name under the two of them
+    }
+    // One frame, or one half of it. here: who is pointing at it
+    function drawBox(f, here) {
+      const lit = Math.min(1, f.k), look = Skins.look(f.kind, f.skin), jig = f.shake ? Math.round(Math.sin(clock * 2.3) * f.shake) : 0;
+      const top = f.y - high - 7 * f.k, floor = Math.round(f.y + 3 * f.k - PLATE - 1), face = f.face, cx = f.x + f.wide / 2 + (SLANT * (PLATE + 18)) / high + jig;
       g.save(); g.translate(jig, 0);
       g.fillStyle = INK; for (const [x, y, w] of rows(f, 0)) g.fillRect(x, y, w, 1);
       const edge = here.length ? (here.some((s) => s.locked) && clock % 10 < 5 ? '#ffffff' : seats.length > 1 ? SEAT[seats.indexOf(here[0])] : look.light) : '#4a4d45';
@@ -267,8 +296,8 @@
         for (let k = 0; k < 10; k++) { const a = clock * (game.still() ? 0 : 0.006) + (k * Math.PI) / 5; poly([[cx, my], [cx + Math.cos(a) * 110, my + Math.sin(a) * 110], [cx + Math.cos(a + 0.26) * 110, my + Math.sin(a + 0.26) * 110]], look.light, 0.16 * lit); }
         const q = g.createRadialGradient(cx, my, 2, cx, my, 44); q.addColorStop(0, look.light); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.55 * lit; g.fillStyle = q; g.fillRect(cx - 50, my - 50, 100, 100); g.globalAlpha = 1;
       }
-      g.fillStyle = lit > 0.5 ? look.dark : '#23261f'; g.fillRect(f.x - 10, floor + 1, wide + 40, 2);
-      g.fillStyle = '#0e0f0a'; g.fillRect(f.x - 10, floor + 3, wide + 40, 20);
+      g.fillStyle = lit > 0.5 ? look.dark : '#23261f'; g.fillRect(f.x - 10, floor + 1, f.wide + 40, 2);
+      g.fillStyle = '#0e0f0a'; g.fillRect(f.x - 10, floor + 3, f.wide + 40, 20);
       const z0 = Math.min(1.25, wide / 46, (high - PLATE) / 56), z1 = Math.min(1.75, z0 * 1.5);
       if (!here.length) {
         // Still and gray. While it shrinks back, the color drains out of it
@@ -285,10 +314,10 @@
         g.restore(); return;
       }
       // Lit, with their entrance behind and in front of them
-      const both = here.length > 1, z = (z0 + (z1 - z0) * f.k) * (both ? 0.82 : 1), over = [], feet = floor - Math.round(5 * lit); // a little higher, so their feet don't cover the name
+      const z = f.half ? z0 * (0.85 + 0.2 * f.k) : z0 + (z1 - z0) * f.k, over = [], feet = floor - Math.round(5 * lit); // a little higher, so their feet don't cover the name
       here.forEach((s) => {
-        const i = seats.indexOf(s), dir = both ? (i ? -1 : 1) : face, x = cx - jig + (both ? (i ? 15 : -15) : 0), e = Entrances[s.kind], q = s.actor.pose(s.p, 1);
-        s.doll.zoom = z; s.p.face = 1;
+        const dir = f.half || face, x = cx - jig, e = Entrances[s.kind], q = s.actor.pose(s.p, 1);
+        s.doll.zoom = z; s.p.face = 1; s.box = f;
         s.solved = s.doll.draw(s.kind, q.v, dir, q.front, s.skin);
         const T = tools(s, x, feet, z, dir, Skins.look(s.kind, s.skin), s.solved);
         if (e && e.under) e.under(T, s.t, s.all);
@@ -302,8 +331,9 @@
           if (s.locked) { T.ring(0, -20, s.since, 60, '#ffffff'); T.ring(0, -20, s.since - 5, 74, T.look.light); }
         });
       });
-      g.restore(); // out of the frame
+      if (!f.half) g.restore(); // out of the frame
       over.forEach((draw) => draw());
+      if (f.half) g.restore();
     }
     function picture() {
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
@@ -325,6 +355,7 @@
       frame(now) { owed += Math.min(100, now - last); last = now; while (owed >= 1000 / 60 && menu.where === 'select') { owed -= 1000 / 60; step(); } if (menu.where === 'select') picture(); },
       press, tell,
       back() { plan.back(); },
+      get set() { return seats.length > 0 && seats.every((s) => s.locked); },
       get seats() { return seats; }, // for tests
     };
   }

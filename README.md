@@ -12,7 +12,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 
 - **Dash:** tap left or right twice, also right after a hit lands to stay on them. **Parry:** tap block just before a hit lands.
 - **Menu:** arrow keys or W and S choose a button, A and D change the skin, Q and E the fighter, Enter opens. The keys and buttons in the table can be changed under Options.
-- **Choosing a fighter:** comes after Start, and online after Choose your fighter. Left and right look at a fighter, up and down change the skin, light or Enter chooses, heavy changes your mind. The mouse works too.
+- **Choosing a fighter:** comes after Start, and online after Choose your fighter. Left and right look at a fighter, up and down change the skin, light or Enter chooses, heavy changes your mind. The mouse works too. If both want the same fighter, the frame splits in two.
 - **Pausing:** both players can pause, and only whoever paused goes on. The pause menu has every move, card and key, and in practice also the fighters, the dummy and cards to try. Fights fill the screen; Options can turn real full screen off.
 - **Controllers:** press any button on one and it's there. One controller goes to player 2, two controllers to one player each; the Local screen can change that. Alone or online, it's always yours. Controllers work in every menu too: A chooses, B goes back.
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.

@@ -934,6 +934,19 @@ def _():
     return place(mix((wood(0.2, rng.uniform(235, 260), 0.12), 0.9), (smack(0.05, 0.8, 0.02), 0.7), (thump(0.24, 160, 76, 0.17, 0.02), 0.8)), 0.16, 0.4)
 
 
+@sound('pop', 3, 0.2)  # a fighter bursts out of their frame
+def _():
+    rush = sculpt(noise(0.3), hump(glide((0, 420), (0.5, 2600), (1, 900)), 0.7)) * swell(0.3, 0.3, 1.6)
+    return place(mix((rush, 0.8), (thump(0.3, 210, 74, 0.2, 0.025, 2.4), 1, 0.05), (wood(0.16, rng.uniform(330, 370), 0.09), 0.5, 0.05)), 0.2, 0.5)
+
+
+@sound('chosen', 1, 0.36)  # you picked your fighter
+def _():
+    g = np.sort(rng.uniform(1, 9, 24))
+    gong = ring(1.9, 150 * g, 1.7 / g ** 0.45, np.minimum(g / 2.5, 1) / g ** 0.35, 0.008) * np.minimum(T(1.9) / 0.02, 1) / 4
+    return place(mix((taiko(66), 0.9), (taiko(54), 1.2, 0.13), (steel(1.3, 420, 1.1, 0.9, 18), 0.25, 0.13), (gong, 0.55, 0.13)), 0.3, 1.1)
+
+
 @sound('not-yet', 2, 0.15)  # a special that is still resting
 def _():
     return mix((wood(0.1, rng.uniform(150, 170), 0.06), 1), (smack(0.05, 0.25, 0.03), 0.8))

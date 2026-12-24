@@ -128,7 +128,7 @@ def loudness(x):
     return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r.stderr.decode())[-1])
 
 
-# The melody both pieces share, 16 bars
+# The melody all pieces share, 16 bars
 THEME = [
     'A4:1 D5:1.5 E5:.5 F5!:1', 'E5:.5 F5:.5 D5:3', 'C5:1 F5:1.5 G5:.5 A5!:1', 'G5:.5 A5:.5 G5:1 E5:2',
     'Bb5!:1.5 A5:.5 G5:1 F5:1', 'A5:1.5 F5:.5 D5:2', 'F5:1 E5:.5 D5:.5 E5:1 F5:1', 'E5:3 C#5:1',
@@ -272,5 +272,65 @@ def menu():
     build('menu', 84, 160, p, 2.6, -18)
 
 
+def select():
+    """Choosing your fighter: a stomping groove that says something big is about to start. 32 bars."""
+    p = {
+        'taiko': Part(0, 116, -21, 0, .24, 35, 9000), 'bigdrum': Part(8, 116, -27, 0, .28, 30, 5000),
+        'kit': Part(128, 16, -22, 0, .12, 35, 15000, .004, drums=True), 'cymbal': Part(128, 48, -31, .1, .25, 200, 15000, drums=True),
+        'bass': Part(0, 34, -21.5, 0, .02, 38, 5000, .004), 'shamisen': Part(0, 106, -22, -.24, .18, 140, 12000, .006), 'koto': Part(0, 107, -24.5, .3, .3, 140, 12000, .008),
+        'celli': Part(40, 48, -26, .22, .22, 60, 9000, .007), 'plucked': Part(0, 45, -27, -.3, .3, 140, 11000, .008),
+        'strings': Part(17, 49, -30, 0, .36, 120, 9000, .015, swell=True), 'horns': Part(17, 60, -24, .15, .36, 80, 8000, .01, swell=True), 'brass': Part(0, 61, -26.5, -.12, .28, 90, 9000, .007),
+        'flute': Part(17, 77, -20.5, .06, .4, 250, 11000, .014, swell=True), 'choir': Part(17, 52, -31, 0, .45, 150, 8000, .02, swell=True),
+    }
+    chords = 'Dm Dm Bb C Dm Dm Gm A'.split() + THEME_CHORDS[:8] + 'Bb C Dm Dm Gm Gm A A'.split() + THEME_CHORDS[8:]
+    riff = [
+        'D4!:.75 D4:.25 F4:.5 G4!:.5 -:.5 A4:.5 G4:.5 F4:.5', 'D4!:.75 D4:.25 A4:.5 C5!:.5 -:.5 A4:.25 G4:.25 F4:.5 C4:.5',
+        'Bb3!:.75 D4:.25 F4:.5 G4!:.5 -:.5 A4:.5 G4:.5 F4:.5', 'C4!:.75 E4:.25 G4:.5 A4!:.5 -:.5 C5:.5 A4:.5 G4:.5',
+    ]
+    turn = {'Gm': 'G3!:.75 Bb3:.25 D4:.5 G4!:.5 -:.5 Bb4:.5 A4:.5 G4:.5', 'A': 'A3!:.75 C#4:.25 E4:.5 G4!:.5 A4!:.5 C#5:.5 E5!:1'}
+    for bar, c in enumerate(chords):
+        b, sec, end = bar * 4, ('start', 'hook', 'wait', 'big')[bar // 8], bar % 8 == 7
+        full = sec in ('hook', 'big')
+        # A stomp, not a run: heavy on 1, an answer before 3
+        for at, loud, n in ((0, 122, 43), (.75, 74, 50), (1.5, 100, 45), (2.5, 114, 43), (3, 66, 52), (3.5, 88, 47)):
+            if sec != 'wait' or at in (0, 2.5): p['taiko'].add(b + at, .5, n, loud - (18 if sec == 'wait' else 0))
+        if bar % 2 == 0 or full: p['bigdrum'].add(b, 1, 40, 108)
+        if sec != 'wait':
+            for at in (0, 1.5, 2.5): p['kit'].add(b + at, .2, 36, 108)
+            for at in (1, 3): p['kit'].add(b + at, .2, 38 if full else 37, 104)
+        for k in range(8): p['kit'].add(b + k / 2, .1, 46 if full and k == 7 else 42, (78 if k % 2 == 0 else 54) - (16 if sec == 'wait' else 0))
+        if end:
+            for k in range(8): p['kit'].add(b + 2 + k / 4, .2, (50, 50, 48, 48, 47, 47, 43, 41)[k], 80 + 5 * k)
+        if bar in (8, 24): p['kit'].add(b, 2, 49, 104); p['cymbal'].add(b, 3, 57, 92)
+        r = root(c, 'A1' if c in ('A', 'Bb', 'Am') else 'C2')
+        if sec == 'wait':
+            for k in range(8): p['bass'].add(b + k / 2, .4, r, 74 + (bar - 16) * 3)
+        else:
+            for at, l, o in ((0, .7, 0), (.75, .2, 0), (1.5, .45, 12), (2.5, .45, 0), (3, .4, 7), (3.5, .45, 12)): p['bass'].add(b + at, l, r + o, 104 if at in (0, 2.5) else 86)
+        # The shamisen has the riff, and steps back a little when the melody comes in
+        if sec != 'wait': p['shamisen'].line(b, turn.get(c) if c in turn else riff[{'Bb': 2, 'C': 3, 'F': 3}.get(c, bar % 2)], 100 if sec == 'start' else 82, hold=.9) if c != 'F' else [p['shamisen'].add(b + k / 2, .4, (voice(c, 'A3') + [0])[(0, 1, 2, 1)[k % 4]], 80) for k in range(8)]
+        v = voice(c, 'A4')
+        if sec == 'wait':
+            for k, i in enumerate((0, 1, 2, 3, 2, 1, 2, 1)): p['koto'].add(b + k / 2, 1.4, (v + [v[0] + 12])[i], (96 if k == 0 else 78))
+        else:
+            for k, i in ((1, 1), (3, 2), (6, 2), (7, 1)): p['plucked'].add(b + k / 2, .4, v[i], 88)
+        low = voice(c, 'A2' if c != 'C' else 'G2')
+        if sec != 'start' or bar >= 4:
+            for k in range(8): p['celli'].add(b + k / 2, .3, low[0] if k % 2 == 0 else low[(k // 2) % 3], (96 if k % 4 == 0 else 76) + (bar - 20) * 3 * (sec == 'wait'))
+        if bar >= 8: p['strings'].add(b, 3.95, voice(c, 'F3'), 88)
+        if sec in ('wait', 'big'): p['choir'].add(b, 3.95, voice(c, 'A3'), 86)
+        if sec == 'big' or sec == 'start' and bar % 4 == 3:
+            for at, l in ((0, .3), (1.5, .3), (2.5, .5)): p['brass'].add(b + at, l, voice(c, 'A3'), 104 if at == 0 else 90)
+    for i, bar in enumerate(THEME):
+        at = (32 if i < 8 else 96 - 32) + i * 4
+        p['flute'].line(at, bar, 98); p['flute'].curve(at, at + 2, 80, 106); p['flute'].curve(at + 2, at + 4, 106, 78)
+        if i >= 8: p['horns'].line(at, bar, 102, up=-12)
+    p['horns'].curve(96, 128, 98, 104)
+    p['strings'].curve(32, 64, 60, 76); p['strings'].curve(64, 95, 50, 112); p['strings'].curve(96, 128, 86, 92)
+    p['choir'].curve(64, 95, 50, 112); p['choir'].curve(96, 128, 86, 90)
+    for k in range(16): p['kit'].add(92 + k / 4, .2, 38, 44 + 4 * k)
+    build('select', 112, 128, p, 1.9, -16)
+
+
 if __name__ == '__main__':
-    for name in [a for a in sys.argv[1:] if a[0] != '-'] or ('menu', 'fight'): {'menu': menu, 'fight': fight}[name]()
+    for name in [a for a in sys.argv[1:] if a[0] != '-'] or ('menu', 'select', 'fight'): {'menu': menu, 'select': select, 'fight': fight}[name]()
