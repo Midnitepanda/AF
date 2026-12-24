@@ -133,9 +133,18 @@
       s.doll.zoom = z; s.p.face = 1; s.solved = s.doll.draw(kind, q.v, dir, q.front, worn[kind]); s.skin = worn[kind];
       const T = stage.tools(s, mid, feet, z, dir, look, s.solved);
       g.save(); g.beginPath(); g.rect(0, 0, W, feet); g.clip(); if (leaving) g.translate(0, Math.round(130 * s.away)); show('under'); g.restore(); // a moon comes up from behind the grass, and goes down again when they leave
-      for (let x = -60; x <= 60; x++) {
-        const y = feet - 3 + Math.round(8 * (Math.abs(x) / 60) ** 4 + Math.sin(x * 0.21) * 1.2) - ((x * 7 + 420) % 11 === 0 ? 2 : 0), low = feet + 9;
-        g.fillStyle = INK; g.fillRect(mid + x, y - 1, 1, low + 1 - y); g.fillStyle = '#6ea862'; g.fillRect(mid + x, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(mid + x, y + 4, 1, Math.max(0, low - 1 - y - 4));
+      // The hill they stand on: nearly flat on top, then steeper and steeper until it is behind the bottom bar
+      const top = (x) => feet - 3 + Math.round(8 * (Math.abs(x) / 60) ** 4 + Math.sin(x * 0.21) * 1.2) - (Math.abs(x * 7) % 11 === 0 ? 2 : 0);
+      for (let x = -mid; x < W - mid; x++) {
+        const y = top(x); if (y > H) continue;
+        const from = Math.min(y, top(x - 1), top(x + 1)); // the outline stays closed where it is steep
+        g.fillStyle = INK; g.fillRect(mid + x, Math.min(y - 1, from + 1), 1, H - y + 2); g.fillStyle = '#6ea862'; g.fillRect(mid + x, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(mid + x, y + 4, 1, H);
+        const deep = y + 16 + Math.round(Math.sin(x * 0.16) * 2 + Math.sin(x * 0.37 + 1) * 1.5); g.fillStyle = '#274d2f'; g.fillRect(mid + x, deep, 1, H);
+      }
+      // Tufts of grass on its side
+      for (let k = 0; k < 40; k++) {
+        const x = Math.round(((k * 0.618) % 1) * 150 - 75), y = top(x) + 9 + ((k * 17) % 70);
+        g.fillStyle = k % 3 ? '#4c8052' : '#6ea862'; g.fillRect(mid + x, y, 1, 2); g.fillRect(mid + x + 2, y, 1, 2); g.fillRect(mid + x + 1, y + 1, 1, 2);
       }
       if (!leaving) show('behind');
       const x = T.stay(mid + dir * s.shift * z) * (s.away ? 0 : 1) + (s.away ? mid + far * s.away : 0), y = feet - 150 * s.away * (1 - s.away);
