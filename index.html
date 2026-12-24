@@ -45,17 +45,31 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 p{margin:8px 0 0;color:var(--soft)}
 b{color:var(--ink)}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
-#setup{background:var(--deep);border:4px solid #2f5b52;padding:18px clamp(14px,3vw,34px) 24px}
-#setup h2{font-size:30px;color:var(--sun);margin-bottom:14px}
-#setup h3{margin:0 0 6px;font-size:20px;font-weight:400;color:var(--ink)}
+.panel{background:var(--deep);border:4px solid #2f5b52;padding:18px clamp(14px,3vw,34px) 24px}
+.panel h2{font-size:30px;color:var(--sun);margin-bottom:14px}
+.panel h3{margin:0 0 6px;font-size:20px;font-weight:400;color:var(--ink)}
 .versus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px 32px;margin-bottom:18px}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px 32px;margin-bottom:22px}
 .rules .pick2{margin-top:0}
-#setup button{background:var(--bg)}
-#setup .pick button[aria-pressed=true]{background:var(--c)}
-#setup .pick2 button{min-width:52px}
-#setup .pick2 button[aria-pressed=true],#setup .go{background:#a83a1c;border-color:var(--ink)}
-#setup .go{font-size:24px;padding:8px 26px}
+.panel button{background:var(--bg)}
+.panel .pick button[aria-pressed=true]{background:var(--c)}
+.panel .pick2 button{min-width:52px}
+.panel .pick2 button[aria-pressed=true],.panel .go{background:#a83a1c;border-color:var(--ink)}
+.panel .go{font-size:24px;padding:8px 26px}
+.panel input{font:inherit;color:var(--ink);background:var(--bg);border:3px solid #2f5b52;padding:6px 12px;min-height:44px}
+.panel input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.panel>p{margin:0 0 16px;max-width:62ch}
+.panel>#onNet{margin:14px 0 0}
+.panel form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:20px}
+#code{width:9em;text-transform:uppercase;letter-spacing:.12em}
+.code{font-size:56px;line-height:1.1;letter-spacing:.14em;color:var(--ink);margin:0 0 14px}
+#roomLink{flex:1 1 320px;max-width:620px}
+.told{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px;margin:0 0 22px;color:var(--soft)}
+.told b{font-weight:400}
+.friend{font-size:24px;margin:4px 0 0;color:var(--ink)}
+#wait{position:absolute;left:50%;top:38%;transform:translateX(-50%);padding:14px 26px;background:var(--deep);line-height:1.2;font-size:clamp(18px,2vw,28px);text-align:center}
+#menuText{margin:-8px 0 0;font-size:clamp(16px,1.7vw,24px)}
+#net{align-self:center;color:var(--soft)}
 .choosing .players .pick,.choosing .players .keep{display:none}
 #cards{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 clamp(10px,2.4vw,36px);padding:clamp(56px,8.5vw,120px) clamp(8px,2vw,30px) 10px;background:#092019c4;line-height:1.2}
 .side{display:flex;flex-direction:column;gap:14px}
@@ -70,6 +84,7 @@ b{color:var(--ink)}
 .card.on{background:#1f5a4e;outline:4px solid var(--ink);outline-offset:0;transform:translateY(-8px)}
 .card.on span{color:var(--ink)}
 .card:hover{border-color:var(--tier);background:#1f5a4e}
+.card:disabled{opacity:.55;cursor:default}
 .t0{--tier:#a9bfb2}.t1{--tier:#6fdc84}.t2{--tier:#6db6ff}.t3{--tier:#ffb83d}
 .done{padding:20px 0;font-size:clamp(20px,2.4vw,34px);text-align:center;color:var(--sun)}
 .try{margin-top:12px}
@@ -96,11 +111,12 @@ b{color:var(--ink)}
   <header>
     <h1>Law of the Wild</h1>
     <div class="tools">
+      <span id="net" hidden></span>
       <button type="button" id="back">Change mode</button>
       <button type="button" id="reset">Start over (Enter)</button>
     </div>
   </header>
-  <section id="setup" hidden>
+  <section id="setup" class="panel" hidden>
     <h2>Match settings</h2>
     <div class="versus">
       <div><h3>Player 1</h3><div class="pick" data-player="0"></div></div>
@@ -112,21 +128,50 @@ b{color:var(--ink)}
       <button type="button" id="normal">Back to normal settings</button>
     </div>
   </section>
+  <section id="online" class="panel" hidden>
+    <h2>Play online</h2>
+    <p id="onText" role="status"></p>
+    <div id="onStart">
+      <button type="button" id="host" class="go">Create a room</button>
+      <form id="joinForm">
+        <label for="code">Or type your friend's room code</label>
+        <input id="code" maxlength="9" autocomplete="off" spellcheck="false">
+        <button>Join</button>
+      </form>
+    </div>
+    <div id="onShare" hidden>
+      <p class="code" id="roomCode"></p>
+      <div class="tools"><input id="roomLink" readonly aria-label="Link to your room"><button type="button" id="copy" class="go">Copy link</button></div>
+    </div>
+    <div id="onRoom" hidden>
+      <div class="versus">
+        <div><h3>You</h3><div class="pick" id="onPick"></div></div>
+        <div><h3>Your friend</h3><p class="friend" id="onFriend"></p></div>
+      </div>
+      <div class="rules" id="onRules"></div>
+      <div class="told" id="onTold"></div>
+      <button type="button" id="ready" class="go">Ready</button>
+    </div>
+    <p id="onNet"></p>
+  </section>
   <div class="stage">
     <canvas id="game" aria-label="The arena with two fighters"></canvas>
     <div id="menu">
       <strong id="menuTitle">Law of the Wild</strong>
+      <p id="menuText" hidden></p>
       <div class="tools">
         <button type="button" id="again" hidden>Rematch</button>
         <button type="button" id="alone">Practice alone</button>
         <button type="button" id="versus">Two players</button>
+        <button type="button" id="far">Play online</button>
       </div>
     </div>
+    <div id="wait" hidden>Waiting for your friend...</div>
     <div id="cards" hidden><div class="side"></div><div class="side"></div></div>
   </div>
   <div class="players">
     <section>
-      <h2>Player 1</h2>
+      <h2 id="who1">Player 1</h2>
       <div class="pick" data-player="0"></div>
       <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block, <b>T</b> special</p>
       <div class="try" data-player="0" hidden></div>
@@ -185,19 +230,13 @@ b{color:var(--ink)}
     <div id="own"></div>
   </section>
 </main>
-<script src="js/attacks.js"></script>
-<script src="js/cards.js"></script>
-<script src="js/specials.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/rigs.js"></script>
-<script src="js/puppet.js"></script>
-<script src="js/poses-victor.js"></script>
-<script src="js/poses-evenfall.js"></script>
-<script src="js/poses-defeater.js"></script>
-<script src="js/poses-narendra.js"></script>
-<script src="js/acting.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/render.js"></script>
-<script src="js/main.js"></script>
+<script>
+// "?v=" makes the browser get fresh files after an update (see js/online.js).
+for (const name of ['attacks', 'cards', 'specials', 'sim', 'rollback', 'link', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'acting', 'icons', 'render', 'online', 'main']) {
+  const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
+  script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
+  document.body.append(script);
+}
+</script>
 </body>
 </html>

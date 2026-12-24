@@ -35,14 +35,15 @@
     const [small, g] = layer(W, H), [litCanvas, lit] = layer(W, H), [blur, soft] = layer(W >> 2, H >> 2);
     g.imageSmoothingEnabled = lit.imageSmoothingEnabled = false;
 
-    let where = [[0, 0], [0, 0]], shades = new WeakMap(); // where the fighters are drawn, and the ghosts that repeat their attacks
+    let where = [[0, 0], [0, 0]], shades = new Map(), booms = []; // where the fighters are drawn, the ghosts that repeat their attacks, and the latest explosions
+    let you = -1; // online: which fighter is yours
     let bits, ghosts, words, sparks, rings, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, rests, denied, wobble, actors, clones, frame = 0;
     function clear() {
       bits = []; ghosts = []; words = []; sparks = []; rings = []; lines = []; flashes = []; cracks = [];
       combo = [null, null]; shown = [1, 1]; said = [null, null]; white = [0, 0]; wobble = [0, 0]; denied = [null, null]; shake = 0;
       rests = [0, 1].map(() => [0, 1, 2, 3, 4].map(() => ({ full: 1, was: 0, flash: 0 }))); // how long each special rests
       actors = [Acting.create(), Acting.create()]; clones = [Acting.create(), Acting.create()]; dark = 0; night = '#000'; cut = null;
-      cam = { x: W / 2, y: H / 2, z: 1, punch: 0 };
+      cam = { x: W / 2, y: H / 2, z: 1, punch: 0 }; shades = new Map(); booms = [];
     }
     clear();
 
@@ -263,17 +264,31 @@
     }
     // A clone acts like a fighter who only ever attacks.
     const shadow = (o, s) => ({ ...s.players[o.maker], face: o.face, x: o.x, y: o.y + o.h * ONE, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0, cocoon: 0, stage: 0, health: 1, dash: 0, parried: 0, cling: 0, flying: 0, frozen: 0, quick: 100 });
+    // Online, the fight sometimes goes back a few steps and starts again from a copy, so things are told apart by when and where they began.
+    const born = (o, s) => [o.type, o.maker, s.frame - o.age].join();
+    function shade(o, s) {
+      const key = born(o, s);
+      if (!shades.has(key)) { if (shades.size > 30) shades.delete(shades.keys().next().value); shades.set(key, Acting.create()); }
+      return shades.get(key);
+    }
+    function firstSeen(o, s) {
+      const at = s.frame - o.age, near = you < 0 ? 0 : 8;
+      if (booms.some((b) => b.maker === o.maker && Math.abs(b.at - at) <= near && Math.abs(b.x - o.x) + Math.abs(b.y - o.y) < near * 4 * ONE + 1)) return false;
+      booms.push({ maker: o.maker, at, x: o.x, y: o.y });
+      if (booms.length > 40) booms.shift();
+      return true;
+    }
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = LOOK[s.players[o.maker].kind];
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
       switch (o.type) {
-        case 'boom': if (o.age === 1) explosion(o); break;
+        case 'boom': if (firstSeen(o, s)) explosion(o); break;
         case 'clone': {
           if (s.frame % 5 === 0) dots(1, ['#4a2a78', c.magic], { speed: 0.8, grav: -0.04 });
           clones[o.maker].step(shadow(o, s), s); break;
         }
-        case 'echo': { if (!shades.has(o)) shades.set(o, Acting.create()); shades.get(o).step(shadow(o, s), s); if (s.frame % 4 === 0) dots(1, [c.light, '#ffffff'], { speed: 0.6, grav: -0.03 }); break; }
-        case 'ice': if (o.age === 1) shades.set(o, Acting.create()); if (shades.has(o) && o.age < 3) shades.get(o).step(shadow(o, s), s); if (s.frame % 9 === 0) burst(x + rnd(-o.w, o.w), y + rnd(-o.h, o.h), 1, ['#ffffff', '#dffaff'], { speed: 0.3, grav: 0.02, life: 20 }); break;
+        case 'echo': { shade(o, s).step(shadow(o, s), s); if (s.frame % 4 === 0) dots(1, [c.light, '#ffffff'], { speed: 0.6, grav: -0.03 }); break; }
+        case 'ice': if (o.age < 3 || !shades.has(born(o, s))) shade(o, s).step(shadow(o, s), s); if (s.frame % 9 === 0) burst(x + rnd(-o.w, o.w), y + rnd(-o.h, o.h), 1, ['#ffffff', '#dffaff'], { speed: 0.3, grav: 0.02, life: 20 }); break;
         case 'grove': if (o.stuck && o.age < 40 && s.frame % 3 === 0) burst(x + rnd(-10, 10), y + o.h, 2, ['#9be86a', '#4fae4a', ...dirt], { speed: 2, angle: -Math.PI / 2, spread: 1.6, glow: 0 }); break;
         case 'comet': if (o.age < 20 || o.age > 54) dots(6, ['#ffe08a', '#ff8a3a', '#e2ffb8', '#22e08c'], { size: 5, speed: 2, grav: -0.04, life: 24 }); break;
         case 'kunai': if (!o.stuck) dots(1, [c.light], { life: 10 }); else if (o.age % 10 === 0) dots(2, ['#ff8a3a'], {}); break;
@@ -446,7 +461,7 @@
           lit.globalAlpha = 0.16 + 0.06 * Math.sin(frame * 0.2); put(lit, tinted(doll, c.magic), x, y + o.h); lit.globalAlpha = 1; break;
         }
         case 'echo': case 'ice': {
-          const actor = shades.get(o), frost = o.type === 'ice', doll = dolls[2], feet = y + o.h;
+          const actor = shades.get(born(o, s)), frost = o.type === 'ice', doll = dolls[2], feet = y + o.h;
           if (!actor) break;
           const { v, front } = actor.pose(shadow(o, s), 1), a = Math.min(1, o.age / 6) * Math.min(1, left / 10);
           ribbons(actor.trails, c, 0.6); doll.draw(me.kind, v, o.face, front);
@@ -629,7 +644,7 @@
           out.fillStyle = '#0c1024'; out.fillRect(px - w / 2 - 5, py + 12, w + 10, 20); out.fillStyle = '#ffffff'; out.fillRect(px - w / 2, py + 17, Math.round(w * Math.min(1, p.cocoon / (p.trapped ? TRAPPED : COCOON))), 10);
           return;
         }
-        text('P' + (i + 1), at[i][0] * Z, (at[i][1] - FIGHTERS[p.kind].h - 14 - up) * Z, 34, i ? '#ffd27a' : '#ffffff');
+        text(you < 0 ? 'P' + (i + 1) : i === you ? 'You' : 'Friend', at[i][0] * Z, (at[i][1] - FIGHTERS[p.kind].h - 14 - up) * Z, 34, i ? '#ffd27a' : '#ffffff');
       });
       for (const w of words) text(w.text, w.x * Z, w.y * Z, w.size, w.color);
       out.setTransform(1, 0, 0, 1, 0, 0);
@@ -678,7 +693,7 @@
         box(x - 8, Y - 8, BW + 16, BH + 16, '#0c1024');
         bar(1, '#3a2230'); bar(shown[i], '#fff6d8'); bar(h, h < 0.25 ? '#ff5a4a' : c.light);
         box(x, Y + BH - 12, BW, 12, 'rgba(0,0,0,.18)');
-        text(FIGHTERS[p.kind].name, edge, Y + BH + 52, 44, '#ffffff', side);
+        text(FIGHTERS[p.kind].name + (i === you ? ' (you)' : ''), edge, Y + BH + 52, 44, '#ffffff', side);
         if (!s.practice) for (let k = 0; k < s.rules.wins; k++) {
           const px = i ? x + k * 44 : x + BW - 32 - k * 44;
           box(px - 5, Y + BH + 17, 42, 42, '#0c1024'); box(px + 1, Y + BH + 23, 30, 30, k < s.wins[i] ? '#ffd27a' : '#40505c');
@@ -719,7 +734,7 @@
       q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)');
       out.globalAlpha = Math.max(0, a); out.fillStyle = q; out.fillRect((x - r) * Z, (y - r) * Z, r * 2 * Z, r * 2 * Z); out.globalAlpha = 1;
     }
-    return { draw, react, tick, clear };
+    return { draw, react, tick, clear, set you(i) { you = i; } };
   }
   root.Render = { create, loadAll, LOOK };
 })(self);
