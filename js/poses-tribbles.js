@@ -93,6 +93,9 @@
       // Wakes up
       lives: { big: 1, keys: [[0, 'rest'], [12, { up: 3, ...curl }], [20, { up: 16, awake: 1, body: [-24, 0, -10, 1.06], head: [6, 0, -4], armF: [100, 1.3], foreF: [90, 1.2], armB: [80, 1.3], foreB: [90, 1.2], legF: [100, 1.2], shinF: [70, 1.1], legB: [90, 1.2], shinB: [70, 1.1], tail1: [-120, 1.2], tail2: [-92, 1.4], cape2: -170, hat: [-4, 0, -6] }, 'in'], [76, { up: 20, awake: 1, body: [-26, 0, -12, 1.06], head: [8, 0, -4], armF: [-20, 1.7], foreF: [-86, 2.2], armB: [80, 1.3], foreB: [90, 1.2], legF: [100, 1.2], shinF: [70, 1.1], legB: [90, 1.2], shinB: [70, 1.1], tail1: [-120, 1.2], tail2: [-92, 1.4], cape2: -170, hat: [-4, 0, -6] }], [90, { up: 6, awake: 1, body: [8, 2, 0], head: 0, armF: [40, 1.8], foreF: [60, 1.6], tail1: -150, tail2: -120 }, 'in'], [102, { up: 4, awake: 0, body: [4, 0, 2], head: [10, 0, 3], jaw: 26 }], [112, 'rest', 'both']] },
     },
+
+    // The card Wide Awake
+    always(v, at, p) { if (p.c_awake && p.health > 0 && p.health * 3 < p.maxHealth) v[at.awake] = 1; },
   };
 
   if (typeof module !== 'undefined') module.exports = { tribbles: poses }; else (root.Poses = root.Poses || {}).tribbles = poses;

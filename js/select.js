@@ -49,6 +49,7 @@
         look,
         tip(name) { const t = Puppet.tip(s.kind, solved, name); return t && [(t[0] * dir) + s.shift, t[1]]; },
         ball: (a, b, r, color, alpha) => { if (r > 0.3) poly(round(X(a), Y(b), r * z), color, alpha); },
+        poly: (points, color, alpha) => poly(points.map(([a, b]) => [X(a), Y(b)]), color, alpha),
         dot: (a, b, n, color) => { g.fillStyle = color; g.fillRect(Math.round(X(a) - n / 2), Math.round(Y(b) - n / 2), n, n); },
         line: (a, b, c, d, color, alpha) => line(X(a), Y(b), X(c), Y(d), color, alpha),
         ngon: (a, b, r, n, turn, color, alpha) => outline(round(X(a), Y(b), r * z, n, turn), color, alpha),

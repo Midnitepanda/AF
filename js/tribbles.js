@@ -5,6 +5,7 @@
 //   junk.go: 0 waiting in the air, 1 knocked off, 2 a cactus standing on the floor.
 //   box.rest: steps until he can hop through it again.
 //   laser, p.stage: 0 steering the red dot (p.tx, p.ty), 1 wiggling, 2 pouncing on it.
+//   What his cards add: look for c_ and the card's id (js/cards.js). p.called: Stray Cats already ran for this attack.
 //   dream.act: 1 when someone is asleep in the bubble. dream.mark: their combo then, so the next hit wakes them.
 (function (root) {
   'use strict';
@@ -16,6 +17,7 @@
     { w: 9, h: 8, damage: 36, speed: 8.6, fall: 0.18 },
     { w: 11, h: 8, damage: 92, speed: 7.4, fall: 0.32, big: 1 },
   ];
+  const isAwake = (p) => p.c_awake && p.health * 3 < p.maxHealth ? 1 : 0; // the card Wide Awake
   // Shots that go in one cardboard box and out of the other
   const POSTAGE = { junk: 1, shard: 1, dream: 1, bolt: 1, feather: 1, quill: 1, crescent: 1, glob: 1 };
 
@@ -40,6 +42,11 @@
           const kind = p.item, q = JUNK[kind];
           p.item = (kind + 1) % JUNK.length;
           c.spawn('junk', inside(p.x + p.face * 30 * ONE), p.y - 30 * ONE, { act: kind, w: q.w, h: q.h, damage: q.damage, big: q.big | 0, go: 0, hot: 0 });
+          if (p.c_shelf) { // Top Shelf: the next one too, above it
+            const more = JUNK[p.item];
+            c.spawn('junk', inside(p.x + p.face * 30 * ONE), p.y - 56 * ONE, { act: p.item, w: more.w, h: more.h, damage: more.damage, big: more.big | 0, go: 0, hot: 0 });
+            p.item = (p.item + 1) % JUNK.length;
+          }
           c.fx('poof', { x: inside(p.x + p.face * 30 * ONE), y: p.y - 30 * ONE });
         },
       },
@@ -50,11 +57,14 @@
           c.hover();
           if (o && t < 8) { p.tx = o.x; p.ty = o.y; p.face = o.x >= p.x ? 1 : -1; }
           if (t !== 8 || !o) return;
-          const up = (c.input & IN.DOWN ? 1 : 0) - (c.input & IN.JUMP ? 1 : 0), q = JUNK[o.act];
+          const up = (c.input & IN.DOWN ? 1 : 0) - (c.input & IN.JUMP ? 1 : 0);
           // You have a moment to aim. A direction sends it that way, nothing at all sends it at them.
-          const [vx, vy] = c.dir || up ? toward2(c.dir * 4096, up * 4096, px(q.speed)) : toward2(foe.x - o.x, mid(foe) - o.y, px(q.speed));
-          push(o, vx, vy - (up ? 0 : px(0.7)));
-          c.fx('swat', { x: o.x, y: o.y, dir: vx < 0 ? -1 : 1 });
+          for (const r of mine(c, 'junk')) {
+            if (r.go) continue;
+            const speed = px(JUNK[r.act].speed), [vx, vy] = c.dir || up ? toward2(c.dir * 4096, up * 4096, speed) : toward2(foe.x - r.x, mid(foe) - r.y, speed);
+            push(r, vx, vy - (up ? 0 : px(0.7)));
+            c.fx('swat', { x: r.x, y: r.y, dir: vx < 0 ? -1 : 1 });
+          }
         },
       },
       // He can't help himself.
@@ -62,7 +72,7 @@
         name: 'Laser pointer', total: 160, cool: 230, pulls: 1,
         hits: [{ stage: 2, at: [1, 60], box: [-14, 20, -6, 26], damage: 64, stun: 38, push: [2.6, 5], out: 1 }],
         run(c) {
-          const { p, t } = c, held = c.input & IN.SPECIAL;
+          const { p, t, foe } = c, held = c.input & IN.SPECIAL;
           if (p.stage === 0) {
             c.hang(); p.vx = toward(p.vx, 0, px(0.5)); p.vy = toward(p.vy, 0, px(0.7));
             if (t === 1) { p.tx = p.x + p.face * 24 * ONE; p.ty = mid(p); }
@@ -71,6 +81,7 @@
             if (t < 12 && still) p.tx += p.face * px(7); else { p.tx += c.dir * px(up ? 5 : 7); p.ty += up * px(c.dir ? 5 : 7); }
             const y = clamp(p.ty >> 8, 50, MAP.ground - 5);
             p.ty = y * ONE; p.tx = clamp(p.tx, (K.leftAt(y) + 12) * ONE, (K.rightAt(y) - 12) * ONE);
+            if (p.c_hotdot && t % 10 === 0 && Math.abs(foe.x - p.tx) < 18 * ONE && Math.abs(mid(foe) - p.ty) < 22 * ONE && c.hurt({ damage: 9, stun: 12, push: [0, 0.6], multi: 1, any: 1 }, p.face)) c.fx('singe', { x: p.tx, y: p.ty }); // Hot Dot
             if (Math.abs(p.tx - p.x) > px(1)) p.face = p.tx > p.x ? 1 : -1;
             if (t >= 12 && !held || t >= 70) { p.stage = 1; p.time = 0; }
           } else if (p.stage === 1) { // the wiggle
@@ -113,7 +124,7 @@
           }
           if (t === 7) {
             const big = div(Math.min(p.charge, FULL), 6), r = 9 + big;
-            c.spawn('dream', p.x + p.face * 18 * ONE, p.y - 34 * ONE, { w: r, h: r, vx: p.face * px(2.2), time: 34 + big * 4 });
+            c.spawn('dream', p.x + p.face * 18 * ONE, p.y - 34 * ONE, { w: r, h: r, vx: p.face * px(2.2), time: (34 + big * 4) * (p.c_sweet ? 3 : 2) >> 1 });
             c.fx('dream');
           }
           if (t >= 20) c.end();
@@ -139,7 +150,7 @@
           if (t < 12) { c.hang(); p.vx = 0; p.vy = 0; }
           if (t === 4) { const two = boxesAt(c); if (!two) { c.end(); return; } p.tx = two[1].x; p.ty = two[1].y + two[1].h * ONE; two[0].zap = 14; two[1].zap = 20; two[0].rest = two[1].rest = 100; p.hidden = 1; c.fx('hop'); }
           if (t === 10) { p.x = p.tx; p.y = p.ty; p.ground = 0; p.coyote = 0; p.face = foe.x >= p.x ? 1 : -1; }
-          if (t === 12) { p.hidden = 0; lift(p, 6); refresh(p); c.fx('surprise'); }
+          if (t === 12) { p.hidden = 0; lift(p, 6); refresh(p); c.fx('surprise'); if (p.c_moving) for (const o of mine(c, 'box')) c.spawn('spring', o.x, o.y - 24 * ONE, {}); }
         },
       },
       lives: {
@@ -209,6 +220,7 @@
           if (o.act) {
             if (++o.held > o.time || foe.combo !== o.mark || !foe.stun || foe.health <= 0 || foe.trapped || foe.cocoon) { if (foe.combo === o.mark && foe.stun) { foe.stun = 10; foe.vy = 0; } o.life = o.age; k.fx('popped'); return; }
             o.vx = 0; o.vy = 0; o.y = Math.max(o.y - px(0.55), 70 * ONE);
+            if (me.c_sweet && o.held % 8 === 0 && me.health > 0) me.health = Math.min(me.maxHealth, me.health + 5); // Sweet Dreams
             foe.x += clamp(o.x - foe.x, -px(3), px(3)); foe.y = o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1); foe.vx = 0; foe.vy = 0; foe.ground = 0; foe.coyote = 0; foe.stun = 20;
             return;
           }
@@ -248,6 +260,13 @@
         w: 14, h: 12, life: 22, most: 9, keep: 1, hit: { damage: 14, stun: 30, push: [0, 0.5], hold: 1, multi: 1, quiet: 1 },
         step(k) { k.o.x += k.o.vx; },
       },
+      // Stray Cats: runs through wherever they are by now
+      kin: {
+        w: 14, h: 12, life: 24, most: 3, keep: 1, hit: { damage: 24, stun: 32, push: [0.5, 3.4], multi: 1 },
+        step(k) { const { o, foe } = k; o.x += o.vx; o.y += clamp(mid(foe) - o.y, -px(6), px(6)); },
+      },
+      // Moving Day
+      spring: { w: 16, h: 26, life: 20, most: 2, keep: 1, from: 2, to: 8, hit: { damage: 46, stun: 38, push: [0.8, 7], out: 1 } },
       ninth: { w: 34, h: 95, life: 44, most: 1, keep: 1, from: 13, to: 18, hit: { damage: 128, stun: 50, push: [0.6, -9], bounce: 1, breaks: 1, quiet: 1 } },
     };
 
@@ -256,15 +275,23 @@
       const p = s.players[i], foe = s.players[1 - i];
       p.drifting = 0;
       if (foe.wade) foe.wade--;
-      if (p.ground) p.drift = DRIFT;
+      // Extra Fluffy
+      if (p.ground || p.c_fluff && p.move && p.landed && K.moveOf(p.kind, p.move).id === 'airdown') p.drift = p.c_fluff ? DRIFT * 2 : DRIFT;
       else if (p.prev & IN.JUMP && p.drift && p.vy > -px(1) && !p.rising && !p.stun && !p.roll && !p.fast && !p.dash && !p.cocoon && p.wall !== 1 && p.wall !== -1 && !(p.move && K.moveOf(p.kind, p.move).special)) {
         p.drift--; p.drifting = 1; p.hang = 1; p.vy = toward(p.vy, 0, px(0.5));
       }
     }
 
-    return { SPECIALS, THINGS, tend, slots: [['knock', 'knock'], ['laser', 'laser'], ['spook', 'spook'], ['nap', 'nap'], ['box', 'box']], super: 'lives' };
+    function cards(s, i, say, spawn) {
+      const p = s.players[i], foe = s.players[1 - i], id = p.move ? K.moveOf(p.kind, p.move).id : '';
+      if (!id.includes('heavy') || p.time < 3) p.called = 0;
+      else if (p.c_strays && p.landed && !p.called) { p.called = 1; spawn('kin', foe.x - p.face * 100 * ONE, mid(foe), { vx: p.face * px(11.5), act: s.frame & 7 }); }
+      if (isAwake(p)) for (let k = 0; k < 5; k++) if (p['cool' + k] > 1) p['cool' + k]--;
+    }
+
+    return { SPECIALS, THINGS, tend: (s, i, say, spawn) => { tend(s, i); cards(s, i, say, spawn); }, slots: [['knock', 'knock'], ['laser', 'laser'], ['spook', 'spook'], ['nap', 'nap'], ['box', 'box']], super: 'lives' };
   }
 
-  const api = { build, DRIFT, JUNK };
+  const api = { build, DRIFT, isAwake };
   if (typeof module !== 'undefined') module.exports = api; else root.Tribbles = api;
 })(typeof self !== 'undefined' ? self : this);

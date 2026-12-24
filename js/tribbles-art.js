@@ -2,7 +2,7 @@
 // Each function gives back 1 when it took care of something, so render.js doesn't look any further.
 (function (root) {
   'use strict';
-  const { Skins } = root, { ONE, MAP, MOVES } = root.Sim, { DRIFT } = root.Tribbles, TAU = Math.PI * 2, INK = '#0c0a18';
+  const { Skins } = root, { ONE, MAP, MOVES } = root.Sim, { DRIFT, isAwake } = root.Tribbles, TAU = Math.PI * 2, INK = '#0c0a18';
 
   function create(T) {
     const { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, crater, rnd, pick, skinOf, add, now } = T;
@@ -76,6 +76,7 @@
         case 'planted': burst(x, y + 9, 10, ['#b8542e', '#e8864a', '#7a5a3a'], { speed: 2, angle: -Math.PI / 2, spread: 2.2, grav: 0.2, glow: 0 }); jolt(2); return 1;
         case 'pounce': line(x, y, Math.atan2(me.ty / ONE - y, me.tx / ONE - x), 60, 10, '#ff3a4c', 2); ring(x, y, 4, 30, 11, c.hot, 1, 3); stars(x, y, 10, c); jolt(3); return 1;
         case 'missed': ring(x, y, 2, 20, 11, '#ff3a4c', 1, 2); stars(x, y, 10, c); jolt(2); return 1;
+        case 'singe': burst(x, y, 8, ['#ff3a4c', '#ffb0a0', '#ffffff'], { speed: 2, life: 14 }); ring(x, y, 2, 14, 8, '#ff3a4c', 1, 2); return 1;
         case 'spook': for (let k = 0; k < 12; k++) line(x + Math.cos(k * TAU / 12) * 16, y + Math.sin(k * TAU / 12) * 16, k * TAU / 12, 24, 10, k % 2 ? c.hot : c.magic, 2); say(x, y - 40, '!', '#ffffff', 40); ring(x, y, 8, 44, 13, '#ffffff', 1, 4); burst(x, y, 18, ['#595d6e', '#3a3c4a', '#8a90a4'], { speed: 3.6, life: 30, grav: 0.05, glow: 0 }); jolt(6); return 1;
         case 'ripe': ring(x, y - 12, 26, 4, 14, c.hot, 1, 2); stars(x, y - 16, 12, c); return 1;
         case 'dream': ring(x + d * 18, y - 10, 2, 22, 12, c.hot, 1, 2); stars(x + d * 18, y - 10, 10, c, { speed: 1.6 }); return 1;
@@ -103,14 +104,14 @@
       if (id === 'heavydown' && m && t === 14) { ring(x + p.face * 24, y, 4, 40, 13, c.hot, 0.25, 3); stars(x + p.face * 24, y, 12, c, { angle: -Math.PI / 2, spread: 2.4, speed: 3.6 }); jolt(4); }
       if (id === 'lives' && t > 20 && t < 90 && t % 2) { const a = rnd(0, TAU); add({ x: x + Math.cos(a) * rnd(12, 24), y: y - 10, vx: 0, vy: -rnd(1, 2.6), life: 24, color: pick([c.hot, c.magic, c.light]), grav: -0.02, drag: 1, glow: 1, size: pick([2, 3]) }); }
     }
-    const MINE = { junk: 1, shard: 1, slop: 1, thud: 1, dream: 1, box: 1, stray: 1, ninth: 1 };
+    const MINE = { junk: 1, shard: 1, slop: 1, thud: 1, dream: 1, box: 1, stray: 1, kin: 1, spring: 1, ninth: 1 };
     function trail(o, x, y) {
       if (!MINE[o.type]) return 0;
       const c = look(o.maker);
       if (o.type === 'junk' && o.go === 1 && o.age % 2) burst(x, y, 1, [c.hot, c.magic], { speed: 0.4, life: 14 });
       if (o.type === 'junk' && !o.go && o.age % 9 === 0) burst(x + rnd(-8, 8), y + 8, 1, [c.magic], { speed: 0.3, life: 18 });
       if (o.type === 'dream' && o.age % 5 === 0) burst(x + rnd(-o.w, o.w), y + rnd(-o.h, o.h), 1, [c.hot, c.light], { speed: 0.4, grav: -0.02, life: 20 });
-      if (o.type === 'stray') burst(x, y, 2, [c.hot, c.magic, c.light], { speed: 1, life: 20 });
+      if (o.type === 'stray' || o.type === 'kin') burst(x, y, 2, [c.hot, c.magic, c.light], { speed: 1, life: 20 });
       return 1;
     }
 
@@ -135,12 +136,12 @@
         if (p.stage) outline(lit, ngon(X, Y, 14 - t, 4, f * 0.2), '#ff3a4c', 1);
       }
       // Snoring
-      if (!p.stun && p.health > 0 && !p.roll && (!p.move || id === 'nap' && !p.stage)) for (let k = 0; k < 3; k++) {
+      if (!p.stun && p.health > 0 && !p.roll && !isAwake(p) && (!p.move || id === 'nap' && !p.stage)) for (let k = 0; k < 3; k++) {
         const u = ((f * (id === 'nap' ? 1.8 : 1) + k * 40) % 120) / 120, r = (1.6 + u * 2.6) * (id === 'nap' ? 1.3 : 1), X = Math.round(x + d * (13 + u * 12 + Math.sin(u * 7) * 3)), Y = Math.round(y - 27 - u * 26), a = Math.min(1, u * 5) * (1 - u);
         for (const [ctx, color, q] of [[g, INK, 1], [g, c.light, 0]]) { ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.lineWidth = q ? 3 : 1; ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.lineTo(X + r, Y + r); ctx.stroke(); ctx.globalAlpha = 1; }
       }
       // How long he can stay up here
-      if (p.drifting) for (let k = 0; k < 5; k++) star(x + (k - 2) * 8, y + 7 + Math.abs(k - 2) * -1.4, 2.6, p.drift > (k * DRIFT) / 5 ? c.hot : c.dark);
+      if (p.drifting) for (let k = 0; k < 5; k++) star(x + (k - 2) * 8, y + 7 + Math.abs(k - 2) * -1.4, 2.6, p.drift > (k * DRIFT * (p.c_fluff ? 2 : 1)) / 5 ? c.hot : c.dark);
     }
 
     function thing(o, x, y, c, me, left) {
@@ -179,7 +180,8 @@
           if (o.zap) { poly(lit, [[x - w, top + 2], [x - w * 1.5, top - 26], [x + w * 1.5, top - 26], [x + w, top + 2]], c.magic, o.zap / 40); }
           break;
         }
-        case 'stray': cat(x, y, o.vx < 0 ? -1 : 1, c, f, 0.95 * Math.min(1, 0.5 + o.age / 6) * Math.min(1, left / 4), o.act); break;
+        case 'spring': { const u = o.age / o.life; paw(x, y + 34 - ease(u * 3) * 40, 14, -Math.PI / 2, c, Math.min(1, (1 - u) * 3), 1); break; }
+        case 'stray': case 'kin': cat(x, y, o.vx < 0 ? -1 : 1, c, f, 0.95 * Math.min(1, 0.5 + o.age / 6) * Math.min(1, left / 4), o.act); break;
         case 'ninth': {
           const t = o.age, base = MAP.ground, u = t < 13 ? 0 : ease((t - 12) / 2), Y = -30 + (base - 14) * u, a = Math.min(1, t / 8) * Math.min(1, left / 12);
           if (t < 14) { const w = 34 * Math.min(1, t / 8); poly(g, ngon(x, 0, w, 14, 0).map(([q, v]) => [q, base - 1 + v * 0.16]), INK, 0.6); lit.globalAlpha = 0.8; outline(lit, ngon(x, 0, w, 14, 0).map(([q, v]) => [q, base - 1 + v * 0.16]), c.magic, 2); lit.globalAlpha = 1; }

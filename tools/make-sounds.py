@@ -900,6 +900,75 @@ def _():
     return place(warm(mix((roar, 1.1), (hiss, 0.4), (bubbles(n, 260, 160, 1400, 1.0, 0.09) * swell(n, 0.35, 0.9), 0.7), (thump(1.4, 110, 34, 1.2, 0.1, 3), 0.9, 0.55)), 1.6), 0.25, 1.2)
 
 
+# --- Tribbles: a cat, and everything he knocks off a shelf
+def meow_of(sec, top, low=0.62, rough=0.04):
+    """Mouth shut, wide open, and closing again: m, ee, ow."""
+    p = path(sec, (0, top * 0.72), (0.18, top * 0.96), (0.4, top), (0.7, top * 0.84), (1, top * low))
+    mouth = [(glide((0, 420), (0.25, 820), (0.55, 1050), (1, 520)), 170, 1), (glide((0, 1500), (0.25, 2350), (0.55, 1700), (1, 950)), 260, 0.75), (glide((0, 3000), (0.4, 3500), (1, 2700)), 420, 0.3)]
+    return voice(sec, p, mouth, rough, 0.045) * swell(sec, 0.36, 0.75)
+
+
+def purr_of(sec, rate=25):
+    """Breath chopped up by a throat that opens and shuts, in and out."""
+    n = int(sec * SR)
+    u = np.arange(n) / SR
+    beat = np.maximum(np.sin(2 * np.pi * rate * u + 0.4 * np.sin(2 * np.pi * 1.1 * u)), 0) ** 2.2
+    chest = sculpt(noise(sec, 1.1), lambda f, q: np.exp(-0.5 * (np.log2(f / 210) / 0.75) ** 2) + 0.35 * np.exp(-0.5 * (np.log2(f / 900) / 0.6) ** 2))[:n]
+    return chest / (np.std(chest) + 1e-9) * (0.15 + beat) * (0.75 + 0.25 * np.sin(2 * np.pi * 0.9 * u)) * swell(sec, 0.3, 0.6) * 0.4
+
+
+@sound('meow', 3, 0.24)
+def _():
+    return place(meow_of(rng.uniform(0.42, 0.6), rng.uniform(560, 680)), 0.12, 0.35)
+
+
+@sound('meow-big', 1, 0.4)  # all nine of them
+def _():
+    crowd = [(meow_of(rng.uniform(0.9, 1.3), top, 0.55, 0.1), loud, wait) for top, loud, wait in ((330, 1, 0), (496, 0.55, 0.05), (662, 0.4, 0.12), (415, 0.5, 0.18), (780, 0.25, 0.25))]
+    return place(mix(*crowd, (thump(1.0, 150, 42, 0.8, 0.05, 3), 0.6), (growl_of(0.7, 110), 0.3)), 0.4, 1.5)
+
+
+@sound('purr', 1, 0.2)
+def _():
+    return purr_of(1.1)
+
+
+@sound('hiss', 1, 0.3)
+def _():
+    spit = sculpt(noise(0.55, 0.1), hump(glide((0, 3000), (0.15, 5200), (1, 3600)), 0.75))
+    return place(mix((spit / np.std(spit) * swell(0.55, 0.12, 0.9) * 0.4, 1), (meow_of(0.4, 900, 0.8, 0.5), 0.5)), 0.12, 0.35)
+
+
+@sound('paw', 3, 0.34)  # one as big as a sofa
+def _():
+    pad = sculpt(noise(0.3, 0.9), keep(90, 900)) * fall(0.3, 0.16, 0.006)
+    return place(mix((thump(0.6, 130, 48, 0.4, 0.04, 2.6), 1.1), (pad, 0.7), (breath(0.3, 500, 1300, 0.2), 0.35), (smack(0.1, 0.4, 0.05), 0.4)), 0.22, 0.6)
+
+
+@sound('bap', 4, 0.2)
+def _():
+    return mix((smack(0.09, rng.uniform(0.5, 0.75), 0.04), 1), (thump(0.12, rng.uniform(230, 270), 130, 0.07, 0.012, 1.4), 0.6))
+
+
+@sound('glass', 3, 0.3)
+def _():
+    clink = ring(0.5, np.array([1, 1.58, 2.24, 2.91, 3.7]) * rng.uniform(1700, 2100), [0.2, 0.16, 0.12, 0.1, 0.08], [1, 0.8, 0.6, 0.5, 0.4], 0.006)
+    return place(mix((smack(0.06, 1.4, 0.02), 1), (clink, 0.22), (pieces(0.6, 46, 1900, 7800, 0.05, 0.004, 2.4, 0.9), 0.75), (wood(0.1, 420, 0.05), 0.5)), 0.14, 0.4)
+
+
+@sound('cardboard', 3, 0.26)
+def _():
+    flap = sculpt(noise(0.2, 0.6), hump(glide((0, 500), (0.4, 1500), (1, 700)), 0.8)) * swell(0.2, 0.3, 1.2) * flutter(0.2, 46, 0.5)
+    return place(mix((flap, 0.7), (wood(0.16, rng.uniform(150, 185), 0.07), 1, 0.05), (thump(0.2, 190, 95, 0.12, 0.02, 1.6), 0.8, 0.05), (crunch(0.14, 14), 0.4, 0.03)), 0.1, 0.25)
+
+
+@sound('dream', 2, 0.24)
+def _():
+    n = np.array([1, 1.498, 2.0, 2.997]) * rng.uniform(430, 450)
+    bowl = ring(1.2, n, [1.1, 0.9, 0.7, 0.5], [1, 0.6, 0.45, 0.2], 0.012) * np.minimum(T(1.2) / 0.05, 1) / 2
+    return place(mix((bowl, 0.4), (breath(0.9, 1400, 500, 0.3), 0.8), (bubbles(0.5, 8, 500, 1500), 0.3, 0.05)), 0.4, 1.2)
+
+
 # --- The match and the menus
 @sound('fight', 1, 0.36)
 def _():

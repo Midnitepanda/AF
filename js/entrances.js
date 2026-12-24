@@ -140,6 +140,43 @@
         for (let k = 0; k < 12; k++) { const u = (t - 30 - k) / 26, a = -Math.PI * (0.15 + 0.7 * wave(k, 5)); if (u > 0 && u < 1) T.dot(Math.cos(a) * 44 * u, -6 + Math.sin(a) * 52 * u + 50 * u * u, 2, k % 2 ? T.look.magic : T.look.hot); }
       },
     },
+
+    // Asleep in front of a dream moon while his other lives run past. Then everything goes off the shelf
+    tribbles: {
+      len: 124, moves: [[0, 'nap'], [40, 'swat'], [62, '']],
+      chosen: [['meow', 0.9], ['paw', 0.7]],
+      sounds: [[1, 'purr', 0.6], [10, 'pop', 0.4, 1.2], [16, 'pop', 0.4, 1.3], [22, 'pop', 0.4, 1.4], [48, 'paw', 0.9, 1.1], [58, 'glass', 0.7], [66, 'clang', 0.4, 0.6], [76, 'meow', 0.5]],
+      under(T, t, all) {
+        const rise = out(part(all, 0, 26)), y = -34 + (1 - rise) * 40;
+        T.ball(0, y, 25 * rise, T.look.magic, 0.3); T.ball(0, y, 21 * rise, T.look.light, 1); T.ball(8 * rise, y - 6 * rise, 18 * rise, T.look.night, 1); // a thin moon, like the one on his hat
+        for (let k = 0; k < 8; k++) if ((all + k * 23) % 90 < 60) T.dot(-26 + wave(k, 6) * 56, -12 - wave(k, 7) * 58, k % 3 ? 1 : 2, T.look.hot);
+        for (let k = 0; k < 2; k++) { // two of his other lives
+          const u = (all + k * 45) % 90, d = k ? -1 : 1, x = d * (-64 + u * 2.2), s = Math.sin(all * 0.7 + k), b = k ? -30 : -9;
+          if (all > 20 && u < 60) T.poly([[-17, -5 + s], [-12, -6 + s], [-8, -2], [3, -4], [5, -8], [6, -11], [8, -8], [10, -8], [12, -11], [13, -6], [14, -4], [12, -1], [8, 0], [14 + s * 2, 3], [10, 3], [4, 1], [-3, 1], [-9 - s * 2, 4], [-12 - s * 2, 3], [-8, 0], [-12, -4 + s]].map(([a, c]) => [x + a * d, b + c]), T.look.magic, 0.9);
+        }
+      },
+      over(T, t, all) {
+        const turn = (x, y, a, list) => list.map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]);
+        [[-54, 0], [-34, 1], [-14, 3]].forEach(([h, kind], k) => { // vase, cactus, anvil
+          const u = t - 48 - k * 2, size = out(part(t, 8 + k * 6, 16 + k * 6)), a = u > 0 ? u * (0.2 + k * 0.05) : Math.sin(all * 0.06 + k) * 0.1, x = 32 + Math.max(0, u) * (11 - k), y = h + (u > 0 ? -u * 0.9 + u * u * 0.05 : Math.sin(all * 0.08 + k * 2) * 1.5);
+          if (size <= 0 || u > 44) return;
+          const put = (list, color) => T.poly(turn(x, y, a, list.map(([p, q]) => [p * size, q * size])), color);
+          if (u <= 0) T.ngon(x, y, 11 * size, 6, all * 0.03, T.look.magic, 0.6); else { T.line(x - 22, y, x - 6, y, T.look.hot, 0.6); T.bump(x, 3); }
+          if (kind === 0) { put([[-3, -8], [3, -8], [2, -5], [6, 0], [3, 7], [-3, 7], [-6, 0], [-2, -5]], '#182458'); put([[-2, -7], [2, -7], [1, -4], [5, 0], [2, 6], [-2, 6], [-5, 0], [-1, -4]], '#7fb0f0'); put([[-5, -1], [5, -1], [5, 1], [-5, 1]], '#f4f8ff'); }
+          else if (kind === 1) { put([[-3, 1], [-3, -2], [-7, -3], [-6, -7], [-3, -5], [-2, -10], [2, -10], [3, -4], [6, -8], [7, -3], [3, 0], [3, 1]], '#2f7a48'); put([[-3, 1], [-2, -9], [0, -9], [0, 1]], '#5cb86a'); put([[-6, 1], [6, 1], [4, 8], [-4, 8]], '#b8542e'); put([[-6, 1], [6, 1], [6, 3], [-6, 3]], '#e8864a'); }
+          else { put([[-10, -6], [8, -6], [8, -2], [3, 0], [6, 6], [-5, 6], [-3, 0], [-7, -1]], '#3c4258'); put([[-10, -6], [8, -6], [8, -4], [-8, -4]], '#a8b4d0'); }
+        });
+        if (t >= 34 && t < 72) { // and the paw
+          const go = out(part(t, 45, 52)), x = -34 + go * 60, gone = 1 - part(t, 58, 72), y = -32;
+          T.poly([[x - 12, y - 9], [x - 40, y - 7], [x - 32, y], [x - 42, y + 7], [x - 12, y + 9]], T.look.base, 0.6 * gone);
+          for (const [more, color] of [[1.6, T.look.night], [0, T.look.base]]) { T.ball(x, y, 14 + more, color, gone); for (const [a, b] of [[6, -12], [14, -5], [14, 5], [6, 12]]) T.ball(x + a, y + b, 5.4 + more, color, gone); }
+          T.ball(x - 1, y, 7, T.look.light, gone); for (const [a, b] of [[7, -11], [14, -5], [14, 5], [7, 11]]) T.ball(x + a, y + b, 2.8, T.look.light, gone);
+          if (t === 48) T.jolt(7);
+        }
+        T.ring(32, -32, t - 48, 40, '#ffffff'); T.ring(32, -32, t - 51, 30, T.look.hot);
+        for (let k = 0; k < 3; k++) { const u = ((all + k * 30) % 90) / 90, r = 1.5 + u * 2, x = 16 + u * 10, y = -28 - u * 24; if (t < 38 || t > 80) { T.line(x - r, y - r, x + r, y - r, T.look.hot, 1 - u); T.line(x + r, y - r, x - r, y + r, T.look.hot, 1 - u); T.line(x - r, y + r, x + r, y + r, T.look.hot, 1 - u); } }
+      },
+    },
   };
   root.Entrances = ENTRANCES;
 })(self);
