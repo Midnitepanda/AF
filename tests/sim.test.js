@@ -353,3 +353,56 @@ test('no fight gets stuck, and nobody is held in a combo for long', () => {
   }
   assert.ok(longest < 300, `${longest} steps`);
 });
+
+test('each special rests after use, a second press for its follow-up does not', () => {
+  const follows = { clone: 'swap', cut: 'cut', kunai: 'snap', ball: 'scoop', lift: 'drill' };
+  for (const kind of Object.keys(FIGHTERS)) {
+    [S, fwd, up, down, block].forEach((bits, slot) => {
+      let again = 0;
+      const r = special(kind, { gap: 230, frames: 120, one: (i, s) => { const p = s.players[0]; if (i === 0) return bits; if (i > 6 && !p.move && p.ground && !again) again = i; return again === i && i ? bits : 0; } });
+      const used = r.of('special').map((e) => Sim.MOVES[e.move].id), first = Sim.SLOTS[kind][slot][0];
+      assert.ok(again && r.of('cooling').length === 1 || used[1] === follows[first], `${kind}: ${first} rests (${used})`);
+    });
+  }
+  const back = special('evenfall', { gap: 230, frames: 420, one: press([0, down], [60, down], [300, down]) });
+  assert.strictEqual(back.of('special').length, 2); assert.strictEqual(back.of('cooling').length, 1);
+});
+test('Evenfall: warping to a mine blows up the mine and the spot they left', () => {
+  const warp = press([0, down], [25, IN.LEFT, 30], [70, block]);
+  const booms = special('evenfall', { gap: 200, frames: 110, one: warp }).events.filter((e) => e.type === 'fade' && e.thing === 'boom').map((e) => e.x / ONE);
+  assert.strictEqual(booms.length, 2); assert.ok(Math.abs(booms[0] - booms[1]) > 60);
+  const near = special('evenfall', { gap: 200, frames: 110, one: (i, s) => { if (i === 69) s.players[1].x = s.players[0].x - 24 * ONE; return warp(i, s); } });
+  assert.strictEqual(hitsBy(near, 'boom'), 1);
+});
+test('Narendra: slamming someone into a web wraps them up, and mashing gets them out sooner', () => {
+  const wrapped = (two) => {
+    const r = duel(['narendra', 'victor'], 300, (i, s) => {
+      const [p, q] = s.players;
+      if (i === 0) { p.x = 250 * ONE; q.x = 420 * ONE; }
+      if (i === 30) { p.x = 250 * ONE; q.x = 285 * ONE; s.things[0].x = 340 * ONE; }
+      return i === 1 ? down : i === 31 ? IN.HEAVY | IN.RIGHT : 0;
+    }, two);
+    assert.strictEqual(r.of('cocoon').length, 1); assert.strictEqual(r.of('free').length, 1); assert.strictEqual(things(r, 'web'), 0);
+    return r;
+  };
+  const inside = (r) => r.events.indexOf(r.of('free')[0]) - r.events.indexOf(r.of('cocoon')[0]);
+  let held = 0, mashed = 0;
+  assert.ok(inside(wrapped((i, s) => { if (s.players[1].cocoon) held++; return 0; })) > 0);
+  wrapped((i, s) => { if (s.players[1].cocoon) mashed++; return s.players[1].cocoon && i % 8 < 4 ? IN.LIGHT : 0; });
+  assert.ok(held > 150 && mashed < held * 0.55, `${held} steps still, ${mashed} mashing`);
+});
+test('every fighter has an animation for every move, and no pose is ever broken', () => {
+  const Acting = require('../js/acting.js');
+  for (const kind of Object.keys(FIGHTERS)) {
+    for (const m of Sim.MOVES.filter((q) => q && !q.special && q.id !== 'super')) assert.ok(Acting.acts[kind].moves[m.id], `${kind} ${m.id}`);
+    for (const id of new Set(Sim.SLOTS[kind].flat().concat(Sim.SUPERS[kind]))) if (id) assert.ok(Acting.acts[kind].specials[id], `${kind} ${id}`);
+    const s = Sim.create([kind, 'narendra'], { practice: true }), actor = Acting.create();
+    let seed = 11;
+    for (let i = 0; i < 6000; i++) {
+      if (i % 6 === 0) seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      Sim.step(s, [(seed >> 8) & 511, (seed >> 16) & 511]);
+      actor.step(s.players[0], s);
+      if (i % 3 === 0) assert.ok(actor.pose(s.players[0], 0.5).v.every(Number.isFinite), `${kind} at ${i}`);
+    }
+  }
+});

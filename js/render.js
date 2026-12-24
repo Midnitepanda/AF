@@ -2,52 +2,28 @@
 //
 // Three layers make the look: big pixels (small), glowing big pixels (lit), and a soft blur of the
 // glowing ones on top. Anything drawn on `lit` shines by itself.
+// The fighters are drawn from moving parts: acting.js picks the pose and puppet.js turns it into pixels.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, SILK, BALL_MAX, ENERGY, AIM, ballSize, isCharged, isSafe, hitBox, areaOf, timing, within } = root.Sim;
+  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, ballSize, isCharged, isSafe, areaOf, timing, within } = root.Sim;
+  const { Puppet, Acting } = root;
   // base, light and dark are the body colors. magic is what their attacks glow with.
   const LOOK = {
-    victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80', magic: '#a24bff', hot: '#f0c8ff', night: '#1a0636', feet: [29, 40] },
-    evenfall: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78', magic: '#3f8cff', hot: '#d8f2ff', night: '#040a2c', feet: [25, 33] },
-    defeater: { base: '#0f6b58', light: '#2fb58c', dark: '#052a26', magic: '#22e08c', hot: '#e2ffb8', night: '#04201c', feet: [17, 42] },
-    narendra: { base: '#ab2744', light: '#f0585c', dark: '#4a1030', magic: '#ff4a3a', hot: '#ffe09a', night: '#2c0614', feet: [19, 35] },
+    victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80', magic: '#a24bff', hot: '#f0c8ff', night: '#1a0636' },
+    evenfall: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78', magic: '#3f8cff', hot: '#d8f2ff', night: '#040a2c' },
+    defeater: { base: '#0f6b58', light: '#2fb58c', dark: '#052a26', magic: '#22e08c', hot: '#e2ffb8', night: '#04201c' },
+    narendra: { base: '#ab2744', light: '#f0585c', dark: '#4a1030', magic: '#ff4a3a', hot: '#ffe09a', night: '#2c0614' },
   };
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[(Math.random() * list.length) | 0];
 
-  // How each basic attack looks.
-  // wind and hit: how the picture leans [rot, forward, up, width, height] before and during the hit. turns: flips.
-  // arc: the slash, from one angle to another (0 forward, -1.57 up, 1.57 down). stab: a straight jab at that angle.
-  const LOOKS = {
-    light1: { wind: [-0.12, -3, 0, 1, 1], hit: [0.16, 7, 0, 1.14, 0.97], stab: 0 },
-    light2: { wind: [-0.22, -4, 0, 1, 1], hit: [0.26, 8, 0, 1.16, 0.95], arc: [1.1, -0.6] },
-    light3: { wind: [-0.36, -6, 0, 0.95, 1.04], hit: [0.42, 11, 0, 1.2, 0.93], arc: [-1.5, 1.1] },
-    side: { wind: [-0.26, -8, 0, 0.88, 1.04], hit: [0.3, 15, 0, 1.34, 0.88], stab: 0 },
-    up: { wind: [0.2, 0, 0, 1.1, 0.8], hit: [-0.3, 2, 4, 0.9, 1.24], arc: [0.5, -3.4], tall: 1 },
-    down: { wind: [-0.12, -3, 0, 1.1, 0.82], hit: [0.06, 8, 0, 1.3, 0.64], arc: [2.4, -0.3] },
-    heavy: { wind: [0.36, -5, 0, 1.08, 0.84], hit: [-0.42, 8, 3, 1, 1.2], arc: [1.7, -1.9], tall: 1, big: 1 },
-    heavyside: { wind: [-0.46, -11, 0, 0.9, 1.02], hit: [0.46, 20, 0, 1.4, 0.86], arc: [-1.2, 0.9], stab: 0, big: 1 },
-    heavyup: { wind: [0, 0, 0, 1.24, 0.66], hit: [-0.1, 0, 7, 0.84, 1.4], arc: [0.8, -3.9], tall: 1, big: 1 },
-    heavydown: { wind: [0, 0, 11, 0.94, 1.12], hit: [0, 0, 0, 1.42, 0.58], arc: [3.6, -0.5], big: 1 },
-    air: { wind: [0, 0, 0, 0.9, 0.95], hit: [0, 0, 0, 1.08, 1], turns: 1, arc: [0, 6.2] },
-    airside: { wind: [-0.4, -4, 0, 0.94, 1], hit: [0.5, 10, 0, 1.26, 0.92], arc: [-1.4, 0.9] },
-    airback: { wind: [0.4, -4, 0, 0.94, 1], hit: [-0.56, 11, 0, 1.28, 0.9], arc: [0.9, -1], stab: 0 },
-    airup: { wind: [0.2, 0, 0, 1.05, 0.88], hit: [0, 0, 2, 1, 1.1], turns: -1, arc: [0.3, -3.5], tall: 1 },
-    airdown: { wind: [0, 0, 5, 1.12, 0.82], hit: [0, 0, -3, 0.84, 1.28], stab: 1.57 },
-    airheavy: { wind: [-0.2, 0, 0, 0.88, 0.92], hit: [0, 0, 0, 1.12, 1.04], turns: 2, arc: [-2.4, 3.9], big: 1 },
-    airheavyside: { wind: [-0.8, -8, 2, 0.94, 1], hit: [0.74, 13, 0, 1.32, 0.92], arc: [-2.2, 1.1], big: 1 },
-    airheavyup: { wind: [0.3, 0, 0, 1.16, 0.74], hit: [-0.5, 0, 4, 0.9, 1.3], arc: [1, -3.9], tall: 1, big: 1 },
-    airheavydown: { wind: [-0.7, 0, 9, 1, 1], hit: [1.4, 0, -4, 1.2, 0.95], arc: [-1.5, 1.9], stab: 1.57, big: 1 },
-    big: { wind: [-0.6, -8, 0, 0.95, 1], hit: [0.75, 14, 0, 1.24, 0.94], arc: [-2.4, 1.6], big: 1 },
-    throw: { wind: [-0.2, -3, 0, 1, 1], hit: [0.25, 9, 0, 1.15, 0.95], arc: [-0.5, 0.5] },
-  };
   function load(src) {
     return new Promise((ok, no) => { const img = new Image(); img.onload = () => ok(img); img.onerror = no; img.src = src; });
   }
   async function loadAll() {
-    const names = ['first-map', 'victor', 'evenfall', 'defeater', 'narendra', 'boulder'];
+    const names = ['first-map', 'boulder'];
     const list = await Promise.all(names.map((n) => load(`assets/${n}.png`)));
     return Object.fromEntries(names.map((n, i) => [n, list[i]]));
   }
@@ -59,24 +35,24 @@
     const [small, g] = layer(W, H), [litCanvas, lit] = layer(W, H), [blur, soft] = layer(W >> 2, H >> 2);
     g.imageSmoothingEnabled = lit.imageSmoothingEnabled = false;
 
-    let bits, ghosts, words, sparks, rings, arcs, stabs, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, frame = 0;
+    let bits, ghosts, words, sparks, rings, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, rests, denied, wobble, actors, clones, frame = 0;
     function clear() {
-      bits = []; ghosts = []; words = []; sparks = []; rings = []; arcs = []; stabs = []; lines = []; flashes = []; cracks = [];
-      combo = [null, null]; shown = [1, 1]; said = [null, null]; white = [0, 0]; shake = 0; dark = 0; night = '#000'; cut = null;
+      bits = []; ghosts = []; words = []; sparks = []; rings = []; lines = []; flashes = []; cracks = [];
+      combo = [null, null]; shown = [1, 1]; said = [null, null]; white = [0, 0]; wobble = [0, 0]; denied = [null, null]; shake = 0;
+      rests = [0, 1].map(() => [0, 1, 2, 3, 4].map(() => ({ full: 1, was: 0, flash: 0 }))); // how long each special rests
+      actors = [Acting.create(), Acting.create()]; clones = [Acting.create(), Acting.create()]; dark = 0; night = '#000'; cut = null;
       cam = { x: W / 2, y: H / 2, z: 1, punch: 0 };
     }
     clear();
 
-    // One-color copies of the fighters, for flashes and afterimages
-    const tints = new Map();
-    function tinted(kind, color) {
-      const key = kind + color;
-      if (!tints.has(key)) {
-        const img = art[kind], [c, t] = layer(img.width, img.height);
-        t.drawImage(img, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = color; t.fillRect(0, 0, c.width, c.height);
-        tints.set(key, c);
-      }
-      return tints.get(key);
+    // Two fighters, and a third for clones and other pictures
+    const dolls = [Puppet.create(), Puppet.create(), Puppet.create()], [spare, tint] = layer(Puppet.W, Puppet.H), used = [];
+    const put = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x) - Puppet.OX, Math.round(y) - Puppet.OY);
+    // A one-color copy of a doll, for flashes and afterimages
+    function tinted(doll, color, onto) {
+      const t = onto ? onto.getContext('2d') : tint;
+      t.globalCompositeOperation = 'copy'; t.drawImage(doll.canvas, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = color; t.fillRect(0, 0, Puppet.W, Puppet.H);
+      return t.canvas;
     }
 
     // ---- Effects you can add ----
@@ -94,8 +70,8 @@
     const jolt = (n) => { shake = Math.max(shake, n); };
     const punch = (n) => { cam.punch = Math.max(cam.punch, n); };
     const dirt = ['#7a4a22', '#a8743c', '#4c2d2c', '#5a8a3c'];
-    function ghost(p, x, y, color, life, strength, behind) {
-      ghosts.push({ behind, kind: p.kind, face: p.face, x, y, color, life, max: life, strength: strength || 0.6, pose: pose(p, 0) });
+    function ghost(doll, x, y, color, life, strength) {
+      ghosts.push({ x, y, life, max: life, strength: strength || 0.6, pic: tinted(doll, color, used.pop() || layer(Puppet.W, Puppet.H)[0]) });
     }
     function crater(x, y, look, big) {
       const n = big ? 2 : 1;
@@ -128,7 +104,7 @@
         switch (e.type) {
           case 'jump': puff(8); break;
           case 'land': puff(7); break;
-          case 'airjump': ring(x, y, 3, 18, 12, look.hot, 0.35); burst(x, y, 6, [look.light], { speed: 1.6, life: 14 }); break;
+          case 'airjump': actors[e.player].airjump(); ring(x, y, 3, 18, 12, look.hot, 0.35); burst(x, y, 6, [look.light], { speed: 1.6, life: 14 }); break;
           case 'wall': burst(x - e.dir * 12, y - 14, 12, ['#ffe0a0', '#ffffff'], { speed: 2.4, dir: e.dir, life: 14 }); break;
           case 'roll': puff(8, -e.dir); break;
           case 'dodge': burst(x, y - 14, 16, ['#a8f0ff'], {}); break;
@@ -138,9 +114,13 @@
           case 'absorb': ring(x, y, 34, 8, 12, '#22e08c', 1, 3); burst(x, y, 12, ['#e2ffb8', '#22e08c'], { speed: 2.4 }); break;
           case 'splat': ring(x, y - 14, 4, 44, 14, '#ffffff', 1, 3); burst(x, y - 14, 26, ['#ffffff', '#cfd8e8'], { speed: 4 }); jolt(12); punch(0.03); break;
           case 'bounce': ring(x, y, 4, 40, 14, '#ffffff', 0.3, 3); puff(18); jolt(7); break;
-          case 'wild': ring(x, y - 16, 4, 64, 18, look.hot, 1, 4); ring(x, y - 16, 4, 44, 24, look.magic, 1, 3); flash(x, y - 16, 80, look.light, 12); say(x, y - 44, 'Wild cancel!', look.hot, 44); ghost(who, x, y, look.light, 22, 0.9); punch(0.03); break;
+          case 'wild': ring(x, y - 16, 4, 64, 18, look.hot, 1, 4); ring(x, y - 16, 4, 44, 24, look.magic, 1, 3); flash(x, y - 16, 80, look.light, 12); say(x, y - 44, 'Wild cancel!', look.hot, 44); ghost(dolls[e.player], x, who.y / ONE, look.light, 22, 0.9); punch(0.03); break;
           case 'super': cut = { kind: who.kind, side: e.player, name: MOVES[e.move].name, life: 64, max: 64 }; flash(x, y - 16, 120, look.magic, 20); ring(x, y - 16, 70, 4, 18, look.hot, 1, 4); jolt(8); break;
           case 'special': said[e.player] = { name: MOVES[e.move].name, life: 60 }; break;
+          case 'cooling': denied[e.player] = { slot: e.slot, life: 18 }; break;
+          case 'cocoon': wobble[e.player] = 14; ring(x, y - 12, 44, 8, 14, '#ffffff', 1, 3); burst(x, y - 12, 30, ['#ffffff', '#dfe6f4', by.light], { speed: 4 }); jolt(9); break;
+          case 'mash': wobble[e.player] = 7; burst(x, y - 12, 5, ['#ffffff', '#dfe6f4'], { speed: 2.6, size: 3, life: 20, glow: 0 }); jolt(1.5); break;
+          case 'free': ring(x, y - 12, 6, 46, 14, '#ffffff', 1, 3); burst(x, y - 12, 34, ['#ffffff', '#dfe6f4', '#cfd8e8'], { speed: 4.6, size: 4, life: 34, glow: 0 }); jolt(6); break;
           case 'empty': if (who.kind === 'narendra') say(x, y - 34, 'Out of silk!', '#ffb0a8'); break;
           case 'crumble': burst(x, y, 22, e.thing === 'dung' ? dirt : [by.light, look.light, '#ffffff'], { speed: 3.2, glow: e.thing === 'dung' ? 0 : 1, size: 3 }); break;
           case 'knock': burst(x, y, 14, ['#ffe9a8', '#ffffff'], { dir: e.dir * 2 }); ring(x, y, 3, 24, 10, '#ffe9a8'); jolt(4); break;
@@ -152,14 +132,16 @@
         if (e.type === 'fx') effect(e, x, y, look, s);
         if (e.type === 'hit' && !e.damage) burst(x, y - 14, 18, ['#ff6b4a'], {});
         if (e.damage && e.type !== 'armor') {
-          white[e.player] = e.multi ? 2 : 4;
+          white[e.player] = e.multi ? 1 : 3;
           const way = e.move && MOVES[e.move].push; // which way a basic attack sends them
-          const size = e.hard ? 26 : e.multi ? 11 : 16;
-          sparks.push({ x: x + rnd(-3, 3), y: y + rnd(-3, 3), life: e.hard ? 10 : 7, size, turn: rnd(0, 1), color: by.hot });
-          burst(x, y, e.hard ? 26 : e.multi ? 6 : 12, ['#ffffff', by.hot, by.magic], { speed: e.hard ? 6 : 3.6, dir: e.dir * 1.6, life: 18 });
-          if (e.hard) { ring(x, y, 4, 34, 12, by.hot, 1, 3); line(x, y, way ? Math.atan2(-way[1], way[0] * e.dir) : rnd(-0.5, 0.5), 90, 9, '#ffffff', 4); punch(0.018); }
+          const size = e.hard ? 21 : e.multi ? 9 : 14;
+          // The spark sits on whoever was hit, so it doesn't hide the attack.
+          const from = s.players[1 - e.player], hx = Math.abs(who.x - from.x) < 90 * ONE ? who.x / ONE - (who.x > from.x ? 1 : -1) * FIGHTERS[who.kind].w * 0.3 : x;
+          sparks.push({ x: hx + rnd(-3, 3), y: y + rnd(-3, 3), life: e.hard ? 10 : 7, size, turn: rnd(0, 1), color: by.hot });
+          burst(hx, y, e.hard ? 26 : e.multi ? 6 : 12, ['#ffffff', by.hot, by.magic], { speed: e.hard ? 6 : 3.6, dir: e.dir * 1.6, life: 18 });
+          if (e.hard) { ring(hx, y, 4, 34, 12, by.hot, 1, 3); line(hx, y, way ? Math.atan2(-way[1], way[0] * e.dir) : rnd(-0.5, 0.5), 90, 9, '#ffffff', 4); punch(0.018); }
           if (way && way[1] < 0) { say(x, y - 26, 'Spike!', by.hot, 48); for (const d of [-9, 0, 9]) line(x + d, y + 14, Math.PI / 2, 70, 12, d ? by.magic : '#ffffff', 5); jolt(12); }
-          flash(x, y, size * 2.6, by.magic, 7);
+          flash(hx, y, size * 1.7, by.magic, 7);
           jolt(e.hard ? 9 : e.multi ? 2 : 4);
           if (e.combo > 1) combo[1 - e.player] = { n: e.combo, life: 80, pop: 6 };
         }
@@ -176,7 +158,11 @@
           const a = e.big ? -0.7 * e.dir : (e.n * 1.7) % 3.1;
           line(x, y, a, e.big ? 170 : 110, e.big ? 16 : 12, look.magic, e.big ? 14 : 8); line(x, y, a, e.big ? 150 : 95, e.big ? 11 : 8, '#ffffff', e.big ? 5 : 3);
           burst(x, y, e.big ? 20 : 8, ['#ffffff', look.hot, look.magic], { speed: 5, angle: a, spread: 0.5 });
-          if (e.shadow) for (const d of [-1, 1]) ghosts.push({ kind: me.kind, face: d, x: x + Math.cos(a) * 46 * d, y: y + 16 + Math.sin(a) * 40 * d, color: look.magic, life: 12, max: 12, strength: 0.7, pose: { rot: 0.4 * d, sx: 1.25, sy: 0.8, up: 0 } });
+          // Shadows of him strike from both sides, each with a real attack
+          if (e.shadow) for (const d of [-1, 1]) {
+            const cutting = Acting.acts[me.kind].moves[pick(['light2', 'light3', 'side', 'heavyside'])];
+            dolls[2].draw(me.kind, cutting.keys[3][1], -d, cutting.front); ghost(dolls[2], x + Math.cos(a) * 46 * d, y + 16 + Math.sin(a) * 40 * d, look.magic, 12, 0.75);
+          }
           jolt(e.big ? 8 : 3); break;
         }
         case 'dust': ring(x, feet, 4, 40, 14, look.hot, 0.3, 3); burst(x, feet, 16, ['#e8f6c8', '#cfe0b0'], { speed: 3, glow: 0, angle: -Math.PI / 2, spread: 3 }); break;
@@ -200,14 +186,14 @@
       frame++;
       const age = (list) => list.filter((q) => --q.life > 0);
       words = words.filter((w) => { w.y -= 0.35; return --w.life > 0; });
-      // Slashes move with whoever made them.
-      for (const a of [...arcs, ...stabs]) { a.x += (a.p.x - a.px) / ONE; a.y += (a.p.y - a.py) / ONE; a.px = a.p.x; a.py = a.p.y; }
-      sparks = age(sparks); rings = age(rings); arcs = age(arcs); stabs = age(stabs); lines = age(lines); flashes = age(flashes); cracks = age(cracks); ghosts = age(ghosts);
+      sparks = age(sparks); rings = age(rings); lines = age(lines); flashes = age(flashes); cracks = age(cracks);
+      ghosts = ghosts.filter((q) => --q.life > 0 || (used.push(q.pic), false));
       if (bits.length > 900) bits.splice(0, bits.length - 900);
       bits = bits.filter((b) => { b.x += b.vx; b.y += b.vy; b.vy += b.grav; b.vx *= b.drag; b.vy *= b.drag; return --b.life > 0; });
       combo = combo.map((c) => { if (c && c.pop) c.pop--; return c && --c.life > 0 ? c : null; });
       said = said.map((c) => (c && --c.life > 0 ? c : null));
       white = white.map((v) => Math.max(0, v - 1));
+      wobble = wobble.map((v) => Math.max(0, v - 1)); denied = denied.map((q) => (q && --q.life > 0 ? q : null));
       if (shake) shake = shake > 1 ? shake * 0.86 : 0;
       cam.punch *= 0.86;
       if (cut && --cut.life <= 0) cut = null;
@@ -221,31 +207,29 @@
       const tz = star ? 1.1 : 1, tx = star ? (s.players[0].x + s.players[1].x) / 2 / ONE : W / 2, ty = star ? star.y / ONE - 30 : H / 2;
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
 
-      s.players.forEach((p) => follow(p, s));
+      s.players.forEach((p, i) => {
+        actors[i].step(p, s);
+        rests[i].forEach((r, k) => { const left = p['cool' + k]; if (left > r.was) r.full = left; if (!left && r.was) r.flash = 16; r.was = left; if (r.flash) r.flash--; });
+        follow(p, i, s);
+      });
       for (const o of s.things) trail(o, s);
     }
     // Each fighter's ongoing effects
-    function follow(p, s) {
+    function follow(p, i, s) {
       const x = p.x / ONE, y = p.y / ONE, f = FIGHTERS[p.kind], c = LOOK[p.kind], m = p.move ? MOVES[p.move] : null, mid = y - f.h / 2;
       const speed = Math.hypot(p.vx, p.vy) / ONE;
-      if (p.roll && s.frame % 2 === 0) ghost(p, x, y, c.light, 11, 0.5);
+      if (p.roll && s.frame % 3 === 0) ghost(dolls[i], x, y, c.light, 10, 0.4);
       if (p.energy >= ENERGY && s.frame % 5 === 0) bits.push({ x: x + rnd(-14, 14), y: y - rnd(0, 8), vx: 0, vy: -rnd(0.6, 1.4), life: 26, color: pick([c.hot, c.magic]), grav: 0, drag: 1, glow: 1, size: 2 });
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
       if (!m) return;
-      if (!m.special) {
-        const t = timing(p.kind, moveOf(p.kind, p.move)), look = LOOKS[m.id];
-        if (p.time === t.start) swing(p, p.move, c);
-        if ((look.big || look.turns || m.id === 'side') && p.time >= t.start - 2 && p.time < t.start + t.on + 3 && s.frame % 2) ghost(p, x, y, c.magic, look.big ? 12 : 8, look.big ? 0.55 : 0.4, true);
-        return;
-      }
+      if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move)).start) strike(p, c); return; }
       if (p.hidden) return;
-      if (speed > 6 && s.frame % 2) ghost(p, x, y, c.magic, 12, 0.42);
+      if (speed > 6 && s.frame % 2) ghost(dolls[i], x, y, c.magic, 12, 0.42);
       switch (m.id) {
         case 'cyclone':
           if (p.time > 5 && p.time < 31) {
-            rings.push({ x, y: mid + rnd(-18, 18), from: 14, to: 36, life: 10, max: 10, color: pick([c.hot, c.magic, '#9be86a']), flat: 0.28, w: 3 });
+            if (p.time % 4 === 0) rings.push({ x, y: y - 4, from: 16, to: 38, life: 14, max: 14, color: pick([c.hot, c.magic, '#9be86a']), flat: 0.28, w: 2 });
             burst(x + rnd(-24, 24), y + rnd(-34, 0), 2, ['#9be86a', '#4fae4a', c.hot], { speed: 2, size: 3, life: 20 });
-            if (s.frame % 3 === 0) ghost(p, x, y, c.magic, 12, 0.6);
           } break;
         case 'meteor': case 'crash': if (!p.stage && p.time > 8) { burst(x, mid - 10, 6, m.id === 'meteor' ? ['#ffffff', c.hot, c.magic, '#ff8a3a'] : ['#e2ffb8', c.magic, '#c98a34'], { speed: 2.4, angle: -Math.PI / 2, spread: 1.1, grav: -0.05, size: 4, life: 20 }); } break;
         case 'still': if (p.time < 26 && p.time % 6 === 0) ring(x, mid, 30, 14, 12, c.light); break;
@@ -253,8 +237,8 @@
         case 'ball': if (p.charge > 8 && s.frame % 3 === 0) burst(x - p.face * 14, y - 4, 3, dirt.concat(c.magic), { speed: 2.4, glow: 0, angle: -Math.PI / 2, spread: 2 }); break;
         case 'roller': if (p.time > 7 && p.time < 48) { burst(x, y, 4, dirt, { speed: 3.4, angle: p.face > 0 ? -2.4 : -0.7, spread: 0.9, glow: 0, grav: 0.2, size: 3 }); burst(x, y - 3, 2, [c.hot, c.magic], { speed: 3 }); jolt(2); } break;
         case 'lift': case 'drill':
-          rings.push({ x: x + rnd(-3, 3), y: mid + rnd(-10, 14), from: 20, to: 8, life: 9, max: 9, color: pick(['#ffffff', c.hot, c.magic]), flat: 0.4, w: 3 });
-          burst(x, mid, 2, ['#ffffff', c.hot, c.magic], { speed: 3.4, life: 14 }); break;
+          if (p.time % 4 === 0) rings.push({ x, y, from: 22, to: 10, life: 12, max: 12, color: pick([c.hot, c.magic]), flat: 0.4, w: 2 });
+          burst(x, y, 2, ['#ffffff', c.hot, c.magic], { speed: 3.4, life: 14 }); break;
         case 'ballista': if (p.charge > 8 && s.frame % 2) { const a = rnd(0, TAU), r = 26; bits.push({ x: x + p.face * 10 + Math.cos(a) * r, y: mid + Math.sin(a) * r, vx: -Math.cos(a) * 1.7, vy: -Math.sin(a) * 1.7, life: 14, color: c.hot, grav: 0, drag: 1, glow: 1, size: 2 }); } break;
         case 'royal':
           if (p.time < 27) for (let k = 0; k < 3; k++) { const a = rnd(0, TAU), r = rnd(40, 70); bits.push({ x: x + p.face * 14 + Math.cos(a) * r, y: mid + Math.sin(a) * r, vx: -Math.cos(a) * r / 16, vy: -Math.sin(a) * r / 16, life: 15, color: pick([c.hot, c.magic, '#ffffff']), grav: 0, drag: 1, glow: 1, size: 3 }); }
@@ -263,6 +247,8 @@
         case 'hundred': case 'world': if (p.time < 24) burst(x, y, 3, [c.hot, c.magic], { speed: 4, angle: -Math.PI / 2, spread: 1, grav: -0.05 }); break;
       }
     }
+    // A clone acts like a fighter who only ever attacks.
+    const shadow = (o, s) => ({ ...s.players[o.maker], face: o.face, x: o.x, y: o.y + o.h * ONE, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0, cocoon: 0, stage: 0, health: 1 });
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = LOOK[s.players[o.maker].kind];
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
@@ -270,10 +256,7 @@
         case 'boom': if (o.age === 1) explosion(o); break;
         case 'clone': {
           if (s.frame % 5 === 0) dots(1, ['#4a2a78', c.magic], { speed: 0.8, grav: -0.04 });
-          if (!o.act) break;
-          const kind = s.players[o.owner].kind;
-          if (o.time === timing(kind, moveOf(kind, o.act)).start) swing({ kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act }, o.act, c);
-          break;
+          clones[o.maker].step(shadow(o, s), s); break;
         }
         case 'kunai': if (!o.stuck) dots(1, [c.light], { life: 10 }); else if (o.age % 10 === 0) dots(2, ['#ff8a3a'], {}); break;
         case 'moon': dots(3, [c.hot, c.magic, '#ffffff'], { life: 26 }); if (o.age % 8 === 0) ring(x, y, 4, 15, 14, c.magic); break;
@@ -287,130 +270,89 @@
         case 'world': dots(5, dirt.concat('#22e08c'), { speed: 5, size: 4, glow: 0, grav: 0.1 }); break;
       }
     }
-    // The slash of a basic attack, covering the area it hits. Everyone's looks different:
-    // Victor leaves a second trail, Evenfall cuts with three feathers, the beetle's is thick, Narendra stabs with many legs.
-    function swing(p, id, c) {
-      const look = LOOKS[MOVES[id].id], a = areaOf(p, id), f = FIGHTERS[p.kind], x = p.x / ONE, feet = p.y / ONE, low = moveOf(p.kind, id).flat;
-      const rx = Math.abs((p.face > 0 ? a.x1 : a.x0) - x), y = look.tall ? feet - f.h * 0.5 : low ? feet - 5 : (a.y0 + a.y1) / 2, ry = Math.max(8, look.tall ? y - a.y0 : low ? low * 0.75 : (a.y1 - a.y0) / 2);
-      const life = look.big ? 15 : 11, w = look.big ? 15 : 9, base = { x, y, face: p.face, life, max: life, color: c.magic, hot: c.hot, p, px: p.x, py: p.y };
-      const cut = (size, width, more) => arcs.push(Object.assign({}, base, { rx: rx * size, ry: ry * size, from: look.arc[0], to: look.arc[1], w: width }, more));
-      const stab = (angle, len, width, wait) => stabs.push(Object.assign({}, base, { angle, len, w: width, life: life + (wait || 0), wait: wait || 0 }));
-      const down = look.stab > 1, reach = down ? a.y1 - y : rx, wide = look.big ? 13 : 8;
-      if (look.arc) {
-        if (p.kind === 'evenfall') [1, 0.84, 0.68].forEach((k) => cut(k, w * 0.6, { color: k < 0.8 ? '#dba066' : c.magic }));
-        else if (p.kind === 'narendra') {
-          cut(1, w * 0.6);
-          const [from, to] = look.arc, n = look.big ? 5 : 3;
-          for (let k = 0; k < n; k++) { const th = from + ((to - from) * (k + 0.7)) / n; stab(th, Math.hypot(Math.cos(th) * rx, Math.sin(th) * ry), look.big ? 6 : 4, k); }
-        } else if (p.kind === 'defeater') cut(1, w * 1.5);
-        else { cut(1, w); cut(0.8, w * 0.7, { life: life + 4, max: life + 4, color: c.light }); }
-      }
-      if (look.stab !== undefined) {
-        if (p.kind === 'narendra') [-0.16, 0, 0.16].forEach((d, k) => stab(look.stab + d, reach, 5, k));
-        else if (p.kind === 'evenfall') [-0.12, 0.12].forEach((d) => stab(look.stab + d, reach, wide * 0.7));
-        else stab(look.stab, reach, p.kind === 'defeater' ? wide * 1.4 : wide);
-      }
-      if (p.ground && (low || look.big)) burst(x + p.face * rx * 0.6, feet, look.big ? 14 : 8, p.kind === 'defeater' ? dirt : ['#e8f6c8', '#cfe0b0'], { speed: look.big ? 3.4 : 2.2, glow: 0, angle: -Math.PI / 2, spread: 2.2, grav: 0.14, life: 20 });
-      if (id === M.HEAVY_DOWN) { crater(x, feet, c); jolt(6); }
-      if (id === M.HEAVY_SIDE || id === M.AIRHEAVY_SIDE) ring(x + p.face * rx * 0.8, y, 4, 30, 12, c.hot, 2.2, 3);
+    // Dust and cracks where a low or heavy attack meets the floor. The attack itself is all in the pose.
+    function strike(p, c) {
+      const m = moveOf(p.kind, p.move), a = areaOf(p, p.move), x = p.x / ONE, feet = p.y / ONE, reach = (p.face > 0 ? a.x1 : a.x0) - x;
+      if (!p.ground || !(m.flat || m.charges)) return;
+      burst(x + reach * 0.6, feet, m.charges ? 12 : 7, p.kind === 'defeater' ? dirt : ['#e8f6c8', '#cfe0b0'], { speed: m.charges ? 3.2 : 2.2, glow: 0, angle: -Math.PI / 2, spread: 2.2, grav: 0.14, life: 20 });
+      if (p.move === M.HEAVY_DOWN) { crater(x, feet, c); jolt(6); }
     }
 
     // ---- Drawing the fighters ----
     const healthOf = (p) => p.health / FIGHTERS[p.kind].health;
-    // How the picture is turned and stretched right now. rot leans forward, up lifts off the ground.
-    function pose(p, t) {
-      const f = FIGHTERS[p.kind], q = { rot: 0, sx: 1, sy: 1, up: 0, dx: 0, spin: 0 }, vx = p.vx / ONE, vy = p.vy / ONE, run = Math.abs(vx);
-      const flap = p.kind === 'evenfall';
-      if (p.roll) { q.spin = ((f.rollFrames - p.roll + t) / f.rollFrames) * TAU * p.rollDir * p.face; q.sx = q.sy = 0.86; return q; }
-      if (p.stun) {
-        if (p.pinned) { q.rot = -0.3 + rnd(-0.06, 0.06); q.dx = rnd(-1, 1); } else if (p.launched) q.spin = -(frame * 0.22) % TAU; else { q.rot = -0.3; q.sx = 0.95; }
-        return q;
-      }
-      const m = p.move ? MOVES[p.move] : null;
-      if (m && !m.special) {
-        const k = timing(p.kind, moveOf(p.kind, p.move)), look = LOOKS[m.id], still = [0, 0, 0, 1, 1], after = p.time - k.start - k.on;
-        const [from, to, u] = p.time < k.start ? [still, look.wind, Math.min(1, (p.time / k.start) * 1.6)] : after < 0 ? [look.hit, look.hit, 1] : [look.hit, still, (after / k.end) ** 2];
-        [q.rot, q.dx, q.up, q.sx, q.sy] = from.map((v, n) => v + (to[n] - v) * u);
-        if (look.turns) q.spin = look.turns * TAU * Math.max(0, Math.min(1, (p.time - k.start + 2 + t) / (k.on + 2 + k.end * 0.4)));
-        if (p.charge) { q.dx += rnd(-1, 1) * Math.min(1, p.charge / CHARGE); }
-        return q;
-      }
-      if (m) {
-        const time = p.time;
-        switch (m.id) {
-          case 'cut': { const st = p.stage ? 3 : 9; if (time < st) { q.sy = 0.82; q.rot = 0.2; } else if (time < st + 6) { q.sx = 1.5; q.sy = 0.72; q.rot = 0.1; } else { q.sy = 0.88; q.rot = 0.14; } break; }
-          case 'cyclone': if (time > 4 && time < 32) { q.sx = Math.cos(time * 0.95); q.sy = 1.1; } break;
-          case 'still': q.sy = 0.9; q.sx = 1.05; break;
-          case 'answer': q.rot = time < 6 ? -0.6 : 0.8; q.sx = 1.15; break;
-          case 'meteor': if (!p.stage) { q.rot = time < 9 ? -time * 0.12 : 1.35; q.sy = 1.1; } else { q.sy = 0.6; q.sx = 1.3; } break;
-          case 'crash': if (!p.stage) q.up = ballSize(p.ball) * (p.ball ? 1.3 : 0); else { q.sy = 0.75; q.sx = 1.15; } break;
-          case 'hundred': q.rot = time < 11 ? -0.2 : 0.4; if (p.stage === 1) { q.rot = 1.3; q.sy = 1.15; } if (p.stage === 2) { q.sy = 0.6; q.sx = 1.3; } break;
-          case 'moon': case 'rune': q.up = Math.sin(frame * 0.14) * 2 + 3; q.sx = 0.95 + Math.sin(frame * 0.3) * 0.12; break;
-          case 'feathers': q.rot = time < 8 ? -0.4 : 0.4; q.sx = time < 8 ? 0.7 : 1.25; q.up = 3; break;
-          case 'gale': q.sx = Math.cos(time * 0.8); q.sy = 1.12; break;
-          case 'warp': q.sx = time < 7 ? 1 - time / 8 : time / 20; q.sy = 1.2; break;
-          case 'nightfall': q.up = 4; q.sx = 1.2 + Math.sin(frame * 0.4) * 0.08; q.sy = 1.08; break;
-          case 'ball': case 'scoop': q.rot = p.stage && time >= 8 ? 0.4 : 0.12; q.dx = p.charge ? rnd(-1, 1) : 0; break;
-          case 'roller': if (time > 7 && time < 50) { q.up = ballSize(p.ball) * 1.7; q.rot = 0.16 + Math.sin(frame * 0.8) * 0.1; } break;
-          case 'hornrush': q.rot = time < 8 ? -0.2 : 0.42; q.sx = 1.12; break;
-          case 'geyser': q.rot = time < 8 ? 0.45 : -0.75; q.sy = 1.12; break;
-          case 'quake': q.rot = time < 14 ? -time * 0.03 : 0.4; q.up = time < 14 ? time * 0.7 : 0; q.sy = time >= 14 && time < 24 ? 0.75 : 1; break;
-          case 'shell': q.sy = 0.88; q.sx = 0.94; break;
-          case 'world': q.sy = time < 22 ? 1 + time * 0.008 : 0.86; q.rot = time < 22 ? -0.15 : 0.3; break;
-          case 'ballista': { const a = AIM[p.aim]; q.rot = Math.atan2(a[1], a[0]) * 0.5 - (p.stage && time < 14 ? 0.25 : 0); break; }
-          case 'line': q.rot = p.stage === 2 ? 0.8 : 0.2; q.sx = p.stage === 2 ? 1.2 : 1; break;
-          case 'lift': q.sx = time > 4 && time < 27 ? Math.cos(time * 0.9) : 1; q.sy = 1.15; break;
-          case 'drill': if (!p.stage) { q.rot = 2.5; q.sx = Math.cos(time * 1.2) * 0.9; q.sy = 1.15; } else q.sy = 0.7; break;
-          case 'royal': q.dx = time > 26 && time < 61 ? rnd(-1, 1) : 0; q.rot = time > 26 ? -0.15 : 0.1; break;
-        }
-        return q;
-      }
-      if (p.block) { q.rot = -0.12; q.sy = 0.95; return q; }
-      if (p.lag) { q.sy = 0.84; q.sx = 1.1; return q; }
-      if (!p.ground) {
-        q.sy = 1 + Math.min(0.14, Math.abs(vy) * 0.022); q.sx = 1 / q.sy; q.rot = clampNum(vx * p.face * 0.05 + vy * 0.02, -0.3, 0.35);
-        if (flap) q.sx *= vy < 0 ? 0.82 + Math.sin(frame * 0.9) * 0.22 : 1.08;
-        return q;
-      }
-      if (run > 0.6) { q.rot = 0.1 * Math.min(1, run / 2); q.up = Math.abs(Math.sin(frame * 0.32)) * 2.4; q.sy = 1 + Math.sin(frame * 0.64) * 0.04; if (flap) q.sx = 0.92 + Math.sin(frame * 0.5) * 0.12; return q; }
-      q.sy = 1 + Math.sin(frame * 0.09) * 0.025; if (flap) { q.up = 1 + Math.sin(frame * 0.1); q.sx = 0.94 + Math.sin(frame * 0.1) * 0.05; }
-      return q;
-    }
     const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
-    function sprite(ctx, img, kind, x, y, face, q) {
-      const [ax, ay] = LOOK[kind].feet, h = FIGHTERS[kind].h;
-      ctx.save();
-      ctx.translate(Math.round(x + q.dx * face), Math.round(y - q.up));
-      if (q.spin) { ctx.translate(0, -h / 2); ctx.rotate(q.spin * face); ctx.translate(0, h / 2); }
-      if (Math.abs(q.rot) > 0.9) { ctx.translate(0, -h / 2); ctx.rotate(q.rot * face); ctx.translate(0, h / 2); } else if (q.rot) ctx.rotate(q.rot * face);
-      ctx.scale(face * (Math.abs(q.sx) < 0.08 ? 0.08 : q.sx), q.sy);
-      ctx.drawImage(img, -ax, -ay);
-      ctx.restore();
+    // The path of a sword, claw, horn, wing or leg: a thin ribbon behind it that closes up.
+    function ribbons(list, c, a) {
+      const runs = new Map();
+      for (const q of list) { const id = q.tip + q.run; if (!runs.has(id)) runs.set(id, []); runs.get(id).push(q); }
+      for (const run of runs.values()) {
+        if (run.length < 3) continue;
+        const edge = (size) => run.map((q) => [q.x, q.y]).concat(run.slice().reverse().map((q) => { const w = (q.life / q.max) * size * (q.wide ? 1 : 0.8); return [q.x + (q.bx - q.x) * w, q.y + (q.by - q.y) * w]; }));
+        poly(g, edge(0.62), c.magic, 0.7 * a); poly(g, edge(0.26), c.hot, 0.9 * a); poly(lit, edge(0.4), c.magic, 0.25 * a);
+      }
+    }
+    // What Evenfall stands on while she casts: a turning ring of runes.
+    function platform(x, y, size, c) {
+      const r = 19 * Math.min(1.8, size), a = Math.min(1, size), flat = 0.32, spin = frame * 0.05, at = (th, k) => [x + Math.cos(th) * r * k, y + Math.sin(th) * r * k * flat];
+      const loop = (ctx, k, color, w) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(x, y, r * k, r * k * flat, 0, 0, TAU); ctx.stroke(); };
+      g.globalAlpha = a * 0.6; g.fillStyle = c.dark; g.beginPath(); g.ellipse(x, y, r, r * flat, 0, 0, TAU); g.fill(); g.globalAlpha = a;
+      loop(g, 1, c.magic, 2); loop(g, 0.66, c.magic, 1);
+      for (const turn of [spin, spin + Math.PI / 4]) { g.strokeStyle = c.light; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 4; k++) { const [u, v] = at(turn + (k * Math.PI) / 2, 0.66); if (k) g.lineTo(u, v); else g.moveTo(u, v); } g.closePath(); g.stroke(); }
+      g.fillStyle = c.hot;
+      for (let k = 0; k < 8; k++) { const [u, v] = at((k * TAU) / 8 - spin * 1.6, 0.84); g.fillRect(Math.round(u), Math.round(v) - (k % 2), 2 - (k % 2), 1 + (k % 2)); }
+      g.globalAlpha = 1; lit.globalAlpha = a * 0.28; loop(lit, 1, c.magic, 2);
+      // Light rises off it
+      for (let k = 0; k < 5; k++) { const [u, v] = at((k * TAU) / 5 + spin * 2, 0.9), h = 3 + ((frame * 0.4 + k * 5) % 9); lit.globalAlpha = a * 0.7 * (1 - h / 13); lit.fillStyle = c.light; lit.fillRect(Math.round(u), Math.round(v - h), 1, 3); }
+      lit.globalAlpha = 1;
+    }
+    // Wrapped in silk. Threads snap as they fight their way out.
+    function cocoon(p, i, x, y) {
+      const f = FIGHTERS[p.kind], left = Math.min(1, p.cocoon / COCOON), w = f.w / 2 + 6, h = f.h / 2 + 5, X = x + Math.sin(frame * 1.9) * wobble[i] * 0.5, Y = y - f.h / 2 + 1, tilt = Math.sin(frame * 1.3) * wobble[i] * 0.02;
+      const at = (u, v) => [X + u * w - v * tilt * h, Y + v * h + u * tilt * w], egg = (k) => ngon(0, 0, k, 14, 0.2).map(([u, v]) => at(u * (1 - Math.max(0, -v) * 0.16), v));
+      poly(g, egg(1.06), '#0c1024', 0.5 + left * 0.4); poly(g, egg(1), '#aab4d0', 0.3 + left * 0.55); poly(g, egg(0.9).map(([u, v]) => [u - 1.5, v - 1.5]), '#e6ecfa', 0.25 + left * 0.55);
+      const n = 11;
+      for (let k = 0; k < n; k++) {
+        if (((k * 7) % n) / n > left + 0.12) continue; // this thread has snapped
+        const v = -0.86 + (1.72 * k) / (n - 1), half = Math.sqrt(Math.max(0, 1 - v * v)), lean = k % 2 ? 0.2 : -0.2;
+        for (const [ctx, color, off] of [[g, '#7c86a8', 1], [g, '#ffffff', 0], [lit, '#ffffff', 0]]) { ctx.globalAlpha = ctx === lit ? 0.3 : 1; ctx.strokeStyle = color; ctx.lineWidth = 1; const a = at(-half, v - lean), b = at(half, v + lean); ctx.beginPath(); ctx.moveTo(a[0], a[1] + off); ctx.quadraticCurveTo(X, Y + v * h + 3 + off, b[0], b[1] + off); ctx.stroke(); ctx.globalAlpha = 1; }
+      }
     }
     function rock(ctx, x, y, r, turn) {
       const img = art.boulder, k = (r * 2) / 22;
       ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(turn); ctx.scale(k, k); ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
     }
+    const lifts = [0, 0]; // how far above their feet each one is drawn
     function fighter(p, i, x, y, t, s) {
-      const f = FIGHTERS[p.kind], c = LOOK[p.kind], q = pose(p, t), m = p.move ? MOVES[p.move] : null, mid = y - f.h / 2;
+      const f = FIGHTERS[p.kind], c = LOOK[p.kind], m = p.move ? MOVES[p.move] : null, id = m && m.id, mid = y - f.h / 2, doll = dolls[i];
+      const { v, front } = actors[i].pose(p, t), at = Puppet.rigs[p.kind].slot, r = ballSize(p.ball), carries = p.kind === 'defeater' && p.ball;
+      const rides = carries && ((id === 'roller' && p.time > 7 && p.time < 50) || (id === 'crash' && !p.stage && p.time > 7)), holds = carries && !rides && !p.stun && ((id === 'ball' && p.time < 8) || (id === 'crash' && !p.stage));
+      if (rides) v[at.up] += r * 2 - 2;
+      lifts[i] = v[at.up];
+      const solved = doll.draw(p.kind, v, p.face, front);
       if (p.hidden) return;
-      if (p.kind === 'defeater' && p.ball) {
-        const r = ballSize(p.ball), id = m && m.id;
-        if (id === 'roller' && p.time > 7 && p.time < 50) rock(g, x, y - r, r, (x / r) * 1);
-        else if (id === 'crash' && !p.stage) rock(g, x, y - r, r, frame * 0.2 * p.face);
+      ribbons(actors[i].trails, c, 1);
+      if (v[at.disc] > 0.05) platform(x, y - v[at.up] + 3, v[at.disc], c);
+      if (carries && !holds) {
+        if (rides) rock(g, x, y - r, r, id === 'roller' ? x / r : frame * 0.2 * p.face);
         else if (id === 'geyser' && p.time < 8) rock(g, x + p.face * 14, y - r, r, 0);
         else if (!p.roll) rock(g, x - p.face * (f.w / 2 + r * 0.45), y - r, r, x / r);
       }
-      // A bright edge in the player's color, so you always know who is who
-      if (!p.roll || !isSafe(p)) { g.globalAlpha = 0.9; const e = tinted(p.kind, i ? '#ffd27a' : '#ffffff'); if (p.energy >= ENERGY) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) sprite(g, e, p.kind, x + dx, y + dy, p.face, q); g.globalAlpha = 1; }
-      sprite(g, art[p.kind], p.kind, x, y, p.face, q);
-      if (white[i]) sprite(g, tinted(p.kind, '#ffffff'), p.kind, x, y, p.face, q);
-      const shine = (color, a) => { lit.globalAlpha = a; sprite(lit, tinted(p.kind, color), p.kind, x, y, p.face, q); lit.globalAlpha = 1; };
-      if (isSafe(p)) shine(c.light, 0.45);
+      // A bright edge in the player's color when the super is ready
+      if (p.energy >= ENERGY && (!p.roll || !isSafe(p))) { g.globalAlpha = 0.9; const e = tinted(doll, i ? '#ffd27a' : '#ffffff'); for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) put(g, e, x + dx, y + dy); g.globalAlpha = 1; }
+      // Rolling through attacks and shrugging them off show as a colored edge, so the body stays easy to see.
+      const tough = m && within(m.armor, p.time) && !p.stage, edge = isSafe(p) ? c.hot : tough ? '#22e08c' : null;
+      if (edge) { const e = tinted(doll, edge); for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) put(g, e, x + dx, y + dy); }
+      put(g, doll.canvas, x, y);
+      if (doll.glows) { lit.globalAlpha = 0.75; put(lit, doll.glow, x, y); lit.globalAlpha = 1; }
+      if (holds) { const [u, w] = Puppet.tip(p.kind, solved, 'claw'); rock(g, x + u, Math.min(y - r, y + w - (id === 'crash' ? r : 0)), r, 0); }
+      if (p.cocoon) cocoon(p, i, x, y);
+      if (white[i]) put(g, tinted(doll, '#ffffff'), x, y);
+      const shine = (color, a) => { lit.globalAlpha = a; put(lit, tinted(doll, color), x, y); lit.globalAlpha = 1; };
+      if (isSafe(p)) shine(c.light, 0.12);
       else if (p.mercy % 6 > 2) shine('#ffffff', 0.35);
-      if (m && p.charge && !m.special) shine(isCharged(p) ? '#ffd27a' : c.magic, 0.2 + 0.4 * Math.min(1, p.charge / CHARGE));
-      if (m && within(m.armor, p.time) && !p.stage) shine('#22e08c', 0.2 + 0.08 * Math.sin(frame));
-      if (m && m.isSuper && p.time < 26) shine(c.hot, 0.3 + 0.3 * Math.sin(frame * 0.8));
+      if (m && p.charge && !m.special) shine(isCharged(p) ? '#ffd27a' : c.magic, 0.15 + 0.35 * Math.min(1, p.charge / CHARGE));
+      if (tough) shine('#22e08c', 0.07 + 0.04 * Math.sin(frame));
+      if (m && m.isSuper && p.time < 26) shine(c.hot, 0.12 + 0.12 * Math.sin(frame * 0.8));
 
       if (p.block) {
         // One piece of shield for each heavy it can still take
@@ -428,21 +370,21 @@
       if (m.id === 'still' && within(m.counter, p.time)) { outline(lit, hexagon(x, mid, 26, frame * 0.05), c.light, 1); lit.globalAlpha = 0.5; lit.fillStyle = c.hot; lit.fillRect(Math.round(x) - 22, Math.round(mid), 44, 1); lit.globalAlpha = 1; }
       if (m.id === 'ballista' && !p.stage && p.charge > 6) {
         const [ax, ay] = AIM[p.aim], big = p.charge >= 30;
-        for (let k = 16; k < 300; k += big ? 5 : 9) { lit.fillStyle = big ? c.hot : c.magic; lit.globalAlpha = Math.max(0, 1 - k / 300); lit.fillRect(Math.round(x + p.face * ax / 256 * k), Math.round(mid - 3 + ay / 256 * k), 3, 1); }
+        for (let k = 26; k < 300; k += big ? 5 : 9) { lit.fillStyle = big ? c.hot : c.magic; lit.globalAlpha = Math.max(0, 1 - k / 300); lit.fillRect(Math.round(x + p.face * ax / 256 * k), Math.round(mid - 3 + ay / 256 * k), 3, 1); }
         lit.globalAlpha = 1;
       }
       if (m.id === 'line' && p.stage < 3) {
         const h = s.things.find((o) => o.type === 'hook' && o.maker === i), foe = s.players[1 - i];
         const to = p.stage === 1 ? [foe.x / ONE, foe.y / ONE - 14] : p.stage === 2 ? [p.tx / ONE, p.ty / ONE] : h ? [h.x / ONE, h.y / ONE] : null;
-        if (to) strand(x + p.face * 8, mid, to[0], to[1], '#ffffff', 2);
+        if (to) { const [u, w] = Puppet.tip(p.kind, solved, 'mount'); strand(x + u, y + w, to[0], to[1], '#ffffff', 2); }
       }
-      if (m.id === 'lift' && p.time > 4 && p.time < 26) strand(x, mid - 10, x + p.face * 10, 0, '#ffffff', 1);
+      if (m.id === 'lift' && p.time > 4 && p.time < 26) strand(x, mid - 22, x + p.face * 10, 0, '#ffffff', 1);
       if (m.id === 'royal') {
-        const from = x + p.face * 16, dir = p.face, end = dir > 0 ? W : 0;
-        if (p.time < 27) { lit.fillStyle = c.magic; lit.globalAlpha = 0.6; lit.fillRect(Math.min(from, end), Math.round(mid), Math.abs(end - from), 1); lit.globalAlpha = 1; ball2(from, mid, p.time * 0.5, c.hot); } else if (p.time < 64) {
+        const from = x + p.face * 22, dir = p.face, end = dir > 0 ? W : 0;
+        if (p.time < 27) { lit.fillStyle = c.magic; lit.globalAlpha = 0.6; lit.fillRect(Math.min(from, end), Math.round(mid), Math.abs(end - from), 1); lit.globalAlpha = 1; ball2(from, mid, p.time * 0.35, c.hot); } else if (p.time < 64) {
           const w = p.time < 57 ? 13 + Math.sin(frame * 1.7) * 3 : Math.max(1, 26 - (p.time - 57) * 4), X = Math.min(from, end), L = Math.abs(end - from);
           for (const [k, color, a] of [[1.5, c.dark, 0.9], [1.15, c.magic, 0.9], [0.62, c.hot, 1], [0.28, '#ffffff', 1]]) { lit.globalAlpha = a; lit.fillStyle = color; lit.fillRect(X, Math.round(mid - w * k), L, Math.round(w * k * 2)); }
-          lit.globalAlpha = 1; ball2(from, mid, w * 1.7, c.hot); ball2(from, mid, w * 1.1, '#ffffff');
+          lit.globalAlpha = 1; ball2(from + dir * 6, mid, w * 1.15, c.hot); ball2(from + dir * 6, mid, w * 0.7, '#ffffff');
         }
       }
     }
@@ -457,35 +399,15 @@
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
       lit.stroke();
     }
-    function crescent(a) {
-      const k = 1 - a.life / a.max, grow = Math.min(1, k * 2.8), fade = 1 - Math.max(0, (k - 0.35) / 0.65), n = 12;
-      const tail = a.from + (a.to - a.from) * Math.max(0, (k - 0.3) * 1.2), head = a.from + (a.to - a.from) * grow;
-      const edge = (shrink) => {
-        const outer = [], inner = [];
-        for (let j = 0; j <= n; j++) {
-          const u = j / n, th = tail + (head - tail) * u, w = a.w * Math.sin(Math.min(1, u * 1.15) * Math.PI) * fade * shrink;
-          outer.push([a.x + a.face * Math.cos(th) * a.rx, a.y + Math.sin(th) * a.ry]);
-          inner.unshift([a.x + a.face * Math.cos(th) * Math.max(2, a.rx - w), a.y + Math.sin(th) * Math.max(2, a.ry - w * 0.7)]);
-        }
-        return outer.concat(inner);
-      };
-      poly(g, edge(1.25), a.color, 0.92 * fade); poly(g, edge(0.62), a.hot, fade); poly(g, edge(0.28), '#ffffff', fade); poly(lit, edge(1), a.color, 0.42 * fade);
-    }
-    // A jab: a thin blade that shoots out, then pulls away from its start.
-    function drawStab(a) {
-      if (a.life > a.max) return;
-      const k = 1 - a.life / a.max, tip = a.len * Math.min(1, 0.45 + k * 2.6), tail = a.len * Math.max(0, (k - 0.3) * 1.2), fade = 1 - Math.max(0, (k - 0.4) / 0.6);
-      const cx = Math.cos(a.angle) * a.face, cy = Math.sin(a.angle), at = (d, off) => [a.x + cx * d - cy * off, a.y + cy * d + cx * off];
-      const blade = (w) => [at(tail, 0), at(tail + (tip - tail) * 0.62, w / 2), at(tip, 0), at(tail + (tip - tail) * 0.62, -w / 2)];
-      poly(g, blade(a.w * 1.35), a.color, 0.92 * fade); poly(g, blade(a.w * 0.7), a.hot, fade); poly(g, blade(a.w * 0.3), '#ffffff', fade); poly(lit, blade(a.w), a.color, 0.42 * fade);
-    }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = LOOK[me.kind], left = o.life - o.age;
       switch (o.type) {
         case 'clone': {
-          const q = pose({ kind: me.kind, face: o.face, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0 }, 0), a = left < 90 && frame % 8 < 4 ? 0.35 : 0.9;
-          g.globalAlpha = a; sprite(g, tinted(me.kind, '#2a1050'), me.kind, x, y + o.h, o.face, q); g.globalAlpha = 1;
-          lit.globalAlpha = 0.3 + 0.12 * Math.sin(frame * 0.2); sprite(lit, tinted(me.kind, c.magic), me.kind, x, y + o.h, o.face, q); lit.globalAlpha = 1; break;
+          const { v, front } = clones[o.maker].pose(shadow(o, s), 1), doll = dolls[2], a = left < 90 && frame % 8 < 4 ? 0.35 : 0.9;
+          ribbons(clones[o.maker].trails, c, 0.7);
+          doll.draw(me.kind, v, o.face, front);
+          g.globalAlpha = a; put(g, tinted(doll, '#2a1050'), x, y + o.h); g.globalAlpha = 1;
+          lit.globalAlpha = 0.16 + 0.06 * Math.sin(frame * 0.2); put(lit, tinted(doll, c.magic), x, y + o.h); lit.globalAlpha = 1; break;
         }
         case 'log': g.save(); g.translate(X, Y); g.rotate(o.age * 0.08); g.fillStyle = '#12132a'; g.fillRect(-7, -15, 14, 30); g.fillStyle = '#7fae4a'; g.fillRect(-6, -14, 12, 28); g.fillStyle = '#b6dc72'; g.fillRect(-6, -14, 4, 28); g.fillStyle = '#4c7a34'; for (const v of [-6, 4]) g.fillRect(-6, v, 12, 2); g.restore(); break;
         case 'kunai': {
@@ -544,8 +466,11 @@
         case 'web': {
           const { w, h } = o, a = left < 90 && o.age % 10 < 5 ? 0.35 : 1, grow = Math.min(1, o.age / 7), sway = Math.sin(frame * 0.08) * 1.5 + (o.held ? rnd(-1.5, 1.5) : 0);
           const rim = [[-w - 3, -h * 0.75], [0, -h - 3], [w + 3, -h * 0.75], [w + 1, 0], [w + 3, h * 0.75], [0, h], [-w - 3, h * 0.75], [-w - 1, 0]].map(([u, v]) => [u * grow, v * grow]);
-          lit.globalAlpha = a * 0.8; for (const k of [1, 0.72, 0.46, 0.22]) outline(lit, rim.map(([u, v]) => [x + u * k + sway * (1 - k), y + v * k]), k === 1 ? '#ffffff' : '#ffd8d0', 1);
-          lit.beginPath(); for (const [u, v] of rim) { lit.moveTo(x + sway, y); lit.lineTo(x + u, y + v); } lit.strokeStyle = o.held ? c.magic : '#ffffff'; lit.stroke(); lit.globalAlpha = 1; break;
+          for (const [ctx, much] of [[g, 0.9], [lit, 0.22]]) {
+            ctx.globalAlpha = a * much; for (const k of [1, 0.72, 0.46, 0.22]) outline(ctx, rim.map(([u, v]) => [x + u * k + sway * (1 - k), y + v * k]), k === 1 ? '#ffffff' : '#ffd8d0', 1);
+            ctx.beginPath(); for (const [u, v] of rim) { ctx.moveTo(x + sway, y); ctx.lineTo(x + u, y + v); } ctx.strokeStyle = o.held ? c.magic : '#ffffff'; ctx.stroke(); ctx.globalAlpha = 1;
+          }
+          break;
         }
         case 'nest': {
           const soon = o.age % 64, d = o.face, blink = left < 90 && frame % 8 < 4;
@@ -570,7 +495,8 @@
         const w = Math.max(8, FIGHTERS[p.kind].w + 6 - (MAP.ground - at[i][1]) / 8);
         g.fillRect(Math.round(at[i][0] - w / 2), MAP.ground, Math.round(w), 2);
       });
-      for (const q of ghosts) { const on = q.behind ? g : lit; on.globalAlpha = (q.life / q.max) * q.strength; sprite(on, tinted(q.kind, q.color), q.kind, q.x, q.y, q.face, Object.assign({ rot: 0, sx: 1, sy: 1, up: 0, dx: 0, spin: 0 }, q.pose)); }
+      for (const q of ghosts) { const k = q.life / q.max; g.globalAlpha = k * q.strength; put(g, q.pic, q.x, q.y); }
+      g.globalAlpha = 1;
       lit.globalAlpha = g.globalAlpha = 1;
       const spots = s.things.map((o) => [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE]), behind = { clone: 1, night: 1, web: 1, rune: 1, nest: 1 };
       for (const [o, x, y] of spots) if (behind[o.type]) thing(o, x, y, s);
@@ -578,7 +504,6 @@
       const order = s.players[0].move && !s.players[1].move ? [1, 0] : [0, 1];
       for (const i of order) fighter(s.players[i], i, at[i][0], at[i][1], t, s);
       for (const [o, x, y] of spots) if (!behind[o.type]) thing(o, x, y, s);
-      arcs.forEach(crescent); stabs.forEach(drawStab);
       for (const q of rings) { const k = 1 - q.life / q.max, r = q.from + (q.to - q.from) * (1 - (1 - k) * (1 - k)); lit.globalAlpha = 1 - k * k; lit.strokeStyle = q.color; lit.lineWidth = Math.max(1, q.w * (1 - k)); lit.beginPath(); lit.ellipse(q.x, q.y, Math.max(0.5, r), Math.max(0.5, r * q.flat), 0, 0, TAU); lit.stroke(); }
       for (const q of lines) { const k = q.life / q.max, L = (q.len / 2) * (1.1 - k * 0.2), w = (q.w / 2) * k, cx = Math.cos(q.angle), sy = Math.sin(q.angle); poly(lit, [[q.x - cx * L, q.y - sy * L], [q.x - sy * w, q.y + cx * w], [q.x + cx * L, q.y + sy * L], [q.x + sy * w, q.y - cx * w]], q.color, Math.min(1, k * 1.6)); }
       for (const q of sparks) {
@@ -608,7 +533,13 @@
       out.globalCompositeOperation = 'source-over';
       s.players.forEach((p, i) => {
         if (p.hidden) return;
-        const up = Math.max(0, pose(p, t).up);
+        const up = Math.max(0, lifts[i]);
+        if (p.cocoon) {
+          const px = at[i][0] * Z, py = (at[i][1] - FIGHTERS[p.kind].h - 22) * Z, w = 180;
+          text('Mash any button!', px, py - wobble[i], 46 + wobble[i] * 2, frame % 16 < 8 ? '#ffffff' : '#ffd27a');
+          out.fillStyle = '#0c1024'; out.fillRect(px - w / 2 - 5, py + 12, w + 10, 20); out.fillStyle = '#ffffff'; out.fillRect(px - w / 2, py + 17, Math.round(w * Math.min(1, p.cocoon / COCOON)), 10);
+          return;
+        }
         text('P' + (i + 1), at[i][0] * Z, (at[i][1] - FIGHTERS[p.kind].h - 14 - up) * Z, 34, i ? '#ffd27a' : '#ffffff');
       });
       for (const w of words) text(w.text, w.x * Z, w.y * Z, w.size, w.color);
@@ -618,20 +549,37 @@
     }
     // The strip that announces a super. The fight keeps going behind it.
     function banner() {
-      const k = 1 - cut.life / cut.max, c = LOOK[cut.kind], open = Math.min(1, k * 7) * Math.min(1, (1 - k) * 6), y = 330, h = 210 * open, dir = cut.side ? -1 : 1, img = art[cut.kind];
+      const k = 1 - cut.life / cut.max, c = LOOK[cut.kind], open = Math.min(1, k * 7) * Math.min(1, (1 - k) * 6), y = 330, h = 210 * open, dir = cut.side ? -1 : 1, doll = dolls[2];
       if (h < 4) return;
       out.save(); out.beginPath(); out.moveTo(0, y - h / 2 + 40); out.lineTo(canvas.width, y - h / 2 - 40); out.lineTo(canvas.width, y + h / 2 - 40); out.lineTo(0, y + h / 2 + 40); out.closePath(); out.clip();
       out.globalAlpha = 0.88; out.fillStyle = c.dark; out.fillRect(0, 0, canvas.width, canvas.height); out.globalAlpha = 0.55; out.fillStyle = c.magic;
       for (let j = 0; j < 14; j++) out.fillRect(((j * 313 + frame * 46 * dir) % (canvas.width + 500) + canvas.width + 500) % (canvas.width + 500) - 400, y - 130 + ((j * 71) % 260), 380, 6 + (j % 3) * 5);
       out.globalAlpha = 1; out.imageSmoothingEnabled = false;
       const n = 13, px = (cut.side ? canvas.width - 520 : 520) + dir * k * 120;
-      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(img, -img.width / 2, -{ victor: 10, evenfall: 12, defeater: 17, narendra: 25 }[cut.kind]); out.restore();
+      const act = Acting.acts[cut.kind].specials[SUPERS[cut.kind]];
+      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2 }[cut.kind]][1], 1, act.front);
+      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18 }[cut.kind]); out.restore();
       text(cut.name, canvas.width / 2 + dir * 190 - dir * k * 60, y + 36, 120, c.hot);
     }
     function text(t, x, y, size, color, align) {
       out.font = `700 ${size}px "Pixelify Sans", monospace`; out.textAlign = align || 'center';
       out.lineWidth = size / 4; out.lineJoin = 'round'; out.strokeStyle = '#0c1024';
       out.strokeText(t, x, y); out.fillStyle = color; out.fillText(t, x, y);
+    }
+    // One box for each special: the direction that uses it, and how long until it's ready again.
+    function rest(x, y, k, left, flash, no, c) {
+      const S = 54, sx = x + (no ? Math.sin(no * 1.6) * 5 : 0), m = sx + S / 2, n = y + S / 2, ready = left <= 0;
+      out.fillStyle = no ? '#ff5a4a' : flash ? '#ffffff' : '#0c1024'; out.fillRect(sx, y, S, S);
+      out.fillStyle = '#2c3444'; out.fillRect(sx + 5, y + 5, S - 10, S - 10);
+      const h = Math.round((S - 10) * (1 - Math.max(0, left)));
+      out.fillStyle = ready ? c.base : c.dark; out.fillRect(sx + 5, y + S - 5 - h, S - 10, h);
+      out.fillStyle = ready ? '#ffffff' : '#7c8798';
+      const tri = (dx, dy) => { out.beginPath(); out.moveTo(m + dx * 17, n + dy * 17); out.lineTo(m + dx * 5 - dy * 10, n + dy * 5 + dx * 10); out.lineTo(m + dx * 5 + dy * 10, n + dy * 5 - dx * 10); out.fill(); };
+      if (k === 0) out.fillRect(m - 7, n - 7, 14, 14);
+      if (k === 1) { tri(1, 0); tri(-1, 0); }
+      if (k === 2) { tri(0, -1); out.fillRect(m - 4, n - 6, 8, 20); }
+      if (k === 3) { tri(0, 1); out.fillRect(m - 4, n - 14, 8, 20); }
+      if (k === 4) { out.beginPath(); out.moveTo(m - 13, n - 14); out.lineTo(m + 13, n - 14); out.lineTo(m + 13, n + 2); out.lineTo(m, n + 16); out.lineTo(m - 13, n + 2); out.fill(); }
     }
     function hud(s) {
       const BW = 860, BH = 44, Y = 34, box = (x, y, w, h, color) => { out.fillStyle = color; out.fillRect(x, y, w, h); };
@@ -659,6 +607,7 @@
           box(px, ey, ew, 32, '#0c1024'); box(px + 6, ey + 6, ew - 12, 20, '#2c3444');
           box(i ? px + ew - 6 - w : px + 6, ey + 6, w, 20, full ? (frame % 20 < 10 ? '#ffffff' : c.hot) : fill >= 1 ? c.light : c.base);
         }
+        rests[i].forEach((r, k) => rest(i ? canvas.width - 40 - 656 - 54 - k * 62 : 40 + 656 + k * 62, ey - 11, k, p['cool' + k] / r.full, r.flash, denied[i] && denied[i].slot === k ? denied[i].life : 0, c));
         if (full) text('Super ready', i ? canvas.width - 40 : 40, ey - 14, 36, c.hot, side);
         if (combo[i]) { text(combo[i].n + ' hits', edge, 290, 84 + combo[i].pop * 6, c.hot, side); }
         if (said[i]) { out.globalAlpha = Math.min(1, said[i].life / 14); text(said[i].name, edge, 346, 40, '#ffffff', side); out.globalAlpha = 1; }

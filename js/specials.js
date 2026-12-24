@@ -4,6 +4,7 @@
 // once per step with c.t = steps since it started. Like sim.js, this file must stay exact:
 // whole numbers only, no Math.random(), no clock.
 //
+// cool: how long until this button works again, counted from the press. follow: a second press, so it doesn't rest.
 // total: how long the move lasts. safe: when nothing can hit you. armor: when hits don't stop you.
 // hits: windows that can hit. at [from, to]; box [back, front, low, high] in map pixels from your feet,
 // where front is the way you face. every: hits again and again. drag: carries the enemy along.
@@ -30,12 +31,12 @@
     const SPECIALS = {
       // ---------------------------------------------------------------- Victor
       clone: {
-        name: 'Shadow clone', total: 20,
+        name: 'Shadow clone', total: 20, cool: 600,
         pick: (c) => (mine(c, 'clone').length ? 'swap' : 'clone'),
         run(c) { if (c.t === 7) { c.spawn('clone', c.p.x, c.p.y - 17 * ONE, { face: c.p.face }); c.fx('smoke'); } },
       },
       swap: {
-        name: 'Shadow swap', total: 13, safe: [2, 9], free: 1,
+        name: 'Shadow swap', total: 13, safe: [2, 9], free: 1, follow: 1,
         run(c) {
           const o = mine(c, 'clone')[0], p = c.p;
           c.hang();
@@ -48,7 +49,7 @@
         },
       },
       cut: {
-        name: 'Silent cut', total: 40, safe: [9, 15],
+        name: 'Silent cut', total: 40, cool: 270, safe: [9, 15],
         run(c) {
           const { p, t, foe } = c, start = p.stage ? 3 : 9;
           c.hang(); p.vy = 0;
@@ -76,7 +77,7 @@
         },
       },
       cyclone: {
-        name: 'Bamboo cyclone', total: 44, safe: [1, 6], rises: 1,
+        name: 'Bamboo cyclone', total: 44, cool: 240, safe: [1, 6], rises: 1,
         hits: [
           { at: [6, 24], every: 4, box: [-30, 30, -6, 46], damage: 17, stun: 18, drag: 1, multi: 1 },
           { at: [27, 30], box: [-34, 38, -8, 52], damage: 52, stun: 40, push: [2.6, 5.8], out: 1 },
@@ -87,7 +88,7 @@
         },
       },
       still: {
-        name: 'Still water', total: 38, counter: [3, 25],
+        name: 'Still water', total: 38, cool: 270, counter: [3, 25],
         run(c) { if (c.t === 3) c.fx('stance'); },
         countered(c) {
           const { p, foe } = c;
@@ -105,7 +106,7 @@
         run(c) { if (c.t < 12) { c.hang(); c.p.vy = 0; } if (c.t === 6) c.fx('slash', { at: c.foe, big: 1, n: 2 }); },
       },
       meteor: {
-        name: 'Meteor belly', total: 100,
+        name: 'Meteor belly', total: 100, cool: 270,
         hits: [
           { stage: 0, at: [9, 99], box: [-22, 22, -12, 32], damage: 62, stun: 44, push: [0.6, -8.5], bounce: 1, out: 1 },
           { stage: 1, at: [1, 5], box: [-68, 68, -2, 22], damage: 58, stun: 34, push: [1.6, 5.6], out: 1, breaks: 1 },
@@ -120,7 +121,7 @@
         },
       },
       kunai: {
-        name: 'Tag kunai', total: 22,
+        name: 'Tag kunai', total: 22, cool: 330,
         pick: (c) => (mine(c, 'kunai').length ? 'snap' : 'kunai'),
         run(c) {
           if (c.t !== 8) return;
@@ -130,7 +131,7 @@
         },
       },
       snap: {
-        name: 'Detonate', total: 16, free: 1,
+        name: 'Detonate', total: 16, free: 1, follow: 1,
         run(c) {
           if (c.t !== 5) return;
           for (const o of mine(c, 'kunai')) { o.life = o.age + 1; }
@@ -174,7 +175,7 @@
 
       // ---------------------------------------------------------------- Evenfall
       moon: {
-        name: 'Moon orb', total: 200,
+        name: 'Moon orb', total: 200, cool: 240,
         pick: (c) => (mine(c, 'moon').length ? null : 'moon'),
         run(c) {
           const { p, t } = c;
@@ -196,7 +197,7 @@
         },
       },
       feathers: {
-        name: 'Razor feathers', total: 26,
+        name: 'Razor feathers', total: 26, cool: 330,
         run(c) {
           c.hover();
           if (c.t !== 8) return;
@@ -207,7 +208,7 @@
         },
       },
       gale: {
-        name: 'Updraft', total: 24, rises: 1,
+        name: 'Updraft', total: 24, cool: 330, rises: 1,
         run(c) {
           const { p } = c;
           if (c.t !== 6) return;
@@ -216,14 +217,14 @@
         },
       },
       rune: {
-        name: 'Rune mine', total: 21,
+        name: 'Rune mine', total: 21, cool: 240,
         run(c) {
           c.hover();
           if (c.t === 9) { c.spawn('rune', inside(c.p.x + c.p.face * 22 * ONE), c.p.ground ? c.p.y - 10 * ONE : mid(c.p), {}); c.fx('cast'); }
         },
       },
       warp: {
-        name: 'Owl warp', total: 20, safe: [3, 13],
+        name: 'Owl warp', total: 20, cool: 390, safe: [3, 13],
         run(c) {
           const { p, foe } = c;
           c.hang(); p.vx = 0; p.vy = 0;
@@ -231,7 +232,9 @@
           c.fx('feathers');
           const runes = mine(c, 'rune').filter((o) => o.age > 30).sort((a, b) => Math.abs(a.x - foe.x) + Math.abs(a.y - foe.y) - Math.abs(b.x - foe.x) - Math.abs(b.y - foe.y) || b.age - a.age);
           if (runes.length) {
+            // Both ends blow up: the mine you go to, and the spot you left.
             const o = runes[0];
+            boom(c, p.x, mid(p), { damage: 56, w: 28, h: 28, tint: 1 });
             p.x = o.x; p.y = Math.min(o.y + 12 * ONE, MAP.ground * ONE); o.burst = 1;
           } else {
             const up = c.input & IN.JUMP ? -1 : c.input & IN.DOWN ? 1 : 0;
@@ -253,7 +256,7 @@
 
       // ---------------------------------------------------------------- Dung Defeater
       ball: {
-        name: 'Dung ball', total: 24, armorHold: 1,
+        name: 'Dung ball', total: 24, cool: 150, armorHold: 1,
         pick: (c) => (c.p.ball ? 'ball' : 'scoop'),
         run(c) {
           const { p, t } = c;
@@ -270,11 +273,11 @@
         },
       },
       scoop: {
-        name: 'New dung ball', total: 28, free: 1,
+        name: 'New dung ball', total: 28, cool: 60, free: 1,
         run(c) { if (c.t === 22) { for (const o of mine(c, 'dung')) o.burst = 1; c.p.ball = 1; c.fx('grow'); } },
       },
       roller: {
-        name: 'Dung roller', total: 62, armor: [5, 48],
+        name: 'Dung roller', total: 62, cool: 300, armor: [5, 48],
         pick: (c) => (c.p.ball ? 'roller' : 'hornrush'),
         hits: [
           { at: [9, 45], every: 7, box: [-14, 28, -4, 40], damage: 19, stun: 20, drag: 1, multi: 1 },
@@ -294,12 +297,12 @@
         },
       },
       hornrush: {
-        name: 'Horn rush', total: 40, armor: [4, 20],
+        name: 'Horn rush', total: 40, cool: 240, armor: [4, 20],
         hits: [{ at: [8, 20], box: [-8, 38, 2, 40], damage: 88, stun: 40, push: [5.4, 4.2], splat: 1, breaks: 1 }],
         run(c) { if (c.t === 7) c.fx('dash', { dir: c.p.face }); if (c.t >= 7 && c.t < 20) c.p.vx = c.p.face * px(6.4); },
       },
       geyser: {
-        name: 'Horn geyser', total: 42, armor: [2, 11], rises: 1,
+        name: 'Horn geyser', total: 42, cool: 270, armor: [2, 11], rises: 1,
         hits: [{ at: [8, 14], box: [-10, 38, 4, 74], damage: 78, stun: 44, push: [0.5, 7.8], breaks: 1 }],
         run(c) {
           const { p } = c;
@@ -310,7 +313,7 @@
         },
       },
       quake: {
-        name: 'Quake', total: 44, armor: [6, 14],
+        name: 'Quake', total: 44, cool: 330, armor: [6, 14],
         run(c) {
           if (c.t !== 14) return;
           c.fx('crater');
@@ -318,7 +321,7 @@
         },
       },
       crash: {
-        name: 'Boulder crash', total: 100, armor: [8, 60],
+        name: 'Boulder crash', total: 100, cool: 330, armor: [8, 60],
         hits: [{ stage: 0, at: [8, 99], box: [-20, 24, -16, 30], damage: 70, stun: 44, push: [1, -8.5], bounce: 1, out: 1, breaks: 1 }],
         run(c) {
           const { p, t } = c;
@@ -333,7 +336,7 @@
         },
       },
       shell: {
-        name: 'Jade shell', total: 56, absorb: [3, 34],
+        name: 'Jade shell', total: 56, cool: 330, absorb: [3, 34],
         run(c) {
           if (c.t === 1) c.p.stored = 0;
           c.p.vx = toward(c.p.vx, 0, px(0.5));
@@ -356,7 +359,7 @@
 
       // ---------------------------------------------------------------- Narendra
       ballista: {
-        name: 'Ballista', total: 24, free: 1,
+        name: 'Ballista', total: 24, cool: 70, free: 1,
         pick: (c) => (c.p.silk >= 2 ? 'ballista' : null),
         run(c) {
           const { p, t } = c;
@@ -374,13 +377,14 @@
           if (t !== 7) return;
           const big = p.charge >= 30, [ax, ay] = AIM[p.aim], v = px(big ? 14 : 9.6);
           p.silk -= 2;
-          c.spawn(big ? 'spear' : 'bolt', p.x + p.face * 12 * ONE, mid(p) - 3 * ONE, { vx: p.face * div(ax * v, 256), vy: div(ay * v, 256) });
+          // It leaves from the end of the ballista, which he turns toward where he aims.
+          c.spawn(big ? 'spear' : 'bolt', p.x + p.face * 20 * ax, mid(p) - 2 * ONE + 20 * ay, { vx: p.face * div(ax * v, 256), vy: div(ay * v, 256) });
           if (big) p.vx = -p.face * px(3.4);
           c.fx('cast', { big: big ? 1 : 0 });
         },
       },
       line: {
-        name: 'Silk line', total: 70,
+        name: 'Silk line', total: 70, cool: 180,
         run(c) {
           const { p, t, foe } = c;
           c.hang();
@@ -400,7 +404,7 @@
         },
       },
       lift: {
-        name: 'Silk lift', total: 36, rises: 1, safe: [2, 6],
+        name: 'Silk lift', total: 36, cool: 200, rises: 1, safe: [2, 6],
         hits: [
           { at: [6, 20], every: 5, box: [-26, 26, -6, 34], damage: 20, stun: 18, drag: 1, multi: 1 },
           { at: [22, 25], box: [-28, 30, -6, 44], damage: 58, stun: 40, push: [0.8, 5] },
@@ -428,7 +432,7 @@
         },
       },
       web: {
-        name: 'Web', total: 22,
+        name: 'Web', total: 22, cool: 180,
         pick: (c) => (c.p.silk >= 2 ? 'web' : null),
         run(c) {
           const { p } = c;
@@ -439,7 +443,7 @@
         },
       },
       nest: {
-        name: 'Ballista nest', total: 26,
+        name: 'Ballista nest', total: 26, cool: 480,
         pick: (c) => (c.p.silk >= 4 ? 'nest' : null),
         run(c) {
           const { p } = c;
@@ -517,7 +521,7 @@
         onEnd(k) { boom(k, k.o.x, k.o.y, { damage: 68, w: 28, h: 28, tint: 1 }); },
       },
       feather: {
-        w: 6, h: 4, life: 120, most: 10, clash: 1, hit: { damage: 17, stun: 20, push: [1, 2.6], multi: 1 },
+        w: 6, h: 4, life: 120, most: 10, clash: 1, hit: { damage: 14, stun: 20, push: [1, 2.6], multi: 1 },
         step(k) {
           const { o, foe } = k, wait = 34 + o.slot * 4;
           if (o.age < 22) { o.vx -= div(o.vx, 9); o.vy -= div(o.vy, 9); }
@@ -591,6 +595,9 @@
           const { o, me, foe } = k;
           if (k.over(me) && !me.ground) { me.airJumps = Math.max(me.airJumps, 1); me.airUsed = 0; } // his own webs are footholds
           if (!k.live || !k.over(foe) || k.safe(foe)) return;
+          // Slammed in hard enough to stick to a wall: the web wraps them up instead.
+          if (foe.stun && foe.splat && foe.health > 0) { k.wrap(); o.life = o.age; return; }
+          if (foe.cocoon) return;
           foe.vx = clamp(foe.vx, -px(0.45), px(0.45)); foe.vy = clamp(foe.vy, -px(0.6), px(0.4));
           foe.fast = 0; foe.rising = 0;
           if (++o.held > 75) o.life = o.age;

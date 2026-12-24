@@ -47,7 +47,7 @@
       '5 feathers stop in the air, then all dart at them',
       'a tornado that lifts you and traps them',
       'a mine that launches whoever touches it, up to 3, on the ground or in the air',
-      'warp to your nearest mine to them and set it off. With no mine, blink the way you hold',
+      'warp to the mine nearest them. It blows up, and so does the spot you left. With no mine, blink the way you hold',
       'night falls: every mine goes off and moonbeams hunt them while you keep fighting',
     ],
     defeater: [
@@ -62,7 +62,7 @@
       'tap for a quick bolt. Hold to aim up or down; fully charged it pierces and pins them to the wall. 1 silk',
       'reel them in, or pull yourself to a wall or web',
       'spin up on a thread. Press again to drill back down',
-      'a sticky web, on the ground or in the air. It also gives you your jumps back. 1 silk',
+      'a sticky web, on the ground or in the air. Slam them into it and it wraps them up. It also gives you your jumps back. 1 silk',
       'a small ballista that shoots by itself. 2 silk',
       'a beam across the whole field that pins them to the wall',
     ],

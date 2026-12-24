@@ -16,7 +16,7 @@
 
   const FIGHTERS = {
     victor: {
-      name: 'Victor', speed: 100, power: 110, reach: 3, health: 1050,
+      name: 'Victor', speed: 100, power: 118, reach: 3, health: 1120,
       w: 28, h: 35, run: px(2.9), groundAccel: px(0.42), airAccel: px(0.26),
       gravity: px(0.305), jump: px(6.7), airJump: px(6.1), airJumps: 1, maxFall: px(6),
       rollSpeed: px(4.4), rollFrames: 26, rollSafe: 16, rollRest: 10, glide: 0,
@@ -28,13 +28,13 @@
       rollSpeed: px(4.2), rollFrames: 20, rollSafe: 11, rollRest: 12, glide: px(0.9),
     },
     defeater: {
-      name: 'Dung Defeater', speed: 125, power: 135, reach: 3, health: 1150,
+      name: 'Dung Defeater', speed: 125, power: 116, reach: 3, health: 1100,
       w: 28, h: 32, run: px(2.1), groundAccel: px(0.28), airAccel: px(0.18),
       gravity: px(0.36), jump: px(7.25), airJump: px(6.3), airJumps: 1, maxFall: px(7.5),
       rollSpeed: px(3.1), rollFrames: 32, rollSafe: 21, rollRest: 14, glide: 0,
     },
     narendra: {
-      name: 'Narendra', speed: 90, power: 104, reach: 5, health: 980,
+      name: 'Narendra', speed: 90, power: 122, reach: 5, health: 1060,
       w: 28, h: 20, run: px(3.1), groundAccel: px(0.55), airAccel: px(0.24),
       gravity: px(0.32), jump: px(6.9), airJump: px(6), airJumps: 1, maxFall: px(6.5),
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
@@ -93,6 +93,8 @@
   const UP_WINDOW = 4; // jump and attack this close together is an up attack from the ground
   const JUST_UP = 1024; // jump was pressed a moment ago, in p.wantIn
   const AIR_LIGHTS = 5; // per jump
+  // Slammed into a web, you're wrapped up this long. Every button you press takes MASH off it.
+  const COCOON = 170, MASH = 10;
   const WALL_PUSH = px(3.7), WALL_JUMP = px(6.2), WALL_SLIDE = px(1.4);
   const FRICTION = px(0.38), FAST_FALL = px(8.5);
   const BALL_R = 9;
@@ -124,9 +126,10 @@
       stun: 0, hitWait: 0, dodgeWait: 0, hits: 0, dodges: 0, prev: 0,
       health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, wantIn: 0, airHits: 0, used: 0, linked: 0, leftY: 0, leftFrom: 0, leftFor: 0,
       block: 0, guard: GUARD, guardWait: 0, charge: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
+      cool0: 0, cool1: 0, cool2: 0, cool3: 0, cool4: 0, // steps until each special is ready again
       energy: 0, silk: SILK, ball: 1, hover: HOVER, // what the specials use up
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
-      wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, // what being hit does
+      wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
     };
   }
   // options.practice: no rounds, and health comes back. options.ball: the practice ball.
@@ -156,7 +159,7 @@
     const say = (type, more) => events.push(Object.assign({ type, player: i, kind: p.kind, x: p.x, y: p.y, dir: p.face }, more));
     const hit = input & ~p.prev;
     p.prev = input;
-    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor']) if (p[t]) p[t]--;
+    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0;
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
@@ -167,7 +170,14 @@
     if (p.guardWait) p.guardWait--;
     else if (p.guard < GUARD) { p.guard++; p.guardWait = GUARD_REFILL; }
 
-    if (p.stun) {
+    if (p.cocoon) {
+      // Wrapped in silk. Mash anything to get out.
+      p.cocoon = Math.max(0, p.cocoon - 1 - (hit ? MASH : 0));
+      p.vx = 0; p.vy = 0; p.hang = 1; p.buffer = 0; p.wantFor = 0;
+      p.stun = p.cocoon ? p.cocoon + 1 : 0;
+      if (hit) say('mash');
+      if (!p.cocoon) { p.combo = 0; p.wear = 0; p.launched = 0; p.mercy = 24; p.hang = 0; p.vy = -px(3); p.ground = 0; p.coyote = 0; say('free'); }
+    } else if (p.stun) {
       p.stun--;
       p.buffer = 0;
       if (p.pinned) { p.pinned--; p.vx = 0; p.vy = 0; p.hang = 1; }
@@ -333,11 +343,15 @@
     if (SPECIALS[name].pick) name = SPECIALS[name].pick(c);
     if (!name) { say('empty'); return; }
     const m = SPECIALS[name];
+    // Each special rests after use. Follow-ups, like swapping with a clone, are part of the first press.
+    const rests = want !== M.SUPER && !m.follow;
+    if (rests && p['cool' + slot]) { say('cooling', { slot }); return; }
     if (want === M.SUPER) p.energy -= ENERGY;
     else if (!p.ground && !m.free) { // each special once per jump
       if ((p.airUsed >> slot) & 1) return;
       p.airUsed |= 1 << slot;
     }
+    if (rests) p['cool' + slot] = m.cool;
     if (m.rises && p.upFor && p.airJumped) p.airJumps++; // the jump you pressed for this doesn't count
     p.buffer = 0; p.airJumped = 0;
     if (dir) p.face = dir;
@@ -478,6 +492,11 @@
         over: (p) => overlaps(o, body(p)),
         touches: (box) => meets(box, body(foe)),
         spawn: (type, x, y, more) => addThing(s, o.owner, type, x, y, more || {}),
+        // Wraps the enemy up in this web.
+        wrap() {
+          Object.assign(foe, { cocoon: COCOON, stun: COCOON + 1, splat: 0, bounce: 0, pinned: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, x: o.x, y: Math.min(o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1), MAP.ground * ONE) });
+          events.push({ type: 'cocoon', player: 1 - o.owner, x: foe.x, y: o.y, dir: foe.face });
+        },
         fx: (fx, more) => events.push(Object.assign({ type: 'fx', fx, player: o.owner, kind: me.kind, x: o.x, y: o.y, dir: o.vx < 0 ? -1 : 1, thing: o.type }, more)),
         hurt: (m, dir) => (live && canHit(foe) ? land(s, events, { by: o.owner, m, id: 0, thing: o.type, face: dir, src: o, x: o.x, y: o.y }) : null),
       };
@@ -622,7 +641,7 @@
     if (q.kind === 'defeater' && q.ball && (m.breaks || m.grabs)) dropBall(s, 1 - i, face * px(1.5), -px(4), 0);
     q.stun = broke ? 42 : Math.max(8, m.stun - Math.max(0, q.wear - 7) * 2);
     q.move = 0; q.roll = 0; q.lag = 0; q.block = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.hidden = 0; q.charge = 0; q.airUsed = 0; q.face = -face;
-    q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = m.splat | 0;
+    q.cocoon = 0; q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = m.splat | 0;
     if (m.drag) {
       q.vx = src.vx; q.vy = src.ground || thing ? -px(1.4) : src.vy - px(0.3);
     } else if (m.hold) {
@@ -783,6 +802,6 @@
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
