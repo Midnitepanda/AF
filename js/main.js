@@ -108,12 +108,13 @@
   const $ = (id) => document.getElementById(id), practice = () => mode !== 'two' && mode !== 'bot', lone = () => !!fight || mode !== 'two', watching = () => !!fight && fight.me < 0;
 
   // lone: only one person plays here, so all keys and controllers are theirs
-  const botName = () => `${Bot.LEVELS[Math.max(0, foe)].name} bot`;
+  let quest = null, journey = null; // quest: the campaign level being played, see js/campaign.js. It counts as a fight against a bot
+  const botName = () => (quest ? quest.name : `${Bot.LEVELS[Math.max(0, foe)].name} bot`);
   // map: stay on this one. Otherwise a random map is a new one every time.
   function reset(map = rules.map) {
     if (fight) return;
-    state = Sim.create(kinds, { practice: practice(), rules: practice() ? { map } : { ...rules, map }, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
-    bot = mode === 'bot' ? Bot.create({ level: foe }) : null;
+    state = quest ? quest.create() : Sim.create(kinds, { practice: practice(), rules: practice() ? { map } : { ...rules, map }, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
+    bot = mode !== 'bot' ? null : quest ? quest.brain() : Bot.create({ level: foe });
     if (view) view.clear();
     dress();
   }
@@ -216,7 +217,7 @@
   function labels() {
     const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? Math.max(0, fight.me) : 0, name = (i) => worn[1][i] || `Player ${i + 1}`;
     $('toPractice').hidden = !alone; $('reset').hidden = far;
-    $('back').firstChild.data = watching() ? 'Leave' : far ? 'Leave match' : 'Main menu';
+    $('back').firstChild.data = watching() ? 'Leave' : far ? 'Leave match' : quest ? 'World map' : 'Main menu';
     $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
     $('who1').textContent = `${watching() ? name(0) : far || bot ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
     $('who2').textContent = `${far ? name(1 - mine) : alone ? 'Dummy' : bot ? botName() : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
@@ -248,6 +249,36 @@
     const all = Object.keys(FIGHTERS), both = how === 'bot' ? [kinds[0], all[Math.floor(Math.random() * all.length)]] : kinds; // a bot starts as someone random, and you can change that
     select.open({ names: how === 'two' ? ['Player 1', 'Player 2'] : how === 'bot' ? [menu.name || 'You', botName()] : ['Player 1'], kinds: both, solo: how === 'bot', back: () => screen('setup'), done(picked) { picked.forEach((id, i) => setFighter(i, id)); start(how); } });
   }
+  // ---- The campaign ----
+  function embark(n) {
+    quest = null; mode = 'bot';
+    const next = Campaign.play(journey.save, n);
+    setFighter(0, journey.save.kind); setFighter(1, next.boss ? next.level.or : next.kind);
+    quest = next;
+    quest.name = quest.boss ? Boss.LIST.find((b) => b.id === quest.boss).name : 'Enemy';
+    start('bot');
+  }
+  function toMap() { quest = null; playing = false; $('over').hidden = true; journey.back(); }
+  function questOver() {
+    const more = quest.next(state);
+    if (more) { // the second enemy walks in
+      kinds[1] = quest.kind; help(1); wardrobe();
+      state = more; prev = structuredClone(state); bot = quest.brain(); view.clear(); dress(); labels();
+      return;
+    }
+    const won = state.winner === 0, text = won ? journey.won(quest.n) : journey.lost(quest.n);
+    over(won ? `${quest.level.name}: won!` : 'You were knocked out');
+    $('again').textContent = won ? 'Continue' : 'Try again'; $('settings').textContent = 'World map'; $('settings').hidden = won;
+    $('overText').textContent = text; $('overText').hidden = !text; ending.first();
+  }
+  // Keys in the campaign's screens
+  const WAY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'yes', Space: 'yes' };
+  addEventListener('keydown', (e) => {
+    if (menu.where !== 'campaign' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
+    const what = WAY[e.code] || (options.keys[e.code] && options.keys[e.code][1] === IN.LIGHT ? 'yes' : '');
+    if (!what || (what === 'yes' && (e.repeat || e.target.closest('button')))) return;
+    e.preventDefault(); journey.press(what);
+  });
   // Online, everyone chooses on their own computer. Choosing also means you're ready.
   function pick(kind, foe) {
     screen('select');
@@ -338,6 +369,7 @@
     const bits = { up: IN.JUMP, down: IN.DOWN, left: IN.LEFT, right: IN.RIGHT, yes: IN.LIGHT };
     for (const what of p.menu) {
       const way = ['up', 'down', 'left', 'right'].includes(what);
+      if (menu.where === 'campaign') { journey.press(what); if (menu.where !== 'campaign') break; continue; }
       if (menu.where === 'select') { if (i >= 0) select.press(i, what); if (menu.where !== 'select') break; continue; }
       if (menu.where && menu.where !== 'home' && !cursor.at) { cursor.open($('home')); if (way || what === 'yes') continue; } // a link or the mouse opened this screen: first show where you are
       if (menu.where === 'home') menu.press(what === 'start' ? 'yes' : what);
@@ -369,22 +401,24 @@
   function over(title) {
     endedAt = performance.now(); playing = false; held.clear(); $('cards').hidden = $('wait').hidden = true;
     $('overTitle').textContent = title; $('over').hidden = false; $('overText').hidden = true;
-    $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to room' : 'Settings';
+    $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to room' : 'Settings'; $('settings').hidden = false;
     ending.first(); Effects.play('victory');
   }
   function home() {
     if (fight) stop();
+    quest = null;
     online.leave(); dev.close();
     help(0); help(1); $('how1').hidden = $('who2').hidden = false;
     screen('home');
     if (options.values.full === 1) full(false);
   }
   // Esc and the Back button: from the fighter screen to where you came from, from everywhere else to the main menu
-  function leave() { if (menu.where === 'select') select.back(); else home(); }
+  function leave() { if (menu.where === 'select') select.back(); else if (menu.where === 'campaign') journey.press('no'); else home(); }
   // One of the five buttons in the main menu, or 'home' to go back
   function go(name) {
     if (options.values.full === 2) full(true);
     if (name === 'home') home();
+    else if (name === 'campaign') journey.open();
     else if (name === 'local') { mode = 'two'; settings(); wardrobe(); screen('setup'); }
     else if (name === 'online') { settings('onRules', online.rules); screen('online'); online.open(); }
     else if (name === 'options') { $('options').append($('optAll')); screen('options'); options.draw(); }
@@ -539,7 +573,7 @@
   const pause = Pause.create({
     cursor,
     answers() { const i = mode === 'two' && state.paused ? state.paused - 1 : 0; return hands[i] ? Pad.answers(hands[i]) : [keyOf(i, 'light'), keyOf(i, 'heavy')]; },
-    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else if (watching()) $('watchStop').click(); else home(); },
+    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else if (watching()) $('watchStop').click(); else if (quest) toMap(); else home(); },
     watching,
     page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
   });
@@ -570,6 +604,10 @@
     menu, coat: (i, both) => (i ? coats(both)[1] : menu.worn[both[0]]), wear(i, kind, n) { if (i) second[kind] = n; else menu.wear(kind, n); },
     get keys() { return options.keys; }, answer: (i, n) => (hands[i] ? Pad.answers(hands[i])[n] : keyOf(i, ['light', 'heavy'][n])), using: (i) => using(i, null), still: () => !options.values.moving, play: Effects.play,
   });
+  journey = Journey.create({
+    menu, make, picture, home, show: () => screen('campaign'), fight: embark, still: () => !options.values.moving,
+    choose(kind, done) { mode = 'alone'; screen('select'); select.open({ names: [menu.name || 'You'], kinds: [kind], back: () => done(''), done: ([id]) => done(id) }); },
+  });
   online = Online.create({
     SETTINGS, rules, begin, stop, waiting, about, pick, cleanName: menu.cleanName,
     skin: (kind) => menu.worn[kind], full: () => battle(true), get name() { return menu.name; },
@@ -580,8 +618,8 @@
   const click = (id, does) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); does(e.currentTarget); });
   click('go', () => choose(foe < 0 ? 'two' : 'bot'));
   click('alone', () => choose('alone'));
-  click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start(mode); });
-  click('settings', () => { if (fight) { stop(); online.open(); } else go('local'); });
+  click('again', (b) => { if (quest && b.textContent === 'Continue') { quest = null; journey.after(); } else if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start(mode); });
+  click('settings', () => { if (quest) toMap(); else if (fight) { stop(); online.open(); } else go('local'); });
   click('leave', home); click('toHome', leave); click('stay', home);
   click('normal', () => { Object.assign(rules, RULES); remember(); settings(); });
   click('hold', () => pressPause());
@@ -601,7 +639,7 @@
       if (menu.where === 'select') Music.play('select', select.set ? 0.45 : 1); // quieter once everyone here has chosen
       else Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
-      if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (!fight) { owed = 0; return; } }
+      if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (menu.where === 'campaign') journey.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
       if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);
@@ -609,11 +647,13 @@
         owed -= pace;
         if (!playing) continue;
         if (fight) { step(); continue; }
+        if (quest) quest.step(state);
         prev = structuredClone(state);
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
         if (state.paused || state.back) continue;
         view.react(events, state); view.tick(state); Effects.react(events, state); Effects.tick(state);
+        if (state.phase === 3 && quest) { questOver(); continue; }
         if (state.phase === 3) {
           over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
           if (bot) { $('overText').textContent = state.winner ? `The ${botName().toLowerCase()} won.` : `You beat the ${botName().toLowerCase()}!`; $('overText').hidden = false; }

@@ -8,6 +8,7 @@
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
   const HINTS = {
+    campaign: 'Follow the letters from Sunrise Meadow to the Moonlit Castle.',
     local: 'Fight a friend on this computer, fight a bot, or practice alone.',
     online: 'Fight friends on other computers. With three or more, play a tournament.',
     options: 'Change music, sounds, keys, controllers and more.',
@@ -17,7 +18,7 @@
     setup: 'Choose the rules, then start. After that you pick the fighters.',
     bye: '',
   };
-  const TITLES = { home: 'Main menu', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', bye: 'Goodbye' };
+  const TITLES = { home: 'Main menu', campaign: 'Campaign', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', bye: 'Goodbye' };
   const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* not allowed here */ } };
   const load = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
   // A name is only ever shown as text. This keeps it short and on one line.
@@ -162,7 +163,7 @@
       $('home').hidden = !name; $('arena').hidden = !!name;
       if (!name) return;
       $('where').textContent = TITLES[name];
-      for (const id of ['mainMenu', 'setup', 'select', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
+      for (const id of ['mainMenu', 'campaign', 'setup', 'select', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
       $('toHome').hidden = name === 'home'; hint(name);
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
