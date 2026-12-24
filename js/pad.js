@@ -93,7 +93,7 @@
           const cost = ahead + beside * 2 + (across ? 0 : Math.abs(r.left - a.left) * 0.05);
           if (cost < least) { least = cost; best = b; }
         }
-        if (best) aim(best);
+        if (best) { aim(best); if (root.Effects) root.Effects.play('menu-move', 0.8); }
       },
       press() { const b = here(); if (b) { b.click(); if (inside) here(); } },
     };

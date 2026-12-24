@@ -1,4 +1,4 @@
-// What you can change under Options: keys, controller buttons, screen shake, soft light, the moving forest and full screen.
+// What you can change under Options: music, sound effects, keys, controller buttons, screen shake, soft light, the moving forest and full screen.
 (function (root) {
   'use strict';
   const { IN, PAUSE } = root.Sim, { NAMES } = root.Pad;
@@ -14,7 +14,10 @@
   const ALSO = { Space: [0, IN.JUMP], Numpad0: [1, IN.ROLL], Numpad1: [1, IN.LIGHT], Numpad2: [1, IN.HEAVY], Numpad3: [1, IN.BLOCK], Numpad5: [1, IN.SPECIAL] };
   const SIGNS = { Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Slash: '/', Period: '.', Comma: ',', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl' };
   const sign = (code) => SIGNS[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+  const LOUD = [[1, 'Full'], [0.6, 'Medium'], [0.3, 'Low'], [0, 'Off']];
   const LIST = [
+    ['music', 'Music', LOUD],
+    ['sounds', 'Sound effects', LOUD],
     ['shake', 'Screen shake', [[1, 'Full'], [0.5, 'Half'], [0, 'Off']]],
     ['light', 'Soft light', [[1, 'On'], [0, 'Off']]],
     ['moving', 'Moving forest', [[1, 'On'], [0, 'Off']]],
@@ -24,7 +27,7 @@
   // game: make, choices, save, load from the page, and changed() for whenever something is different.
   function create(game) {
     const $ = (id) => document.getElementById(id), { make } = game;
-    const values = { shake: 1, light: 1, full: 1, moving: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1 }, keys = NORMAL.map((k) => ({ ...k })), pad = { ...PAD };
+    const values = { music: 0.6, sounds: 1, shake: 1, light: 1, full: 1, moving: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1 }, keys = NORMAL.map((k) => ({ ...k })), pad = { ...PAD };
     let map = {}, buttons = {}, shape = 'xbox', asking = null; // asking: [player, action, button] while it waits for a key. For a controller, the player is 'pad'
     try {
       const old = JSON.parse(game.load('law-options')) || {};
@@ -84,7 +87,7 @@
       }
       draw();
     }, true);
-    $('optNormal').addEventListener('click', () => { keys.forEach((mine, i) => Object.assign(mine, NORMAL[i])); Object.assign(pad, PAD); Object.assign(values, { shake: 1, light: 1, moving: 1, full: 1 }); changed(); draw(); });
+    $('optNormal').addEventListener('click', () => { keys.forEach((mine, i) => Object.assign(mine, NORMAL[i])); Object.assign(pad, PAD); Object.assign(values, { music: 0.6, sounds: 1, shake: 1, light: 1, moving: 1, full: 1 }); changed(); draw(); });
     build();
     return {
       values, draw, press,
