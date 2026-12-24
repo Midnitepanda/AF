@@ -122,10 +122,10 @@
         const u = (t - reach.start) / Math.max(1, reach.on), show = Math.min(1, t / Math.max(4, reach.start * 0.7)) * Math.max(0, Math.min(1, 1 - (t - reach.start - reach.on - 4) / 9)), go = ease((t - reach.start + 3) / 6), back = u < 0 ? Math.min(1, t / reach.start) : 1;
         if (show > 0) {
           if (id === 'heavy') { const a = 1.5 - go * 2.7 + (1 - back) * 0.4; paw(x + d * (12 + Math.cos(a) * 27), y - 20 + Math.sin(a) * 24, 14, d > 0 ? a - 0.5 : Math.PI - a + 0.5, c, show); }
-          else if (id === 'heavyside' || id === 'airheavyside') { const far = reach.far - 18; paw(x + d * (-22 * back + (far + 22) * go), y - 14 - (1 - go) * 8, 17, flat, c, show, 1); if (go > 0.2 && go < 1) for (const v of [-9, 0, 9]) poly(lit, [[x, y - 14 + v], [x + d * far * go, y - 15 + v], [x + d * far * go, y - 13 + v]], c.hot, 0.6); }
+          else if (id === 'heavyside' || id === 'airheavyside') { const far = reach.far - 16; paw(x + d * (-22 * back + (far + 22) * go), y - 14 - (1 - go) * 8, 15, flat, c, show, 1); if (go > 0.2 && go < 1) for (const v of [-9, 0, 9]) poly(lit, [[x, y - 14 + v], [x + d * far * go, y - 15 + v], [x + d * far * go, y - 13 + v]], c.hot, 0.6); }
           else if (id === 'heavyup' || id === 'airheavyup') paw(x + d * 3, y - 2 + back * 6 - go * 54, 16, -Math.PI / 2, c, show, 1);
           else if (id === 'heavydown') { paw(x + d * 16, y - 52 * (1 - go) - 12, 13, Math.PI / 2, c, show); paw(x + d * 38, y - 64 * (1 - go) - 12, 13, Math.PI / 2, c, show); }
-          else paw(x, y - 34 * (1 - go) + 28 * go, 15, Math.PI / 2, c, show, 1);
+          else paw(x, y - 34 * (1 - go) + 25 * go, 14, Math.PI / 2, c, show, 1);
         }
       }
       if (id === 'swat' && t < 17) { const side = t < 9 ? -d : d, k = ease((t - 6) / 5); paw(p.tx / ONE + side * (t < 9 ? 26 - k * 12 : 6), p.ty / ONE, 11, flat, c, Math.min(1, t / 4) * Math.min(1, (17 - t) / 5)); }
