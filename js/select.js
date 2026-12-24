@@ -4,7 +4,7 @@
 // Everything is drawn on one small picture, in the same big pixels as the menu. The browser makes it bigger.
 (function (root) {
   'use strict';
-  const { FIGHTERS, IN, MOVES, makePlayer } = root.Sim, { Puppet, Acting, Skins, Entrances } = root;
+  const { FIGHTERS, IN, MOVES, makePlayer } = root.Sim, { Puppet, Acting, Skins, Entrances, Profile } = root;
   const $ = (id) => document.getElementById(id);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a', SEAT = ['#df8a2c', '#5fb4f0'], SLANT = 14, PLATE = 13, REST = 170;
   // SEAT: the color of each player. PLATE: the dark part with the name. REST: steps between two shows
@@ -164,13 +164,14 @@
       const s = seats[i], list = Skins.SKINS[s.kind];
       if (s.locked) return;
       const other = seats.length > 1 && seats[1 - i].kind === s.kind ? seats[1 - i].skin : -1;
-      let n = (s.skin + d + list.length) % list.length;
-      if (i && n === other && list.length > 2) n = (n + d + list.length) % list.length;
+      let n = s.skin;
+      do n = (n + d + list.length) % list.length; while (n !== s.skin && (!Profile.owns(s.kind, n) || (i && n === other)));
       game.wear(i, s.kind, n); s.white = 8; dress(); game.play('menu-move', 0.9);
     }
     function lock(i) {
       const s = seats[i];
       if (!s || s.locked) return;
+      if (!Profile.has(s.kind)) { s.white = 4; game.play('menu-move', 0.9, 0.7); return; }
       s.locked = true; s.since = 0; s.white = 14; s.p.move = 0; jolt = game.still() ? 0 : 5; game.play('chosen', 0.9);
       for (const [sound, loud, pitch] of (Entrances[s.kind] || {}).chosen || []) game.play(sound, loud, pitch);
       tell();
@@ -208,10 +209,11 @@
         card.hidden = !s && !foe; card.style.setProperty('--c', SEAT[i]); card.classList.toggle('set', s ? s.locked : !!foe && foe.ready);
         who.textContent = foe ? foe.name : plan.names[i]; skins.hidden = !s;
         if (s) skins.querySelector('span').textContent = Skins.SKINS[s.kind][s.skin].name;
-        does.textContent = foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : plan.solo && i !== turn() ? 'Next' : `Press ${game.answer(plan.solo ? 0 : i, 0)}`;
+        does.textContent = s && !Profile.has(s.kind) ? 'Locked' : foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : plan.solo && i !== turn() ? 'Next' : `Press ${game.answer(plan.solo ? 0 : i, 0)}`;
       });
-      const waits = plan.foe && seats[0].locked;
-      $('hint').textContent = waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
+      const waits = plan.foe && seats[0].locked, shut = seats.find((s) => !Profile.has(s.kind));
+      frames.forEach((f) => { f.name.textContent = FIGHTERS[f.kind].name + (Profile.has(f.kind) ? '' : ' (locked)'); });
+      $('hint').textContent = shut ? `${FIGHTERS[shut.kind].name} is locked. ${Profile.LOCKED[shut.kind]} to unlock them.` : waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
     }
 
     // ---- Keys and controllers ----
@@ -326,6 +328,7 @@
         over.push(() => {
           const away = e && e.gone && e.gone(s.t), pop = s.locked ? Math.max(0, 1 - s.since / 12) * 4 : 0;
           if (e && e.behind) e.behind(T, s.t, s.all);
+          if (!away) Skins.drawMotes(g, s.kind, s.skin, clock, x + dir * s.shift * z, feet - pop);
           if (!away) fighter(g, s.kind, s.doll, x + dir * s.shift * z, feet - pop, { white: Math.max(s.white > 0 ? Math.min(1, s.white / 8) : 0, s.all < 9 ? 1 - s.all / 9 : 0), glow: T.look.hot, z, dir, hop: e && e.ball ? e.ball(s.t) : 0 });
           if (e) e.over(T, s.t, s.all);
           // Sparks, and a burst when they're chosen

@@ -1,9 +1,10 @@
 // What you own on this computer: coins, skins and unlocked fighters. Everything that pays, sells or unlocks goes through here.
 //
-// Profile.earn(coins)            pays coins, for example after a campaign level
+// Profile.earn({ from, won, ... })  pays for a fight and returns { coins, skin }: from is 'bot' (with level 0 to 2), 'online' or 'campaign'
+//                                (with boss: the fighter's id, or ''). skin is the name of a skin the boss dropped, or ''.
 // Profile.unlock('bogwick')      unlocks a fighter for good; true if that is new
 // Profile.give('bogwick', 'id')  gives a skin, for example from a boss; true if that is new
-// Profile.plays('bogwick')       may this fighter be chosen?
+// Profile.has('bogwick')         may this fighter be chosen?
 // Profile.on(() => ...)          hears about every change
 // Coins only ever come from playing.
 (function (root) {
@@ -40,7 +41,12 @@
     return {
       get coins() { return all.coins; },
       get locks() { return locks; },
-      earn(n) { if (!Number.isFinite(n) || n <= 0) return 0; read(); all.coins = Math.min(MOST, all.coins + Math.floor(n)); write(); return Math.floor(n); },
+      earn({ from, won, level, boss }) {
+        const pay = from === 'bot' ? PAY.bot[level] : from === 'campaign' ? PAY[boss ? 'boss' : 'level'] : PAY[from], coins = pay ? pay[won ? 1 : 0] : 0;
+        read(); all.coins = Math.min(MOST, all.coins + coins); write();
+        const drop = won && boss && (Skins.SKINS[boss] || []).find((s) => s.boss);
+        return { coins, skin: drop && this.give(boss, drop.id) ? drop.name : '' };
+      },
       // A skin without a price or a boss belongs to everyone.
       owns(kind, n) { const s = skin(kind, n); return !!s && (!(s.price || s.boss) || all.skins.includes(`${kind}/${s.id}`)); },
       // 'yes', or why not: 'owned', 'coins', 'boss'
@@ -50,11 +56,11 @@
         if (!s || this.owns(kind, n)) return 'owned';
         if (!s.price) return 'boss';
         if (all.coins < s.price) return 'coins';
-        all.coins -= s.price; add(all.skins, `${kind}/${s.id}`);
+        all.coins -= s.price; all.skins.push(`${kind}/${s.id}`); write();
         return 'yes';
       },
       give(kind, id) { read(); return add(all.skins, `${kind}/${id}`); },
-      plays: (kind) => !locks || !Object.hasOwn(LOCKED, kind) || all.fighters.includes(kind),
+      has: (kind) => !locks || !Object.hasOwn(LOCKED, kind) || all.fighters.includes(kind),
       unlock(kind) { read(); return add(all.fighters, kind); },
       on(f) { hears.push(f); },
       again() { read(); hears.forEach((f) => f()); },

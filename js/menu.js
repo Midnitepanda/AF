@@ -3,7 +3,7 @@
 // Everything is measured in big pixels, --p in the page's styles, so the menu looks the same on every screen.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, M, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest } = root;
+  const { ONE, FIGHTERS, M, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest, Profile } = root;
   const $ = (id) => document.getElementById(id);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
@@ -12,12 +12,12 @@
     online: 'Fight friends on other computers. With three or more, play a tournament.',
     options: 'Change music, sounds, keys, controllers and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
-    exit: 'Leave the game.',
+    shop: 'Buy skins with the coins you win. Q and E change the fighter, or L and R on a controller.',
+    locker: 'All your fighters and skins, and how to get the rest. Q and E change the fighter, or L and R on a controller.',
     skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
     setup: 'Choose the rules, then start. After that you pick the fighters.',
-    bye: '',
   };
-  const TITLES = { home: 'Main menu', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', bye: 'Goodbye' };
+  const TITLES = { home: 'Main menu', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', shop: 'Shop', locker: 'Locker' };
   const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* not allowed here */ } };
   const load = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
   // A name is only ever shown as text. This keeps it short and on one line.
@@ -78,10 +78,12 @@
     const css = document.documentElement.style, forest = Forest.create($('forest'));
     let P = 0, where = 'home', still = false;
     const green = { fill: '#214629', top: '#4c8052', low: '#183520' }, bright = { fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' };
-    css.setProperty('--slab', bar(168, 18, 28, green)); css.setProperty('--slab-on', bar(168, 18, 28, bright));
+    css.setProperty('--slab', bar(168, 15, 28, green)); css.setProperty('--slab-on', bar(168, 15, 28, bright));
     css.setProperty('--slim', bar(104, 15, 22, green)); css.setProperty('--slim-on', bar(104, 15, 22, bright));
     const arrow = (color) => picture(7, 9, (x, y) => (x > 6 - Math.abs(y - 4) * 1.5 ? null : color));
     css.setProperty('--arrow', arrow('#f3f1e2')); css.setProperty('--arrow-on', arrow('#df8a2c'));
+    css.setProperty('--coin', picture(9, 9, (x, y) => { const d = Math.hypot(x - 4, y - 4); return d > 4.4 ? null : d > 3.3 ? INK : x === 4 && y > 2 && y < 6 ? '#a86c10' : x + y < 6 ? '#fff0a0' : '#f0b83a'; }));
+    const purse = () => { $('coins').textContent = Profile.coins; }; Profile.on(purse); purse();
     css.setProperty('--crate', box(118, 122, 12, { fill: '#4a3220', top: '#7a5835', low: '#38251a' }));
 
     function size() {
@@ -92,14 +94,14 @@
       $('skinView').width = 102 * P; $('skinView').height = 76 * P;
     }
 
-    // ---- The five buttons ----
+    // ---- The big buttons ----
     const hint = (id) => { $('hint').textContent = HINTS[id] || ''; };
     const buttons = list($('buttons'), (b) => hint(b.dataset.go));
     $('buttons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { b.blur(); game.go(b.dataset.go); } });
 
     // ---- Skins ----
     const worn = Object.fromEntries(KINDS.map((k) => [k, 0]));
-    try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Skins.has(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
+    try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Profile.owns(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
     let kind = KINDS.includes(load('law-shown')) ? load('law-shown') : 'victor', doll = null, actor = Acting.create(), p = null, clock = 0;
     const boulder = new Image(); boulder.src = 'assets/boulder.png';
     function wear(k, n) {
@@ -110,10 +112,11 @@
     function tell() {
       const list = Skins.SKINS[kind];
       $('skinWho').textContent = FIGHTERS[kind].name; $('skinName').textContent = list[worn[kind]].name;
-      $('skinDots').replaceChildren(...list.map((_, n) => { const d = document.createElement('i'); if (n === worn[kind]) d.className = 'on'; return d; }));
+      $('skinDots').replaceChildren(...list.map((_, n) => n).filter((n) => Profile.owns(kind, n)).map((n) => { const d = document.createElement('i'); if (n === worn[kind]) d.className = 'on'; return d; }));
       $('skinDots').setAttribute('aria-label', `Skin ${worn[kind] + 1} of ${list.length}`);
     }
-    function turnSkin(d) { const n = Skins.SKINS[kind].length; wear(kind, (worn[kind] + d + n) % n); hint('skins'); }
+    // Only the skins you own. The locker shows the others
+    function turnSkin(d) { const all = Skins.SKINS[kind].length; let n = worn[kind]; do n = (n + d + all) % all; while (!Profile.owns(kind, n)); wear(kind, n); hint('skins'); }
     function turnFighter(d) { kind = KINDS[(KINDS.indexOf(kind) + d + KINDS.length) % KINDS.length]; save('law-shown', kind); p = null; tell(); hint('skins'); }
     document.querySelectorAll('#skins button').forEach((b) => b.addEventListener('click', () => (b.dataset.turn === 'skin' ? turnSkin : turnFighter)(Number(b.dataset.d))));
     $('skins').addEventListener('pointerenter', () => hint('skins'));
@@ -147,6 +150,7 @@
       const { v, front } = actor.pose(p, 1);
       if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - 47, y - 23, 25, 25);
       doll.draw(kind, v, 1, front, worn[kind]);
+      Skins.drawMotes(g, kind, worn[kind], clock, x, y);
       g.drawImage(doll.canvas, x - Puppet.OX + (kind === 'defeater' ? 6 : 0), y - Puppet.OY + 1);
       if (doll.glows) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     }
@@ -162,12 +166,12 @@
       $('home').hidden = !name; $('arena').hidden = !!name;
       if (!name) return;
       $('where').textContent = TITLES[name];
-      for (const id of ['mainMenu', 'setup', 'select', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
+      for (const id of ['mainMenu', 'setup', 'select', 'online', 'options', 'wares']) $(id).hidden = id !== ({ home: 'mainMenu', shop: 'wares', locker: 'wares' }[name] || name);
       $('toHome').hidden = name === 'home'; hint(name);
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
     }
-    // What the five buttons and the skins do with keys, and with a controller
+    // What the big buttons and the skins do with keys, and with a controller
     const DOES = {
       up: () => buttons.move(-1), down: () => buttons.move(1), left: () => turnSkin(-1), right: () => turnSkin(1),
       before: () => turnFighter(-1), after: () => turnFighter(1), yes: () => buttons.press(),
@@ -185,7 +189,7 @@
 
     let owed = 0, last = 0, time = 0;
     return {
-      show, worn, wear, cleanName, save, load,
+      show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; }, tell,
       press(what) { if (DOES[what]) DOES[what](); },
       get where() { return where; },
       get name() { return cleanName(field.value); },
