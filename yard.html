@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Mr. Wiggles' yard</title>
-<meta name="claude:search" content="A test area for one new fighter in a pixel art animal fighting game: a shaggy dog knight with a sword and a shield he throws and fetches. Press a move in the list to watch it, or play him with the keyboard against a training dummy, in slow motion or with the hit boxes showing.">
+<title>The yard</title>
+<meta name="claude:search" content="A test area for new fighters in a pixel art animal fighting game: a poison dart frog mage with a long tongue, and a shaggy dog knight. Press a move in the list to watch it, or play him with the keyboard against a training dummy, in slow motion or with the hit boxes showing.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@400;700&display=swap">
 <style>
@@ -11,9 +11,10 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#22170d;color:var(--ink);font:22px/1.25 "Jersey 10","Pixelify Sans",ui-monospace,monospace;overflow-x:clip}
 header{background:var(--navy);border-bottom:6px solid var(--edge);box-shadow:inset 0 -5px var(--red)}
-header div,main{max-width:1500px;margin:0 auto;padding:0 16px}
-header div{display:flex;flex-wrap:wrap;gap:0 24px;align-items:baseline;padding-block:10px 14px}
+header>div,main{max-width:1500px;margin:0 auto;padding:0 16px}
+header>div{display:flex;flex-wrap:wrap;gap:0 24px;align-items:baseline;padding-block:10px 14px}
 h1{margin:0;font-weight:400;font-size:44px;line-height:1.05;color:var(--gold)}
+header .row{margin-left:auto}
 header p{margin:0;color:#dfe6ff}
 main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:16px;padding-block:16px 32px;align-items:start}
 .stage{position:relative;aspect-ratio:16/9;overflow:hidden;border:5px solid var(--edge);line-height:0;outline:0}
@@ -43,7 +44,7 @@ kbd{font:700 16px ui-monospace,Consolas,Menlo,monospace;color:var(--edge);backgr
 </style>
 </head>
 <body>
-<header><div><h1>Mr. Wiggles' yard</h1><p>Click a move to watch him do it, or play him yourself.</p></div></header>
+<header><div><h1>The yard</h1><p>Click a move to watch it, or play him yourself.</p><div class="row" id="who" aria-label="Fighter"></div></div></header>
 <main>
   <section>
     <div class="stage" id="stage" tabindex="0"><canvas id="game" aria-label="The arena"></canvas><div id="told" hidden></div></div>
@@ -52,15 +53,15 @@ kbd{font:700 16px ui-monospace,Consolas,Menlo,monospace;color:var(--edge);backgr
       <div><h3>Speed</h3><div class="row" id="pace"></div></div>
       <div><h3>The other fighter</h3><div class="row" id="foe"></div></div>
       <div><h3>What they do</h3><div class="row" id="dummy"></div></div>
-      <div><h3>His armor</h3><div class="row" id="skin"></div></div>
+      <div><h3>His look</h3><div class="row" id="skin"></div></div>
       <div><h3>Extras</h3><div class="row"><button type="button" id="boxes" aria-pressed="false">Hit boxes</button><button type="button" id="rest" aria-pressed="false">No cooldowns</button><button type="button" id="reset">Start over</button></div></div>
     </div>
   </section>
   <nav id="moves" aria-label="Moves"></nav>
 </main>
-<script src="js/attacks.js"></script><script src="js/cards.js"></script><script src="js/wiggles.js"></script><script src="js/specials.js"></script><script src="js/sim.js"></script>
+<script src="js/attacks.js"></script><script src="js/cards.js"></script><script src="js/wiggles.js"></script><script src="js/bogwick.js"></script><script src="js/specials.js"></script><script src="js/sim.js"></script>
 <script src="js/skins.js"></script><script src="js/rigs.js"></script><script src="js/puppet.js"></script>
-<script src="js/poses-victor.js"></script><script src="js/poses-evenfall.js"></script><script src="js/poses-defeater.js"></script><script src="js/poses-narendra.js"></script><script src="js/poses-wiggles.js"></script>
-<script src="js/acting.js"></script><script src="js/icons.js"></script><script src="js/wiggles-art.js"></script><script src="js/render.js"></script><script src="js/yard.js"></script>
+<script src="js/poses-victor.js"></script><script src="js/poses-evenfall.js"></script><script src="js/poses-defeater.js"></script><script src="js/poses-narendra.js"></script><script src="js/poses-wiggles.js"></script><script src="js/poses-bogwick.js"></script>
+<script src="js/acting.js"></script><script src="js/icons.js"></script><script src="js/wiggles-art.js"></script><script src="js/bogwick-art.js"></script><script src="js/render.js"></script><script src="js/yard.js"></script>
 </body>
 </html>

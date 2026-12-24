@@ -61,6 +61,18 @@
         },
       },
     ],
+    bogwick: [
+      { name: 'Fire dart', look: { base: '#d8561a', light: '#ff9c3c', dark: '#4a1a10', magic: '#38c8f0', hot: '#d8fbff', night: '#0c1830' } },
+      {
+        name: 'Blue poison', look: { base: '#2468d8', light: '#7cc0ff', dark: '#101c48', magic: '#c050ff', hot: '#f4dcff', night: '#160c30' },
+        swap: {
+          '#8f2f14': '#123078', '#ea6420': '#2468d8', '#ff9c3c': '#58a8ff', '#ffd592': '#c4e8ff', '#ffb25c': '#8cc4f4', // body
+          '#14204c': '#15131f', '#294a9e': '#2f2b42', '#5f8ce6': '#5b5678', '#a9c8ff': '#a49cc4', // legs and arms
+          '#17321f': '#3c1420', '#2d6636': '#8a2a30', '#5ea348': '#d8583a', '#b9e070': '#ffb45a', '#e8432a': '#ffca48', '#ff9c80': '#fff0b0', // autumn leaves
+          '#1f86c8': '#7a2cd0', '#5ce8ff': '#c878ff', '#e4fdff': '#fbeaff', // the water
+        },
+      },
+    ],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;

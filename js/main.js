@@ -68,6 +68,14 @@
       'a howl that pushes them away and breaks shots and traps. Your shield rings along with it, wherever it is',
       'the full moon turns you into a wolf for 6 seconds: faster, stronger, and your specials come back twice as fast',
     ],
+    bogwick: [
+      'your tongue. Hold up or down to aim. Tap to pull them to you, hold to fly at them feet first. Hold it on a platform or lily pad and you swing: let go to fly off. It also eats shots and traps',
+      'slide on your belly and leave slime behind: whoever runs on it slips. Jump to leap out of it. In the air: a dive that turns into the slide',
+      'jump up, puff up and drop. Hold to get bigger. Land on a lily pad and you go back up, for an even bigger one',
+      'a lily pad to bounce on, or to swing from. It sinks under your enemy, unless you knock them onto it: then they bounce too. In the air it opens under your feet',
+      'open wide and swallow a shot or a trap. Press again to spit it back, bigger. Hold it with nothing to eat and you get a mouthful of water to spit',
+      'the arena floods for 6 seconds. You swim (hold jump to go up) and your specials come back twice as fast, everyone else wades',
+    ],
   };
   // The settings before a match: [name, what it's called, [value, label] for each choice].
   const SETTINGS = [

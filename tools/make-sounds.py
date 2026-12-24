@@ -757,6 +757,149 @@ def _():
     return place(mix((breath(0.8, 900, 300, 0.15), 1), (growl_of(0.4, 100), 0.16)), 0.4, 0.9)
 
 
+# --- Bogwick: water, and things that are wet
+def bubbles(sec, count, low, high, when=1.3, size=0.05):
+    """Water makes its sound with the air caught in it: every bubble is a short note that slides up as it closes."""
+    out = np.zeros(int(sec * SR))
+    for _ in range(count):
+        f = np.exp(rng.uniform(np.log(low), np.log(high)))
+        d = size * rng.uniform(0.5, 1.5) * (low / f) ** 0.35
+        t = T(d)
+        bit = np.sin(2 * np.pi * f * (t + rng.uniform(0.15, 0.6) * t * t / d)) * np.exp(-5 * t / d) * np.minimum(t / 0.002, 1)
+        at = int(sec * 0.92 * rng.uniform() ** when * SR)
+        bit = bit[:max(0, len(out) - at)] * rng.uniform(0.1, 1) ** 1.8
+        out[at:at + len(bit)] += bit
+    return out
+
+
+def water(sec, size=1.0):
+    """A splash: the slap on the surface, the sheet of water, the drops that rain back down."""
+    sheet = sculpt(noise(sec, 0.5), lambda f, u: np.exp(-0.5 * (np.log2(f / (2600 / size * np.exp(-u * 1.6) + 350)) / 1.25) ** 2)) * fall(sec, sec * 0.8, 0.014 * size)
+    sheet *= 0.7 + 0.3 * flutter(sec, 23, 1, 0.8)
+    drops = sculpt(pieces(sec, int(70 * size), 1600, 7000, 0.008, 0.05, 1.0, 0.55), keep(1200, 9000))
+    return mix((sheet, 0.8), (drops, 0.35), (bubbles(sec, int(46 * size), 320 / size, 2200), 0.55, 0.02), (thump(0.3 * size, 170, 62 / size ** 0.4, 0.2 * size, 0.025), 0.8))
+
+
+def mud(sec=0.2, n=30):
+    """Something slimy that is pulled apart."""
+    return mix((sculpt(pieces(sec, n * 2, 380, 2400, 0.009, 0, 1.4, 0.12), keep(250, 4600)), 0.8), (bubbles(sec, n, 260, 1300, 1.3, 0.03), 0.8))
+
+
+def croak_of(sec, rate, throat, end=1.0):
+    """A frog: quick pulses of air that make a big skin bag ring."""
+    n = int(sec * SR)
+    out = np.zeros(n + SR // 10)
+    at = 0.0
+    while at < sec:
+        u = at / sec
+        loud = min(u / 0.12, 1) * min((1 - u) / 0.25, 1) * rng.uniform(0.8, 1)
+        t = T(0.05)
+        for f, d, a in ((throat, 0.045, 1), (throat * 2.3, 0.026, 0.8), (throat * 4.1, 0.015, 0.45), (throat * 6.4, 0.009, 0.25)):
+            f *= 1 + 0.12 * u
+            i = int(at * SR)
+            out[i:i + len(t)] += loud * a * np.sin(2 * np.pi * f * t + 0.4) * np.exp(-6.9 * t / d) * np.minimum(t / 0.0008, 1)
+        at += rng.uniform(0.95, 1.05) / (rate * (1 + (end - 1) * u))
+    wet = sculpt(noise(sec, 0.5), hump(throat * 2.6, 0.7)) * swell(sec, 0.3, 1)
+    return mix((out, 0.8), (wet, 0.06))
+
+
+@sound('staff', 4, 0.22)
+def _():
+    return place(mix((wood(0.24, rng.uniform(410, 540), 0.13), 1), (smack(0.05, 1.1, 0.02), 0.6), (bubbles(0.16, 8, 700, 2400), 0.2, 0.01)), 0.12, 0.3)
+
+
+@sound('tongue', 3, 0.22)  # shoots out
+def _():
+    k = rng.uniform(0.92, 1.1)
+    return mix((air(0.17, 700 * k, 3000 * k, 1500 * k, 0.55, 0.45, 1.6), 1), (mud(0.12, 12), 0.7), (smack(0.05, 0.9, 0.02), 0.5))
+
+
+@sound('tongue-stick', 3, 0.26)
+def _():
+    return place(mix((smack(0.1, 1.2, 0.04), 1), (mud(0.18, 26), 0.9, 0.008), (thump(0.12, 220, 100, 0.08, 0.012), 0.5)), 0.08, 0.2)
+
+
+@sound('slurp', 2, 0.25)
+def _():
+    n = 0.3
+    suck = sculpt(noise(n, 0.2), hump(glide((0, 700), (0.7, 2300), (1, 3400)), 0.22)) * swell(n, 0.75, 0.8) * flutter(n, 58, 0.7, 0.5)
+    return place(mix((suck, 0.8), (bubbles(n, 34, 500, 1900, 0.8, 0.025), 0.8), (smack(0.08, 1.1, 0.03), 0.9, n - 0.02), (thump(0.1, 230, 110, 0.07, 0.012), 0.6, n - 0.02)), 0.08, 0.2)
+
+
+@sound('croak', 3, 0.24)
+def _():
+    k = rng.uniform(0.92, 1.12)
+    return place(mix((croak_of(0.13, 62 * k, 330 * k, 1.2), 0.9), (croak_of(0.17, 74 * k, 400 * k, 1.35), 1, 0.17)), 0.14, 0.4)
+
+
+@sound('croak-big', 1, 0.38)
+def _():
+    return place(warm(mix((croak_of(0.95, 34, 150, 1.25), 1), (croak_of(0.9, 34.6, 152, 1.25), 0.5, 0.02), (thump(0.8, 90, 45, 0.7, 0.1), 0.5)), 1.5), 0.4, 1.4, 2600)
+
+
+@sound('squelch', 3, 0.28)  # his belly on the floor, a foot in the slime
+def _():
+    return place(mix((smack(0.14, 0.9, 0.06), 1), (mud(0.3, 44), 1, 0.01), (thump(0.2, 180, 72, 0.14, 0.02), 0.8)), 0.08, 0.25)
+
+
+@sound('splash', 3, 0.3)
+def _():
+    return place(water(rng.uniform(0.55, 0.65), 1), 0.14, 0.45)
+
+
+@sound('splash-big', 2, 0.4)
+def _():
+    return place(warm(mix((water(1.25, 2), 1), (thump(0.7, 170, 38, 0.5, 0.05, 3), 0.9), (water(0.7, 1), 0.4, 0.16)), 1.5), 0.24, 0.9)
+
+
+@sound('plop', 3, 0.24)
+def _():
+    f = rng.uniform(330, 460)
+    t = T(0.11)
+    drop = np.sin(2 * np.pi * f * (t + 3.6 * t * t)) * np.exp(-5 * t / 0.11) * np.minimum(t / 0.003, 1)
+    return place(mix((drop, 0.6), (bubbles(0.24, 14, 600, 2400), 0.7, 0.02), (sculpt(noise(0.16, 0.3), hump(2400, 0.8)) * fall(0.16, 0.12, 0.006), 0.4), (thump(0.1, 180, 90, 0.07, 0.015), 0.5)), 0.12, 0.3)
+
+
+@sound('boing', 2, 0.28)  # a thick leaf that gives, and throws him back up
+def _():
+    n = 0.3
+    skin = tone(path(n, (0, 74), (0.12, 92), (0.5, 150), (1, 172)) * (1 + 0.05 * np.sin(2 * np.pi * 19 * T(n)))) * fall(n, 0.27, 0.006)
+    return place(mix((warm(skin, 2.2), 0.8), (sculpt(noise(0.2, 0.4), hump(1500, 0.8)) * fall(0.2, 0.13, 0.004), 0.5), (bubbles(0.26, 14, 420, 1500), 0.5, 0.02), (air(0.26, 400, 1500, 800, 0.4), 0.6, 0.05)), 0.12, 0.3)
+
+
+@sound('sprout', 1, 0.24)
+def _():
+    leaf = sculpt(pieces(0.4, 80, 900, 4600, 0.012, 0, 0.8, 0.1), keep(700, 6000)) * swell(0.4, 0.6, 0.8)
+    return place(mix((leaf, 0.9), (bubbles(0.45, 26, 380, 1700, 0.8), 0.8), (breath(0.4, 300, 800, 0.7), 0.5), (smack(0.08, 0.6, 0.04), 0.6, 0.3)), 0.2, 0.5)
+
+
+@sound('gulp', 2, 0.3)
+def _():
+    parts = []
+    for d, f in ((0, 210), (0.1, 150)):
+        t = T(0.1)
+        parts += [(np.sin(2 * np.pi * f * (t + 4.2 * t * t)) * np.exp(-5 * t / 0.1) * np.minimum(t / 0.004, 1), 0.9, d), (smack(0.05, 0.4, 0.02), 0.6, d)]
+    return place(mix(*parts, (mud(0.22, 18), 0.6), (thump(0.2, 130, 60, 0.15, 0.03), 0.8, 0.12)), 0.08, 0.25)
+
+
+@sound('spit', 2, 0.28)
+def _():
+    return place(mix((smack(0.07, 1.5, 0.025), 1), (air(0.26, 1900, 1300, 500, 0.15, 0.6, 1.3), 0.9), (water(0.3, 0.6), 0.6, 0.01), (thump(0.16, 230, 90, 0.11, 0.015), 0.7)), 0.1, 0.3)
+
+
+@sound('munch', 2, 0.26)
+def _():
+    return place(mix((crunch(0.14, 30), 1), (smack(0.07, 0.8, 0.03), 0.8), (mud(0.18, 20), 0.6, 0.05), (crunch(0.1, 18), 0.6, 0.13)), 0.06, 0.2)
+
+
+@sound('wave', 1, 0.42)  # the flood: it comes from far away, breaks, and runs out
+def _():
+    n = 3.4
+    roar = sculpt(noise(n, 0.9), lambda f, u: 1 / (1 + (f / (260 + 3400 * np.exp(-((u - 0.24) / 0.2) ** 2))) ** 1.6)) * swell(n, 0.22, 1.3)
+    hiss = sculpt(noise(n), hump(glide((0, 1800), (0.25, 4200), (1, 2200)), 0.7)) * swell(n, 0.3, 2.2) * flutter(n, 9, 0.35, 0.7)
+    return place(warm(mix((roar, 1.1), (hiss, 0.4), (bubbles(n, 260, 160, 1400, 1.0, 0.09) * swell(n, 0.35, 0.9), 0.7), (thump(1.4, 110, 34, 1.2, 0.1, 3), 0.9, 0.55)), 1.6), 0.25, 1.2)
+
+
 # --- The match and the menus
 @sound('fight', 1, 0.36)
 def _():

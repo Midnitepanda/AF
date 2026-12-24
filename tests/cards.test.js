@@ -127,10 +127,10 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 54 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
+test('every card is complete, and 61 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 12, 20, 15]);
+  assert.deepStrictEqual(tiers, [7, 12, 24, 18]);
   for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
@@ -326,6 +326,28 @@ test('Mr. Wiggles: Little Brother fetches and goes away after a hit, the pack ru
   assert.strictEqual(pack([]), 0); assert.ok(pack(['pack']) >= 1);
   const last = duel(['wiggles', 'victor'], { frames: 500, gap: 200, cards: [['last'], []], at: (s, p) => { s.practice = 0; s.phase = 1; p.health = 200; } });
   assert.deepStrictEqual([last.of('fx').filter((e) => e.fx === 'transform').length, last.of('calm').length, last.p.wolf], [1, 1, 0]);
+});
+test('Bogwick: Midnight Snack, Swamp Feet, Snapping Lily and Do Not Lick', () => {
+  const real = (s, p) => { s.practice = 0; s.phase = 1; p.health = 600; }, count = (s, type) => s.things.filter((o) => o.type === type).length;
+  const frog = (cards, o) => duel(['bogwick', 'victor'], Object.assign({ gap: 60, cards: [cards, []] }, o));
+  const snack = frog(['snack'], { frames: 200, gap: 200, at: real, each: (i, s) => { const o = s.things.find((q) => q.type === 'fly'); if (i === 150) { o.x = s.players[0].x; o.y = s.players[0].y - 14 * ONE; } } });
+  assert.deepStrictEqual([snack.p.health, count(snack.s, 'fly')], [670, 0]);
+  const roll = (cards) => count(frog(cards, { frames: 40, gap: 200, one: press([2, IN.ROLL]) }).s, 'slime');
+  assert.strictEqual(roll([]), 0); assert.ok(roll(['ooze']) >= 2);
+  const bite = (cards) => frog(cards, { frames: 60, gap: 44, one: press([0, DOWN | SPECIAL]) }).of('fx').filter((e) => e.fx === 'chomp').length;
+  assert.deepStrictEqual([bite([]), bite(['snap'])], [0, 1]);
+  const lick = (cards) => frog(cards, { frames: 40, gap: 30, two: press([0, LIGHT]) }).of('burn', 1).length;
+  assert.strictEqual(lick([]), 0); assert.ok(lick(['toxin']) > 0);
+});
+test('Bogwick: Three Courses, High Tide and Tadpoles', () => {
+  const most = (cards, type, one, frames) => { let n = 0; duel(['bogwick', 'victor'], { frames, gap: 200, cards: [cards, []], one, each: (i, s) => { n = Math.max(n, s.things.filter((o) => o.type === type).length); } }); return n; };
+  const spit = (i) => (i < 40 || i >= 60 && i < 63 ? BLOCK | SPECIAL : 0), jump = press([0, IN.JUMP | SPECIAL]);
+  assert.deepStrictEqual([most([], 'glob', spit, 80), most(['feast'], 'glob', spit, 80)], [1, 3]);
+  assert.deepStrictEqual([most([], 'wave', jump, 90), most(['high'], 'wave', jump, 90)], [0, 2]);
+  const shot = (cards) => duel(['bogwick', 'narendra'], { frames: 80, gap: 160, cards: [cards, []], two: press([30, SPECIAL]) });
+  const plain = shot([]), kept = shot(['tads']);
+  assert.ok(plain.of('hit', 0).length > 0); assert.strictEqual(kept.of('hit', 0).length, 0);
+  assert.strictEqual(kept.s.things.filter((o) => o.type === 'tad').length, 1);
 });
 test('fights with every card stay exact, in whole numbers, inside the arena, and never get stuck', () => {
   const play = (kinds, seed) => {

@@ -332,6 +332,7 @@ test('a wild cancel stops any move for one part of energy, and a super needs all
     assert.strictEqual(special(kind, { gap: 60, one: press([0, both]), me: { energy: 299 } }).of('super').length, 0);
     const sup = special(kind, { gap: 60, frames: 230, one: press([0, both]), me: { energy: 300 } });
     if (kind === 'wiggles') { assert.ok(sup.s.players[0].wolf > 0, 'the full moon turns him into a wolf'); continue; } // his super is what he does next
+    if (kind === 'bogwick') { assert.ok(sup.of('hit').length && sup.s.players[0].swim && sup.s.players[1].wade, 'a wave, and then he swims while they wade'); continue; }
     assert.ok(sup.of('hit').concat(sup.of('break')).reduce((n, e) => n + e.damage, 0) > 180, `${kind} super hurts`);
   }
 });
