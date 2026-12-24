@@ -61,7 +61,7 @@
     // ---- Commands ----
     const say = (text) => { $('devSaid').textContent = text; };
     const find = (list, text) => list.find(([, name]) => name.toLowerCase() === text) || list.find(([id, name]) => text.length > 2 && (id === text || name.toLowerCase().includes(text)));
-    const NICK = { panda: 'victor', owl: 'evenfall', beetle: 'defeater', dung: 'defeater', spider: 'narendra', dog: 'wiggles', frog: 'bogwick', cat: 'tribbles' };
+    const NICK = { panda: 'victor', owl: 'evenfall', beetle: 'defeater', dung: 'defeater', spider: 'narendra', dog: 'wiggles', frog: 'bogwick', cat: 'tribbles', saffron: 'fox', omen: 'crow' };
     function run(line) {
       let words = line.toLowerCase().trim().split(/\s+/), who = [...chosen];
       const last = words[words.length - 1];

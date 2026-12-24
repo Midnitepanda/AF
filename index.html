@@ -483,7 +483,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'fox', 'crow', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-fox', 'poses-crow', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'fox-art', 'crow-art', 'showtime', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);

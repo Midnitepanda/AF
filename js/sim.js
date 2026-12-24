@@ -69,6 +69,20 @@
       rollSpeed: px(4.5), rollFrames: 24, rollSafe: 14, rollRest: 11, glide: 0,
       dash: px(6.2), dashFrames: 11,
     },
+    fox: {
+      name: 'Saffron', speed: 86, power: 108, reach: 4, health: 1080,
+      w: 22, h: 30, run: px(3.2), groundAccel: px(0.5), airAccel: px(0.3),
+      gravity: px(0.29), jump: px(6.9), airJump: px(6.1), airJumps: 1, maxFall: px(5.8),
+      rollSpeed: px(5), rollFrames: 20, rollSafe: 12, rollRest: 10, glide: 0,
+      dash: px(7.2), dashFrames: 8,
+    },
+    crow: {
+      name: 'Omen', speed: 98, power: 118, reach: 5, health: 1140,
+      w: 20, h: 36, run: px(2.5), groundAccel: px(0.4), airAccel: px(0.27),
+      gravity: px(0.28), jump: px(6.7), airJump: px(5.8), airJumps: 2, maxFall: px(5.4),
+      rollSpeed: px(4.4), rollFrames: 22, rollSafe: 13, rollRest: 11, glide: px(1.7),
+      dash: px(6.4), dashFrames: 9,
+    },
   };
 
   // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
@@ -93,6 +107,8 @@
     wiggles: { name: 'Shield charge', fast: 1 },
     bogwick: { name: 'Leap frog', rise: px(3.6), fast: 1 },
     tribbles: { name: 'Cushion surf', fast: 1, reach: 4 },
+    fox: { name: 'Whirling fans', fast: 1 },
+    crow: { name: 'Special delivery', reach: 12 },
   };
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
@@ -184,7 +200,7 @@
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, holdRest: 0, // more of that
       swapWait: 0,
       bare: 0, caught: 0, wolf: 0, wet: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf (wet: standing in the swamp's water), and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
-      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, item: 0, drift: 80, drifting: 0, called: 0, // item to called: Tribbles, see tribbles.js. The rest: Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
+      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, mask: 0, ownQuick: 0, ownPower: 0, echoed: 0, debt: 0, debtFor: 0, item: 0, drift: 80, drifting: 0, called: 0, // mask to echoed: Saffron, see fox.js. debt, debtFor, echoed: Omen, see crow.js. item to called: Tribbles, see tribbles.js. The rest: Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -888,7 +904,7 @@
     let damage = div(div(m.damage * p.power, 100) * damageScale(q.wear), 100);
     if (charged) damage = div(damage * 3, 2);
     if (broke) damage >>= 1;
-    const armored = doing && q.health > 0 && (q.move === M.BIG && BIG[q.kind].armor || within(doing.armor, q.time) && !q.stage || doing.armorHold && q.charge > 0 && !q.stage) && !(m.quiet && m.breaks);
+    const armored = doing && q.health > 0 && (q.move === M.BIG && BIG[q.kind].armor || within(doing.armor, q.time) && !q.stage || q.mask === 1 && doing.breaks && q.time > 2 || doing.armorHold && q.charge > 0 && !q.stage) && !(m.quiet && m.breaks);
     if (armored) damage >>= 1;
     q.health = Math.max(m.multi && m.quiet || armored || s.dev && s.dev[1 - i].safe ? 1 : 0, q.health - damage);
     q.calm = 0; s.quiet = 0;
