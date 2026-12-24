@@ -127,10 +127,10 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 61 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
+test('every card is complete, and 68 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 12, 24, 18]);
+  assert.deepStrictEqual(tiers, [7, 12, 28, 21]);
   for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
@@ -348,6 +348,26 @@ test('Bogwick: Three Courses, High Tide and Tadpoles', () => {
   const plain = shot([]), kept = shot(['tads']);
   assert.ok(plain.of('hit', 0).length > 0); assert.strictEqual(kept.of('hit', 0).length, 0);
   assert.strictEqual(kept.s.things.filter((o) => o.type === 'tad').length, 1);
+});
+test('Tribbles: Top Shelf, Extra Fluffy, Hot Dot and Sweet Dreams', () => {
+  const cat = (cards, o) => duel(['tribbles', 'victor'], Object.assign({ gap: 90, cards: [cards, []] }, o)), S = SPECIAL;
+  const swats = (cards) => cat(cards, { frames: 70, one: press([0, S], [30, S]) }).of('fx').filter((e) => e.fx === 'swat').length;
+  assert.deepStrictEqual([swats([]), swats(['shelf'])], [1, 2]);
+  const up = (cards) => { let n = 0; cat(cards, { frames: 260, gap: 200, one: () => IN.JUMP, each: (i, s) => { n += s.players[0].drifting; } }); return n; };
+  assert.deepStrictEqual([up([]), up(['fluff'])], [80, 160]);
+  const dot = (cards) => cat(cards, { frames: 60, gap: 60, one: (i) => (i < 60 ? S | (i < 9 ? IN.RIGHT : 0) : 0) }).of('fx').filter((e) => e.fx === 'singe').length;
+  assert.strictEqual(dot([]), 0); assert.ok(dot(['hotdot']) > 0);
+  const dream = (cards) => { let n = 0; const r = cat(cards, { frames: 260, gap: 50, at: (s, p) => { s.practice = 0; s.phase = 1; p.health = 600; }, one: (i) => (i < 20 ? DOWN | S : 0), each: (i, s) => { n += s.things.some((o) => o.type === 'dream' && o.act) ? 1 : 0; } }); return [n, r.p.health]; };
+  const [short, plain] = dream([]), [long, healed] = dream(['sweet']);
+  assert.ok(short > 0 && long > short && healed > plain);
+});
+test('Tribbles: Stray Cats, Moving Day and Wide Awake', () => {
+  const most = (cards, type, o) => { let n = 0; duel(['tribbles', 'victor'], Object.assign({ gap: 40, cards: [cards, []], each: (i, s) => { n = Math.max(n, s.things.filter((q) => q.type === type).length); } }, o)); return n; };
+  const paw = { frames: 50, one: press([0, IN.HEAVY]) }, boxes = { frames: 200, gap: 220, one: press([0, BLOCK | SPECIAL], [96, BLOCK | SPECIAL], [130, BLOCK | SPECIAL]) };
+  assert.deepStrictEqual([most([], 'kin', paw), most(['strays'], 'kin', paw)], [0, 1]);
+  assert.deepStrictEqual([most([], 'spring', boxes), most(['moving'], 'spring', boxes)], [0, 2]);
+  const rest = (health) => duel(['tribbles', 'victor'], { frames: 60, gap: 200, cards: [['awake'], []], one: press([0, IN.JUMP | SPECIAL]), at: (s, p) => { s.practice = 0; s.phase = 1; p.health = health; } }).p.cool2;
+  assert.ok(rest(1000) - rest(200) > 40);
 });
 test('fights with every card stay exact, in whole numbers, inside the arena, and never get stuck', () => {
   const play = (kinds, seed) => {

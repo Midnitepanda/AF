@@ -11,7 +11,7 @@
 // out: pushes away from you. bounce: they bounce off the floor. splat: they stick to a wall for a moment.
 (function (root) {
   'use strict';
-  const Wiggles = typeof module !== 'undefined' ? require('./wiggles.js') : root.Wiggles, Bogwick = typeof module !== 'undefined' ? require('./bogwick.js') : root.Bogwick;
+  const Wiggles = typeof module !== 'undefined' ? require('./wiggles.js') : root.Wiggles, Bogwick = typeof module !== 'undefined' ? require('./bogwick.js') : root.Bogwick, Tribbles = typeof module !== 'undefined' ? require('./tribbles.js') : root.Tribbles;
 
   function build(K) {
     const { ONE, px, div, clamp, toward, IN, FIGHTERS, MAP } = K;
@@ -756,7 +756,7 @@
     };
     // The newer fighters each have a file of their own. tend: what they do once per step.
     const tend = {}, tools = Object.assign({ breakable: (type) => !!THINGS[type].clash }, K);
-    for (const [kind, own] of Object.entries({ wiggles: Wiggles, bogwick: Bogwick })) {
+    for (const [kind, own] of Object.entries({ wiggles: Wiggles, bogwick: Bogwick, tribbles: Tribbles })) {
       const made = own.build(tools, { mid, mine, toward2, settle, inside, away });
       Object.assign(SPECIALS, made.SPECIALS); Object.assign(THINGS, made.THINGS);
       SLOTS[kind] = made.slots; SUPERS[kind] = made.super; tend[kind] = made.tend;

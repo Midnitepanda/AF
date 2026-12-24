@@ -90,6 +90,15 @@
     feast: { name: 'Three Courses', tier: 3, kind: 'bogwick', most: 1, text: 'Whatever you spit comes out as three' },
     high: { name: 'High Tide', tier: 3, kind: 'bogwick', most: 1, text: 'Cannonball sends a wave out to both sides' },
     tads: { name: 'Tadpoles', tier: 3, kind: 'bogwick', most: 1, text: 'Two tadpoles swim around you. Each stops one shot or bites once, and a new one hatches after a while' },
+
+    // ---------------------------------------------------------------- Tribbles
+    shelf: { name: 'Top Shelf', tier: 2, kind: 'tribbles', most: 1, text: 'Knock it off puts up two things at once, and one swat sends them both' },
+    fluff: { name: 'Extra Fluffy', tier: 2, kind: 'tribbles', most: 1, text: 'You can stay in the air twice as long, and bouncing on someone with your cushion fills it up again' },
+    hotdot: { name: 'Hot Dot', tier: 2, kind: 'tribbles', most: 1, text: 'The red dot of your Laser pointer burns whoever it touches' },
+    sweet: { name: 'Sweet Dreams', tier: 2, kind: 'tribbles', most: 1, text: 'They sleep longer in your dream bubble, and you heal while they do' },
+    strays: { name: 'Stray Cats', tier: 3, kind: 'tribbles', most: 1, text: 'When a giant paw hits, one of your other lives runs over them too' },
+    moving: { name: 'Moving Day', tier: 3, kind: 'tribbles', most: 1, text: 'When you burst out of a box, a giant paw springs out of both of them' },
+    awake: { name: 'Wide Awake', tier: 3, kind: 'tribbles', most: 1, text: 'Below a third of your health you wake up: your specials come back twice as fast' },
   };
   for (const [id, c] of Object.entries(CARDS)) c.id = id;
   const LIST = Object.keys(CARDS);

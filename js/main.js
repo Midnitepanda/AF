@@ -76,6 +76,14 @@
       'open wide and swallow a shot or a trap. Press again to spit it back, bigger. Hold it with nothing to eat and you get a mouthful of water to spit',
       'the arena floods for 6 seconds. You swim (hold jump to go up) and your specials come back twice as fast, everyone else wades',
     ],
+    tribbles: [
+      'puts something in the air: a vase, a cactus, a fishbowl, then an anvil, always in that order. Press again and a giant paw knocks it at them. Press a direction right after to aim it',
+      'hold and steer the red dot of a laser pointer. Let go and he pounces on it, claws first',
+      'a cucumber! Straight up with all his fur on end. Nothing hits him at first',
+      'hold to nap, which heals a little. Let go and a dream floats after them: whoever it catches sleeps until you hit them',
+      'puts down a cardboard box. With two of them, press again next to one: in here, out there, claws first. Shots that fly into one come out of the other, at your enemy',
+      'he wakes up. His eight other lives run them over, then a huge paw drops from the sky',
+    ],
   };
   // The settings before a match: [name, what it's called, [value, label] for each choice].
   const SETTINGS = [
