@@ -8,6 +8,7 @@
   'use strict';
   const Specials = typeof module !== 'undefined' ? require('./specials.js') : root.Specials;
   const Attacks = typeof module !== 'undefined' ? require('./attacks.js') : root.Attacks;
+  const Maps = typeof module !== 'undefined' ? require('./maps.js') : root.Maps;
   const Cards = typeof module !== 'undefined' ? require('./cards.js') : root.Cards;
 
   const ONE = 256;
@@ -117,20 +118,15 @@
     return { start: t(m.start), on: m.on, end: t(m.end) };
   };
 
-  // Shapes measured from assets/first-map.png.
-  const MAP = {
-    width: 564, height: 270, ground: 238, ceiling: 30,
-    platforms: [
-      { x0: 125, x1: 201, y: 169 },
-      { x0: 350, x1: 426, y: 169 },
-      { x0: 233, x1: 318, y: 112 },
-      { x0: 439, x1: 508, y: 142 },
-    ],
-    cliffTop: { x1: 41, y0: 98, y1: 113 },
-    // [height on screen, how far the wall reaches]
-    leftWall: [[113, 41], [164, 55], [178, 58], [185, 56], [200, 42], [211, 28], [229, 20], [238, 16]],
-    rightWall: [[0, 508], [217, 508], [238, 491]],
-  };
+  // The map of the fight that is being worked out right now. Everything reads its shape from here. See maps.js.
+  const MAP = {};
+  function useMap(s) {
+    const map = Maps.LIST[s.rules.map];
+    if (MAP.name !== map.name) Object.assign(MAP, map);
+    // Nobody can stand on a chandelier that is coming down.
+    if (map.lamp) MAP.platforms = s.lamp.act > 1 ? map.platforms.slice(0, -1) : map.platforms;
+  }
+  Object.assign(MAP, Maps.LIST[0]);
 
   const COYOTE = 6, BUFFER = 7, WALL_LOCK = 9;
   const UP_WINDOW = 4; // jump and attack this close together is an up attack from the ground
@@ -157,6 +153,7 @@
   // Top of the cliff at x, in 1/256 pixels.
   function cliffY(x) {
     const c = MAP.cliffTop;
+    if (!c) return -400 * ONE;
     return c.y0 * ONE + div(clamp(x, 0, c.x1 * ONE) * (c.y1 - c.y0), c.x1);
   }
 
@@ -181,7 +178,7 @@
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
-      bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
+      bare: 0, caught: 0, wolf: 0, wet: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf (wet: standing in the swamp's water), and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
       rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, item: 0, drift: 80, drifting: 0, called: 0, // item to called: Tribbles, see tribbles.js. The rest: Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
@@ -207,11 +204,14 @@
   }
   // options.dev: dev mode's numbers for each player, only for playing on one computer.
   // options.practice: no rounds, and health comes back. options.ball: the practice ball.
-  // options.rules: see Cards.RULES. options.seed: decides which cards come up. options.cards: cards to start with, for each player.
+  // options.rules: see Cards.RULES. rules.map: see maps.js. options.seed: decides which cards come up. options.cards: cards to start with, for each player.
   function create(kinds, options) {
     const o = options || {}, rules = Object.assign({}, Cards.RULES, o.rules), cards = o.cards ? o.cards.map((list) => list.map((c) => c.slice())) : [[], []];
+    const seed = (o.seed | 0) & 0x7fffffff;
+    rules.map = Maps.choose(rules.map, seed);
     const s = {
-      frame: 0, practice: o.practice ? 1 : 0, rules, cards, seed: (o.seed | 0) & 0x7fffffff,
+      frame: 0, practice: o.practice ? 1 : 0, rules, cards, seed,
+      tide: 0, water: 0, lamp: newLamp(), // what moves on the map: see stepMap
       phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards
       timer: READY, round: 1, wins: [0, 0], winner: -1, pick: null, lucky: [0, 0], // lucky: skipped a card, so the next ones are better
       players: [], things: [], quiet: 0,
@@ -219,6 +219,7 @@
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
     if (o.dev) s.dev = o.dev;
+    useMap(s);
     s.players = kinds.map((kind, i) => makePlayer(kind, i ? 360 : 200, i ? -1 : 1, cards[i], rules, o.dev && o.dev[i]));
     if (!o.practice && rules.start) { s.round = 0; deal(s, [rules.start, rules.start]); }
     return s;
@@ -400,7 +401,7 @@
   const part = (v, percent) => div(v * percent, 100);
   // A chilled fighter is slower. Mr. Wiggles is faster without his shield, and faster still as a wolf.
   // In the flood Bogwick swims, and everyone else wades.
-  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : p.swim ? part(v, 130) : v, p.chill ? SLOW : p.wade && !p.swim ? 62 : 100);
+  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : p.swim ? part(v, 130) : v, p.chill ? SLOW : p.wade && !p.swim ? 62 : p.wet && !p.swim ? MAP.water.slow : 100);
 
   function startDash(s, i, f, say) {
     const p = s.players[i];
@@ -738,7 +739,7 @@
   function carry(s, o, events, live) {
     const q = s.players[1 - o.maker];
     if (!q.trapped || o.age < 2) return;
-    const x0 = wallAt(MAP.leftWall, clamp(o.y >> 8, 113, MAP.ground)) + o.w + 1, x1 = wallAt(MAP.rightWall, clamp(o.y >> 8, 0, MAP.ground)) - o.w - 1;
+    const x0 = leftAt(clamp(o.y >> 8, MAP.wallTop, MAP.ground)) + o.w + 1, x1 = wallAt(MAP.rightWall, clamp(o.y >> 8, 0, MAP.ground)) - o.w - 1;
     const wall = o.x <= x0 * ONE || o.x >= x1 * ONE, crash = o.act;
     if (!wall && !crash && o.hot && o.age < 110) return;
     q.trapped = 0; q.cocoon = 0; q.stun = 1; o.burst = 1;
@@ -751,14 +752,15 @@
     if (pull) { o.hot = 0; o.vx = toward(o.vx, (maker.x > o.x ? 1 : -1) * px(2.6), px(0.3)); }
     o.vy = Math.min(o.vy + px(0.28), px(7));
     o.x += o.vx; o.y += o.vy;
-    const y = clamp(o.y >> 8, 113, MAP.ground), lo = wallAt(MAP.leftWall, y) * ONE + r, hi = wallAt(MAP.rightWall, y) * ONE - r;
+    const y = clamp(o.y >> 8, MAP.wallTop, MAP.ground), lo = wallAt(MAP.leftWall, y) * ONE + r, hi = wallAt(MAP.rightWall, y) * ONE - r;
     if (o.x < lo) { o.x = lo; o.vx = Math.abs(div(o.vx * 3, 5)); }
     if (o.x > hi) { o.x = hi; o.vx = -Math.abs(div(o.vx * 3, 5)); }
     if (o.y - r < MAP.ceiling * ONE) { o.y = MAP.ceiling * ONE + r; o.vy = Math.abs(o.vy); }
     if (o.vy < 0) return;
-    const top = platformAt(o.x, 0, from, o.y + r), floor = o.y + r >= MAP.ground * ONE ? MAP.ground * ONE : top ? top.y * ONE : 0;
+    const top = platformAt(o.x, 0, from, o.y + r), floor = o.y + r >= groundAt(o.x) ? groundAt(o.x) : top ? top.y * ONE : 0;
     if (!floor) return;
     o.y = floor - r;
+    if (floor > MAP.ground * ONE) { o.vy = -px(9); o.vx = (o.x < MAP.width * ONE >> 1 ? 1 : -1) * px(1.6); return; } // the leaves throw it back
     if (o.vy > px(5.5)) o.act = 1; // hit the floor hard
     o.vy = o.vy > px(1.6) ? -div(o.vy, 2) : 0;
     if (pull && maker.y < o.y - 40 * ONE && Math.abs(maker.x - o.x) < 60 * ONE) o.vy = -px(6.6);
@@ -799,6 +801,7 @@
     return held & IN.JUMP ? THROWS.up : held & IN.DOWN ? THROWS.down : dir === -p.face ? THROWS.back : null;
   }
   function strike(s, events) {
+    if (MAP.lamp) s.players.forEach((p, i) => ring(s, p, i, events));
     // Look at both players first, so two attacks at the same moment both count.
     const hits = [];
     s.players.forEach((p, i) => {
@@ -882,7 +885,7 @@
     // Just a Log: the blow that would end it hits a log instead.
     if (q.health <= 0 && q.c_lastlog && !q.saved) {
       addThing(s, 1 - i, 'log', q.x, q.y - 14 * ONE, { vy: -px(2) });
-      Object.assign(q, { saved: 1, health: div(q.maxHealth, 16), stun: 0, move: 0, roll: 0, combo: 0, wear: 0, launched: 0, pinned: 0, bounce: 0, splat: 0, burn: 0, rooted: 0, toRoot: 0, hidden: 0, charge: 0, mercy: 50, vx: 0, vy: 0, ground: 0, coyote: 0, x: clamp(p.x - p.face * 40 * ONE, 60 * ONE, 480 * ONE), y: Math.min(p.y, (MAP.ground - 4) * ONE) });
+      Object.assign(q, { saved: 1, health: div(q.maxHealth, 16), stun: 0, move: 0, roll: 0, combo: 0, wear: 0, launched: 0, pinned: 0, bounce: 0, splat: 0, burn: 0, rooted: 0, toRoot: 0, hidden: 0, charge: 0, mercy: 50, vx: 0, vy: 0, ground: 0, coyote: 0, x: clamp(p.x - p.face * 40 * ONE, (MAP.deck ? 130 : 60) * ONE, (MAP.deck ? 434 : 480) * ONE), y: Math.min(p.y, (MAP.ground - 4) * ONE) });
       q.face = p.x >= q.x ? 1 : -1;
       say('saved');
       return 'counter';
@@ -956,6 +959,7 @@
     const energy = s.players.map((p) => p.energy);
     s.phase = 0; s.timer = READY; s.pick = null; s.things = [];
     s.round++; s.winner = -1;
+    s.tide = 0; s.water = 0; s.lamp = newLamp();
     s.players = s.players.map((p, i) => Object.assign(makePlayer(p.kind, i ? 360 : 200, i ? -1 : 1, s.cards[i], s.rules, s.dev && s.dev[i]), { energy: energy[i] }));
   }
   // Both players choose at the same time. Before the first round s.round is 0. left: how many cards this player may still take.
@@ -1003,7 +1007,7 @@
   function move(p, f, say) {
     const half = (f.w * ONE) >> 1;
     const oldY = p.y;
-    const aboveCliff = oldY <= cliffY(p.x) + 3 * ONE;
+    const aboveCliff = !!MAP.cliffTop && oldY <= cliffY(p.x) + 3 * ONE;
     p.x += p.vx;
     if (!p.ground) p.y += p.vy;
 
@@ -1011,7 +1015,7 @@
     p.wall = 0;
     const feet = p.y >> 8, head = feet - f.h;
     let left = 0;
-    if (!aboveCliff) for (const y of [feet, feet - (f.h >> 1), head]) if (y >= 113) left = Math.max(left, wallAt(MAP.leftWall, y));
+    if (!aboveCliff) for (const y of [feet, feet - (f.h >> 1), head]) if (y >= MAP.wallTop) left = Math.max(left, wallAt(MAP.leftWall, y));
     const right = Math.min(wallAt(MAP.rightWall, feet), wallAt(MAP.rightWall, head));
     const minX = left * ONE + half, maxX = right * ONE - half;
     const touching = 2 * ONE;
@@ -1027,13 +1031,14 @@
     // Floors
     const was = p.ground;
     let land = 0, floor = 0;
+    const firm = !MAP.deck || p.x > MAP.deck.x0 * ONE - (half >> 1) && p.x < MAP.deck.x1 * ONE + (half >> 1);
     const onCliff = aboveCliff && p.x < MAP.cliffTop.x1 * ONE + (half >> 1);
     if (was) {
-      if (was === 1) { land = 1; floor = MAP.ground * ONE; }
+      if (was === 1) { if (firm) { land = 1; floor = MAP.ground * ONE; } }
       else if (was === 3 && onCliff) { land = 3; floor = cliffY(p.x); }
       else if (was === 2 && platformAt(p.x, half, p.y, p.y)) { land = 2; floor = p.y; }
     } else if (p.vy >= 0) {
-      if (p.y >= MAP.ground * ONE) { land = 1; floor = MAP.ground * ONE; }
+      if (p.y >= MAP.ground * ONE && firm && (!MAP.deck || oldY <= MAP.ground * ONE)) { land = 1; floor = MAP.ground * ONE; }
       else if (onCliff && p.y >= cliffY(p.x)) { land = 3; floor = cliffY(p.x); }
       else if (!p.drop) {
         const hit = platformAt(p.x, half, oldY, p.y);
@@ -1064,6 +1069,9 @@
       }
     }
   }
+  // Where the ground is at x, in 1/256 pixels. Beside the deck it's far down, out of sight.
+  const groundAt = (x) => (MAP.deck && (x < MAP.deck.x0 * ONE || x > MAP.deck.x1 * ONE) ? MAP.deck.fall + 20 : MAP.ground) * ONE;
+  const leftAt = (y) => (y < MAP.wallTop ? 0 : wallAt(MAP.leftWall, y));
   function platformAt(x, half, from, to) {
     for (const s of MAP.platforms) {
       if (from <= s.y * ONE && to >= s.y * ONE && x > s.x0 * ONE - (half >> 1) && x < s.x1 * ONE + (half >> 1)) return s;
@@ -1079,6 +1087,66 @@
       return;
     }
     p.vx = p.stun ? -div(p.vx * 3, 4) : 0;
+  }
+
+  // ---- What moves on a map ----
+  // act: 0 hangs there, 1 shakes, 2 falls, 3 lies on the floor, 4 goes back up. down: how far it has come. met: who it hit on the way, one bit each.
+  const newLamp = () => ({ act: 0, time: 0, hurt: 0, wait: 0, down: 0, vy: 0, met: 0 });
+  // Only while you fight: nothing moves before a round starts or after a knockout.
+  function stepMap(s, events) {
+    if (MAP.water) {
+      const was = s.players.map((p) => p.wet);
+      s.water = Maps.depth(MAP.water, ++s.tide);
+      const top = MAP.ground * ONE - s.water;
+      s.players.forEach((p, i) => {
+        p.wet = s.water && p.y - 10 * ONE > top ? 1 : 0;
+        if (p.wet && !was[i] && p.vy > px(1.5)) events.push({ type: 'wade', player: i, x: p.x, y: top, dir: p.face });
+      });
+    }
+    if (MAP.lamp) stepLamp(s, events);
+  }
+  function stepLamp(s, events) {
+    const L = MAP.lamp, o = s.lamp, say = (type) => events.push({ type, player: 0, x: L.x * ONE, y: L.y * ONE + o.down, dir: 1 });
+    if (o.wait) o.wait--;
+    if (!o.act) return;
+    o.time++;
+    if (o.act === 1) { if (o.time > L.shake) { o.act = 2; o.time = 0; o.vy = 0; o.met = 0; say('snapped'); } } else if (o.act === 2) {
+      o.vy = Math.min(o.vy + px(0.5), px(10)); o.down += o.vy;
+      const most = (MAP.ground - L.bottom - L.y) * ONE, y = L.y + (Math.min(o.down, most) >> 8), box = { x0: L.x - L.half, x1: L.x + L.half, y0: y, y1: y + L.bottom };
+      s.players.forEach((q, i) => {
+        if (o.met >> i & 1 || !canHit(q) || !meets(box, body(q))) return;
+        o.met |= 1 << i;
+        const face = q.x < L.x * ONE ? -1 : 1;
+        land(s, events, { by: 1 - i, m: { damage: L.damage, stun: 46, push: [2.4, 5.4], any: 1, quiet: 1 }, id: 0, thing: 'lamp', face, src: { x: L.x * ONE, y: y * ONE, vx: 0, vy: 0 }, x: q.x, y: q.y - 16 * ONE });
+      });
+      if (o.down >= most) { o.down = most; o.act = 3; o.time = 0; say('crashed'); }
+    } else if (o.act === 3) { if (o.time > L.lies) { o.act = 4; o.time = 0; } } else {
+      o.down = Math.max(0, o.down - px(1.1));
+      if (!o.down) Object.assign(o, newLamp());
+    }
+  }
+  // Strong attacks that touch the chandelier. Each swing counts once.
+  function ring(s, p, i, events) {
+    const L = MAP.lamp, o = s.lamp;
+    if (o.act || o.wait) return;
+    const box = { x0: L.x - L.half, x1: L.x + L.half, y0: L.y, y1: L.y + L.bottom };
+    if (!areas(p).some(({ box: b, m }) => !m.grabs && (m.breaks || m.damage >= 60) && meets(b, box))) return;
+    o.wait = 40; o.hurt++;
+    if (o.hurt >= L.hits) { o.act = 1; o.time = 0; }
+    events.push({ type: 'rattle', player: i, x: clamp(p.x, box.x0 * ONE, box.x1 * ONE), y: (L.y + 6) * ONE, dir: p.face, n: o.hurt });
+  }
+  // Beside the deck: the leaves throw you back up. It hurts, but it never knocks you out.
+  function fallen(p, i, events) {
+    const D = MAP.deck;
+    if (p.trapped || p.y < D.fall * ONE) return;
+    if (p.health <= 0) { p.y = D.fall * ONE; p.vy = 0; p.vx = 0; return; }
+    const way = p.x < MAP.width * ONE >> 1 ? 1 : -1, hurt = p.health > 1 ? 1 : 0;
+    Object.assign(p, {
+      health: Math.max(1, p.health - D.hurt), y: D.fall * ONE, vy: -D.toss, vx: way * px(1.6), face: way, calm: 0, mercy: 40, rising: 0, fast: 0, buffer: 0,
+      stun: 0, combo: 0, wear: 0, launched: 0, bounce: 0, splat: 0, pinned: 0, rooted: 0, toRoot: 0, sticky: 0, move: 0, hidden: 0, charge: 0, stage: 0, lag: 0, roll: 0, dash: 0, block: 0, wantFor: 0,
+      airJumps: p.jumps, airRoll: 1, airDash: p.airDashes, airUsed: 0, airHits: 0, cling: 0,
+    });
+    events.push({ type: 'fell', player: i, x: p.x, y: 262 * ONE, dir: way, damage: hurt * D.hurt });
   }
 
   // A practice ball to test rolls on. It's for training only.
@@ -1116,9 +1184,12 @@
   function step(s, inputs) {
     const events = [];
     if (stopped(s, inputs)) return events;
+    useMap(s);
     s.frame++;
     const live = s.phase === 1;
+    if (live) stepMap(s, events);
     s.players.forEach((p, i) => stepPlayer(s, i, live ? inputs[i] | 0 : 0, events));
+    if (MAP.deck) s.players.forEach((p, i) => fallen(p, i, events));
     if (live) strike(s, events);
     stepThings(s, events, live);
     stepBall(s, events);
@@ -1135,11 +1206,11 @@
   const floorBetween = (x, from, to) => to >= from && platformAt(x, 0, from, to);
   const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
-    leftAt: (y) => (y < 113 ? 0 : wallAt(MAP.leftWall, y)), rightAt: (y) => wallAt(MAP.rightWall, y),
+    groundAt, leftAt, rightAt: (y) => wallAt(MAP.rightWall, y),
     wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

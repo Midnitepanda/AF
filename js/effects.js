@@ -43,6 +43,8 @@
     cooling: () => ['not-yet', 0.7], empty: () => ['not-yet', 0.7],
     crumble: (e) => (e.thing === 'ice' ? ['ice', 0.9] : e.thing === 'web' || e.thing === 'hook' ? ['free', 0.6, 1.2] : e.thing === 'nest' ? ['snap', 0.8] : e.thing === 'shield' ? ['clang', 0.9] : e.thing === 'dung' ? ['crumble', 1] : e.thing === 'pad' ? ['squelch', 0.7] : e.thing === 'fly' || e.thing === 'tad' ? ['plop', 0.8, 1.2] : e.thing === 'box' ? ['cardboard', 1] : e.thing === 'junk' ? null : e.thing === 'dream' ? ['plop', 1, 1.3] : e.thing === 'glob' ? null : ['crumble', 0.6, 1.3]),
     knock: () => [['hit-heavy', 0.7], ['crumble', 0.5]], pickup: () => ['dig', 0.7],
+    fell: () => [['feathers', 1, 0.8], ['boing', 0.7, 0.8]], wade: () => ['splash', 0.5, 1.2], // what maps do
+    rattle: (e) => ['clang', 0.6 + e.n * 0.1, 0.7 + e.n * 0.1], snapped: () => ['snap', 1], crashed: () => [['crater-big', 1], ['glass', 1, 0.8]],
     ko: () => ['ko', 1], fight: () => ['fight', 0.9], card: () => ['card', 1], skip: () => ['card', 0.6, 0.85],
   };
   // What specials do (c.fx in js/specials.js and js/wiggles.js)

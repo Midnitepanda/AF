@@ -86,7 +86,9 @@
     ],
   };
   // The settings before a match: [name, what it's called, [value, label] for each choice].
+  // One with pictures shows them on its buttons: [value, label, picture].
   const SETTINGS = [
+    ['map', 'Map', [...Maps.LIST.map((m, n) => [n, m.name, m.picture]), [Maps.RANDOM, 'Random', 'random']]],
     ['wins', 'Rounds to win', [1, 2, 3, 5, 7].map((n) => [n, n])],
     ['cards', 'Cards after each round', [0, 1, 2, 3].map((n) => [n, n])],
     ['choice', 'Cards to choose from', [2, 3, 4].map((n) => [n, n])],
@@ -105,16 +107,17 @@
   let fight = null, online = null, select = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
   const $ = (id) => document.getElementById(id), practice = () => mode !== 'two', watching = () => !!fight && fight.me < 0;
 
-  function reset() {
+  // map: stay on this one. Otherwise a random map is a new one every time.
+  function reset(map = rules.map) {
     if (fight) return;
-    state = Sim.create(kinds, { practice: practice(), rules: practice() ? {} : rules, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
+    state = Sim.create(kinds, { practice: practice(), rules: practice() ? { map } : { ...rules, map }, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
     if (view) view.clear();
     dress();
   }
   // The same, but a paused fight stays paused: for changes you make in the pause menu.
   function renew() {
     const was = state.paused;
-    reset(); state.paused = was;
+    reset(state.rules.map); state.paused = was;
     if (view) view.tick(state);
   }
   function inputs() {
@@ -180,7 +183,9 @@
   function settings(id = 'rules', changed = () => {}) {
     $(id).replaceChildren(...SETTINGS.map(([id, label, list]) => {
       const row = make('div'), box = make('div', undefined, 'pick2');
-      choices(box, list, rules[id], (v) => { rules[id] = v; remember(); changed(); });
+      if (id === 'map') { row.className = 'wide'; box.className = 'pick2 maps'; }
+      choices(box, id === 'map' ? list.map(([v, label]) => [v, label]) : list, rules[id], (v) => { rules[id] = v; remember(); changed(); });
+      if (id === 'map') [...box.children].forEach((b, n) => { const img = make('img'); img.src = `assets/${list[n][2]}-small.jpg`; img.alt = ''; img.width = 376; img.height = 180; b.prepend(img); });
       row.append(make('h3', label), box);
       return row;
     }));

@@ -111,7 +111,7 @@
     { name: 'Only rare and legendary', odds: [[0, 0, 72, 28], [0, 0, 60, 40], [0, 0, 40, 60]] },
   ];
   // What you can set before a match. The first number of each is the normal one.
-  const RULES = { wins: 3, cards: 1, choice: 3, loserOnly: 0, start: 0, luck: 0, health: 100 };
+  const RULES = { wins: 3, cards: 1, choice: 3, loserOnly: 0, start: 0, luck: 0, health: 100, map: 0 };
 
   function random(s, n) {
     s.seed = (Math.imul(s.seed, 1103515245) + 12345) & 0x7fffffff;

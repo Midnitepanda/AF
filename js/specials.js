@@ -519,7 +519,8 @@
       const foot = o.y + o.h * ONE;
       o.vy = Math.min(o.vy + px(0.5), px(9));
       const floor = K.floorBetween(o.x, foot, foot + o.vy), low = o.x < K.leftAt((foot >> 8) + 4) * ONE;
-      if (foot + o.vy >= MAP.ground * ONE) { o.y = (MAP.ground - o.h) * ONE; o.stuck = 1; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
+      const ground = K.groundAt(o.x);
+      if (foot + o.vy >= ground) { o.y = ground - o.h * ONE; o.stuck = 1; if (ground > MAP.ground * ONE) o.life = o.age; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
       if (o.stuck) o.vy = 0;
     }
     const THINGS = {
@@ -735,8 +736,9 @@
           const { o, foe } = k, foot = o.y + o.h * ONE, y = o.y >> 8;
           o.vx = toward(o.vx, away(o, foe) * px(2), px(0.18)); o.vy = Math.min(o.vy + px(0.3), px(6));
           o.x = clamp(o.x + o.vx, (K.leftAt(y) + 6) * ONE, (K.rightAt(y) - 6) * ONE); o.y += o.vy;
-          const floor = K.floorBetween(o.x, foot, foot + o.vy), ground = foot + o.vy >= MAP.ground * ONE;
+          const floor = K.floorBetween(o.x, foot, foot + o.vy), base = K.groundAt(o.x), ground = foot + o.vy >= base;
           if (o.vy < 0 || !ground && !floor) return;
+          if (ground && base > MAP.ground * ONE) { o.life = o.age; return; } // fell off the map
           o.y = ((ground ? MAP.ground : floor.y) - o.h) * ONE; o.vy = 0;
           if (foe.y < o.y - 26 * ONE && (o.age + o.slot * 13) % 40 === 0) o.vy = -px(6.8);
         },

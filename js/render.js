@@ -5,8 +5,8 @@
 // The fighters are drawn from moving parts: acting.js picks the pose and puppet.js turns it into pixels.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt } = root;
+  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within, groundAt } = root.Sim;
+  const { LIST } = root.Maps, { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const UP = 54, FULL = H + UP + 32, LEAST = 250; // the picture has 54 more rows at the top and 32 at the bottom, for taller screens
   const INK = '#0e0f0a', EMPTY = '#2b1b10';
@@ -18,7 +18,7 @@
     return new Promise((ok, no) => { const img = new Image(); img.onload = () => ok(img); img.onerror = no; img.src = src; });
   }
   async function loadAll() {
-    const names = ['first-map-tall', 'boulder'];
+    const names = [...LIST.map((m) => m.picture), 'boulder', 'chandelier'];
     const list = await Promise.all(names.map((n) => load(`assets/${n}.png`)));
     return Object.fromEntries(names.map((n, i) => [n, list[i]]));
   }
@@ -98,6 +98,29 @@
 
     const fumes = (p) => (p.venom ? ['#d8ffb0', '#7ed65a', '#3c9a3a'] : ['#ffe08a', '#ff8a3a', '#e8432a']);
 
+    // ---- The map itself ----
+    const wet = (x, y, n) => { burst(x, y, n, ['#d6fad6', '#7fd6be', '#2f8f88'], { speed: 3.4, angle: -Math.PI / 2, spread: 1.8, grav: 0.18, glow: 0, size: 3, life: 26 }); ring(x, y, 4, 26, 14, '#d6fad6', 0.25, 2); };
+    // The castle's chandelier hangs behind the fighters.
+    function lamp(o, was, t) {
+      const y = 98 + Math.round((was.down + (o.down - was.down) * t) / ONE), sway = o.act === 1 ? Math.round(Math.sin(frame * 1.7) * 2) : o.wait > 28 ? Math.round(Math.sin(o.wait * 1.5)) : 0;
+      g.fillStyle = INK; g.fillRect(281, -UP, 3, UP + y + 5); g.fillStyle = '#c08a3a';
+      for (let k = y + 4; k > -UP; k -= 6) g.fillRect(280, k - 3, 5, 3);
+      g.drawImage(art.chandelier, 218 + sway, y);
+      if (o.act === 3) return; // the candles went out
+      for (const d of [-56, -38, -20, 20, 38, 56]) { const x = 282 + d + sway, f = 1 + 0.18 * Math.sin(frame * 0.21 + d); lit.globalAlpha = 0.9; lit.fillStyle = '#ffb04a'; lit.fillRect(x - 1, y + 45, 3, 3); lit.globalAlpha = 0.16 * f; poly(lit, ngon(x, y + 47, 9, 10, 0), '#ffb04a'); lit.globalAlpha = 1; }
+    }
+    // The swamp's water is in front of them.
+    function water(depth) {
+      const level = MAP.ground - depth / ONE, top = [];
+      if (depth <= 0) return;
+      for (let u = 0; u <= W; u += 6) top.push([u, level + Math.sin(u * 0.045 + frame * 0.05) * 1.8 + Math.sin(u * 0.11 - frame * 0.035) * 1.1]);
+      poly(g, [...top, [W, FULL], [0, FULL]], '#267876', 0.46);
+      const wave = (down, color, alpha) => { g.globalAlpha = alpha; g.fillStyle = color; for (let u = 0; u < W; u += 2) { const k = u / 6 | 0, [, a] = top[k], b = top[k + 1][1]; g.fillRect(u, Math.round(a + ((b - a) * (u % 6)) / 6) + down, 2, 1); } g.globalAlpha = 1; };
+      wave(0, '#d6fad6', 0.95); wave(3, '#6ed6be', 0.6);
+      for (let n = 0; n < 12; n++) { const u = ((n * 53 + frame * (0.12 + (n % 3) * 0.06)) % (W + 40)) - 20, v = level + 9 + ((n * 17) % 40); if (v < 296) { g.globalAlpha = 0.28; g.fillStyle = '#beF0c8'; g.fillRect(Math.round(u), Math.round(v), 10 + (n % 4) * 4, 1); } }
+      g.globalAlpha = 1;
+    }
+
     // ---- What happened this step ----
     function react(events, s) {
       for (const e of events) {
@@ -125,6 +148,11 @@
           case 'charged': case 'armor': ring(x, y - (e.type === 'charged' ? 14 : 0), 24, 6, 10, '#ffd27a'); burst(x, y - 10, 12, ['#ffd27a', '#ffffff'], {}); if (e.type === 'armor') say(x, y - 24, 'Armor!', '#6fe0b8'); break;
           case 'counter': say(x, y - 30, 'Counter!', '#f0c8ff', 64); ring(x, y, 4, 60, 18, '#ffffff', 1, 3); flash(x, y, 90, '#a24bff', 12); jolt(8); punch(0.05); break;
           case 'absorb': ring(x, y, 34, 8, 12, '#22e08c', 1, 3); burst(x, y, 12, ['#e2ffb8', '#22e08c'], { speed: 2.4 }); break;
+          case 'fell': white[e.player] = 2; burst(x, y, 34, ['#ffd873', '#f3a544', '#d9743a', '#b04a36'], { speed: 6, angle: -Math.PI / 2, spread: 1.7, grav: 0.14, glow: 0, size: 4, life: 44 }); line(x, y - 60, -Math.PI / 2, 130, 14, '#ffe9a8', 5); if (e.damage) say(x, y - 70, `-${e.damage}`, '#ffd873', 48); jolt(7); break;
+          case 'wade': wet(x, y, 12); break;
+          case 'rattle': burst(x, y, 12, ['#ffe08a', '#c08a3a', '#ffffff'], { speed: 3.4, grav: 0.16, life: 22 }); ring(x, y, 4, 30, 10, '#ffe08a', 1, 2); jolt(3 + e.n); break;
+          case 'snapped': burst(x, 34, 20, ['#c08a3a', '#ffe08a'], { speed: 3, grav: 0.2, glow: 0, size: 3, life: 30 }); jolt(5); break;
+          case 'crashed': ring(x, MAP.ground, 6, 120, 20, '#ffe08a', 0.24, 4); flash(x, MAP.ground - 10, 150, '#ffb04a', 14); burst(x, MAP.ground - 6, 50, ['#ffe08a', '#c08a3a', '#ff9a3a', '#8d95cc'], { speed: 6.4, angle: -Math.PI / 2, spread: 2.8, grav: 0.2, size: 3, life: 40 }); jolt(16); punch(0.04); break;
           case 'splat': ring(x, y - 14, 4, 44, 14, '#ffffff', 1, 3); burst(x, y - 14, 26, ['#ffffff', '#cfd8e8'], { speed: 4 }); jolt(12); punch(0.03); break;
           case 'bounce': ring(x, y, 4, 40, 14, '#ffffff', 0.3, 3); puff(18); jolt(7); break;
           case 'wild': ring(x, y - 16, 4, 64, 18, look.hot, 1, 4); ring(x, y - 16, 4, 44, 24, look.magic, 1, 3); flash(x, y - 16, 80, look.light, 12); say(x, y - 44, 'Wild cancel!', look.hot, 44); ghost(dolls[e.player], x, who.y / ONE, look.light, 22, 0.9); punch(0.03); break;
@@ -644,12 +672,14 @@
     // ---- One picture ----
     function draw(prev, s, t) {
       const mix = (a, b) => (a + (b - a) * t) / ONE;
+      root.Sim.useMap(s);
       for (const ctx of [g, lit]) { ctx.setTransform(1, 0, 0, 1, 0, UP); ctx.globalAlpha = 1; ctx.clearRect(0, -UP, W, FULL); }
       for (const c of cracks) { lit.strokeStyle = c.color; lit.globalAlpha = Math.min(1, c.life / 40) * 0.9; lit.lineWidth = 1; lit.beginPath(); for (const r of c.rays) { r.forEach(([u, v], k) => (k ? lit.lineTo(c.x + u, c.y + v) : lit.moveTo(c.x + u, c.y + v))); } lit.stroke(); lit.globalAlpha = 1; }
       const at = s.players.map((p, i) => { const q = prev.players[i], jump = Math.abs(p.x - q.x) > 40 * ONE; return jump ? [p.x / ONE, p.y / ONE] : [mix(q.x, p.x), mix(q.y, p.y)]; });
       where = at;
+      if (MAP.lamp) lamp(s.lamp, prev.lamp, t);
       s.players.forEach((p, i) => {
-        if (p.hidden || p.trapped) return;
+        if (p.hidden || p.trapped || groundAt(at[i][0] * ONE) > MAP.ground * ONE) return;
         // A shadow shows where you'd land on the ground.
         g.fillStyle = 'rgba(8,24,20,.4)';
         const w = Math.max(8, FIGHTERS[p.kind].w + 6 - (MAP.ground - at[i][1]) / 8);
@@ -692,13 +722,15 @@
       for (const b of bits) { const ctx = b.glow ? lit : g, n = Math.max(1, Math.round(b.size * Math.min(1, b.life / 12))); ctx.fillStyle = b.color; ctx.fillRect(Math.round(b.x - n / 2), Math.round(b.y - n / 2), n, n); }
       if (s.ball.on) { const x = mix(prev.ball.x, s.ball.x), y = mix(prev.ball.y, s.ball.y); poly(g, ngon(x, y, BALL_R, 10, 0), '#ff6b3a'); ball2(x, y, BALL_R - 3, '#ff8a4a'); }
 
+      if (MAP.water) water(mix(prev.water, s.water) * ONE);
+
       // Put it together, through a camera that leans in on big moments
       const z = cam.z + cam.punch, vw = W / z, vh = rows / z;
       const left = clampNum(cam.x - vw / 2, 0, W - vw) + (Math.random() - 0.5) * shake * 0.5 * show.shake, top = clampNum(cam.y - vh / 2, first, first + rows - vh) + (Math.random() - 0.5) * shake * 0.5 * show.shake;
       out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
       out.fillStyle = INK; out.fillRect(0, 0, canvas.width, canvas.height);
       out.setTransform(z, 0, 0, z, -left * Z * z, -top * Z * z);
-      out.imageSmoothingEnabled = true; out.drawImage(art['first-map-tall'], 0, -UP * Z, W * Z, FULL * Z);
+      out.imageSmoothingEnabled = true; out.drawImage(art[MAP.picture], 0, -UP * Z, W * Z, FULL * Z);
       if (dark > 0.01) { out.globalAlpha = dark; out.fillStyle = night; out.fillRect(-20, -UP * Z - 20, W * Z + 40, FULL * Z + 40); out.globalAlpha = 1; }
       out.imageSmoothingEnabled = false; out.drawImage(small, 0, -UP * Z, W * Z, FULL * Z);
       out.globalCompositeOperation = 'lighter';

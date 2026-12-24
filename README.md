@@ -18,6 +18,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.
 - **Tournaments:** up to 8 people can join one room. With three or more, the host starts a tournament. Fights are always one against one: winners play winners, losers play losers, and two losses put you out. Whoever waits can watch.
 - **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round. In practice you can try every card.
+- **Maps:** choose one under Map before you start, or Random for a different one each match. In the Sunken Swamp the water rises and sinks and slows whoever stands in it. In the Amber Treetops there's a gap at both ends of the big branch: falling costs health, and the leaves throw you back up. In the Moonlit Castle three strong hits on the chandelier bring it down on whoever is under it. Practice uses the map you chose last.
 - **Attacks:** light and heavy change with the direction you hold: none, left/right, up (jump) or down, on the ground and in the air. Long attacks push the enemy away; up and down start juggles but are shorter.
 - **Specials:** the special button alone, or with left/right, jump, down or block. Many do something else when pressed again or held. Each one rests after use; the boxes at the bottom of the screen show when it's ready.
 - **Cocoon:** an attack that sticks people to a wall also wraps them up if Narendra has a web behind them. Press any buttons fast to get out.
@@ -27,6 +28,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 
 **Files**
 - `js/sim.js`: the rules, and the numbers for how fighters move (`FIGHTERS`). Whole numbers only, so an online fight is the same on both computers.
+- `js/maps.js`: every map: its platforms, walls, and the numbers for what moves in it. What the water, the gaps and the chandelier do is in `js/sim.js`. `tools/draw-maps.py`: draws the maps and their small pictures (it needs numpy and pillow).
 - `js/attacks.js`: every light and heavy attack, with its reach, speed and knockback, and what each fighter does differently.
 - `js/cards.js`: every upgrade card, its odds, and the normal match settings.
 - `js/icons.js`: the picture on each card.
@@ -54,8 +56,8 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/online.js`: online rooms, getting ready, tournaments, watching, and opening the newest version of the game by itself.
 - `js/link.js`: connects the computers in a room, directly or through free public relays.
 - `js/rollback.js`: runs the fight on both computers and corrects it when your friend's keys arrive late.
-- `assets/`: the map, the dung ball and the music. `CREDITS.md`: where the sounds come from.
+- `assets/`: the maps, the dung ball and the music. `CREDITS.md`: where the sounds come from.
 
 **Test:** `node --test tests/*.test.js`
 
-**Online, for whoever changes the code:** both computers run the same fight from the same keys, so everything in `sim.js`, `attacks.js`, `specials.js` and `cards.js` has to give exactly the same result every time: whole numbers, no `Math.random()`, no clock. A new script goes in the list at the bottom of `index.html`. There is no version number to change.
+**Online, for whoever changes the code:** both computers run the same fight from the same keys, so everything in `sim.js`, `maps.js`, `attacks.js`, `specials.js` and `cards.js` has to give exactly the same result every time: whole numbers, no `Math.random()`, no clock. A new script goes in the list at the bottom of `index.html`. There is no version number to change.
