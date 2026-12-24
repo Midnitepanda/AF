@@ -185,6 +185,7 @@
     }
     // The mouse belongs to whoever hasn't chosen yet
     const turn = () => seats.findIndex((s) => !s.locked);
+    const one = () => seats.length < 2 || !!plan.solo; // solo: one person chooses for both, one after the other
     const make = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
     frames.forEach((f, n) => {
       const b = f.button = make('button'); f.name = make('span', FIGHTERS[f.kind].name, 'called');
@@ -201,21 +202,21 @@
     function tell() {
       if (!plan) return;
       frames.forEach((f, n) => { const on = seats.some((s) => s.at === n); f.name.classList.toggle('on', on); f.name.style.color = on ? Skins.look(f.kind, f.skin).hot : ''; });
-      tags.forEach((t, i) => { const s = seats[i]; t.hidden = !s || (seats.length < 2 && !s.locked); if (s) { t.textContent = s.locked ? 'Ready!' : `P${i + 1}`; t.classList.toggle('set', s.locked); place(s, i); } });
+      tags.forEach((t, i) => { const s = seats[i]; t.hidden = !s || (seats.length < 2 && !s.locked); if (s) { t.textContent = s.locked ? 'Ready!' : plan.solo ? ['You', 'Bot'][i] : `P${i + 1}`; t.classList.toggle('set', s.locked); place(s, i); } });
       document.querySelectorAll('#select [data-seat]').forEach((card, i) => {
         const s = seats[i], foe = i && plan.foe, [who, skins, does] = card.children;
         card.hidden = !s && !foe; card.style.setProperty('--c', SEAT[i]); card.classList.toggle('set', s ? s.locked : !!foe && foe.ready);
         who.textContent = foe ? foe.name : plan.names[i]; skins.hidden = !s;
         if (s) skins.querySelector('span').textContent = Skins.SKINS[s.kind][s.skin].name;
-        does.textContent = foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : `Press ${game.answer(i, 0)}`;
+        does.textContent = foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : plan.solo && i !== turn() ? 'Next' : `Press ${game.answer(plan.solo ? 0 : i, 0)}`;
       });
       const waits = plan.foe && seats[0].locked;
-      $('hint').textContent = waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : 'Left and right: fighter. Up and down: skin.';
+      $('hint').textContent = waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
     }
 
     // ---- Keys and controllers ----
     function press(i, what) {
-      if (seats.length < 2) i = 0;
+      if (plan.solo) i = Math.max(0, turn()); else if (seats.length < 2) i = 0;
       const s = seats[i];
       if (!s) return;
       const across = innerWidth < 700 ? 3 : KINDS.length;
@@ -223,7 +224,7 @@
       else if (what === 'up' || what === 'down') skin(i, what === 'up' ? -1 : 1);
       else if (what === 'before' || what === 'after') point(i, (s.at + (what === 'before' ? -1 : 1) * (across < 6 ? 3 : 1) + KINDS.length) % KINDS.length);
       else if (what === 'yes' || what === 'start') lock(i);
-      else if (what === 'no' && !free(i)) plan.back();
+      else if (what === 'no' && !free(i) && !(plan.solo && free(0))) plan.back();
     }
     const DOES = { [IN.LEFT]: 'left', [IN.RIGHT]: 'right', [IN.JUMP]: 'up', [IN.DOWN]: 'down', [IN.LIGHT]: 'yes', [IN.HEAVY]: 'no' };
     addEventListener('keydown', (e) => {
@@ -234,8 +235,8 @@
       if (!what) return;
       e.preventDefault();
       if (e.repeat && (what === 'yes' || what === 'no')) return;
-      if (what === 'no' && !seats[seats.length < 2 ? 0 : i].locked) return; // on the keyboard only Esc and Back leave this screen
-      game.using(seats.length < 2 ? 0 : i); press(i, what);
+      if (what === 'no' && !seats[one() ? 0 : i].locked) return; // on the keyboard only Esc and Back leave this screen
+      game.using(one() ? 0 : i); press(i, what);
     });
     addEventListener('resize', () => { if (menu.where === 'select') size(); });
 
@@ -343,7 +344,7 @@
     }
 
     return {
-      // names: who chooses here, one or two. foe: { name, ready } when someone else chooses on their own computer.
+      // names: who chooses here, one or two. foe: { name, ready } when someone else chooses on their own computer. solo: one person chooses both, themselves first.
       // done(kinds) when everyone here has chosen, back() to leave, freed() when someone changes their mind.
       open(options) {
         plan = options; soon = 0; jolt = 0;

@@ -1,6 +1,6 @@
 # Law of the Wild
 
-A two-player animal fighting game for the browser. So far: movement, rolls, dashes, light and heavy attacks for every direction, combos, blocking, parries, throws, five specials and a super for each of the seven fighters, matches where you pick upgrade cards between rounds, full screen fights with a pause menu, controllers, online rooms and tournaments, and a main menu with skins, options and a dev mode.
+A two-player animal fighting game for the browser. So far: movement, rolls, dashes, light and heavy attacks for every direction, combos, blocking, parries, throws, five specials and a super for each of the seven fighters, matches where you pick upgrade cards between rounds, full screen fights with a pause menu, controllers, computer opponents, online rooms and tournaments, and a main menu with skins, options and a dev mode.
 
 **Play:** https://midnitepanda.github.io/AF/, or open `index.html` in a browser. The pause menu lists every move.
 
@@ -16,6 +16,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Pausing:** both players can pause, and only whoever paused goes on. The pause menu has every move, card and key, and in practice also the fighters, the dummy and cards to try. Fights fill the screen; Options can turn real full screen off.
 - **Controllers:** press any button on one and it's there. One controller goes to player 2, two controllers to one player each; the Local screen can change that. Alone or online, it's always yours. Controllers work in every menu too: A chooses, B goes back.
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.
+- **Bots:** under Local, choose an easy, medium or hard bot instead of a friend. First you pick your fighter, then who you fight. All keys and controllers are yours.
 - **Tournaments:** up to 8 people can join one room. With three or more, the host starts a tournament. Fights are always one against one: winners play winners, losers play losers, and two losses put you out. Whoever waits can watch.
 - **Intros and finishers:** before round 1 both fighters come in and have a word, and predators and their prey have a bit more to say. If both players press light, the fight starts right away. The last hit of a match ends in the winner's own finisher.
 - **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round. In practice you can try every card.
@@ -31,6 +32,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/sim.js`: the rules, and the numbers for how fighters move (`FIGHTERS`). Whole numbers only, so an online fight is the same on both computers.
 - `js/maps.js`: every map: its platforms, walls, and the numbers for what moves in it. What the water, the gaps and the chandelier do is in `js/sim.js`. `tools/draw-maps.py`: draws the maps and their small pictures (it needs numpy and pillow).
 - `js/attacks.js`: every light and heavy attack, with its reach, speed and knockback, and what each fighter does differently.
+- `js/bot.js`: the computer opponents. They press the same buttons as a player and see everything a moment late. `LEVELS` has the numbers for easy, medium and hard, and `USE` says when each special is a good idea: a new fighter needs an entry there for each of theirs. Bots only play on one computer, so they don't have to give the same result every time.
 - `js/cards.js`: every upgrade card, its odds, and the normal match settings.
 - `js/icons.js`: the picture on each card.
 - `js/specials.js`: every special and super, and the things they leave in the arena.
