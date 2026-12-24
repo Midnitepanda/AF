@@ -103,14 +103,17 @@
   const rules = Object.assign({}, RULES), trying = [[], []], clicks = [0, 0];
   const pads = Pad.create(), cursor = Pad.cursor(), padHeld = [0, 0], padTapped = [0, 0]; // what the controllers of both players hold, and what they just pressed
   let seat = [-1, -1], chose = false; // the controller of each player in a fight on one computer, by the browser's number. chose: someone chose it by hand
-  let state, prev, view, mode = 'alone', dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one keyboard), dev or online
+  let state, prev, view, mode = 'alone', foe = -1, bot = null, dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one computer), bot, dev or online. foe: who you fight on this computer, a friend (-1) or a level of js/bot.js. bot: the one that plays right now
   let fight = null, online = null, select = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
-  const $ = (id) => document.getElementById(id), practice = () => mode !== 'two', watching = () => !!fight && fight.me < 0;
+  const $ = (id) => document.getElementById(id), practice = () => mode !== 'two' && mode !== 'bot', lone = () => !!fight || mode !== 'two', watching = () => !!fight && fight.me < 0;
 
+  // lone: only one person plays here, so all keys and controllers are theirs
+  const botName = () => `${Bot.LEVELS[Math.max(0, foe)].name} bot`;
   // map: stay on this one. Otherwise a random map is a new one every time.
   function reset(map = rules.map) {
     if (fight) return;
     state = Sim.create(kinds, { practice: practice(), rules: practice() ? { map } : { ...rules, map }, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
+    bot = mode === 'bot' ? Bot.create({ level: foe }) : null;
     if (view) view.clear();
     dress();
   }
@@ -126,6 +129,7 @@
     tapped.clear();
     for (const i of [0, 1]) { r[i] |= clicks[i] | padHeld[i] | padTapped[i]; clicks[i] = padTapped[i] = 0; }
     if (fight) return [r[0] | r[1], 0]; // online, both halves of the keyboard are yours
+    if (bot) return [r[0] | r[1], bot.press(state)];
     if (practice() && DUMMY[dummy].press) {
       const [a, b] = state.players, away = (a.x - b.x) / ONE;
       r[1] = DUMMY[dummy].press(state, away < 0 ? IN.LEFT : IN.RIGHT, Math.abs(away));
@@ -138,8 +142,8 @@
     return [one, a === b && one === two ? (two + 1) % SKINS[b].length : two];
   }
   // The button that skips the intro: yours online, both players' on one computer
-  function skipping() { if (view) view.show.skip = watching() ? '' : fight ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
-  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, '']); }
+  function skipping() { if (view) view.show.skip = watching() ? '' : lone() ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
+  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, mode === 'bot' ? botName() : '']); }
   function wardrobe() {
     document.querySelectorAll('.coat').forEach((box) => {
       const i = Number(box.dataset.player); box.replaceChildren();
@@ -154,7 +158,7 @@
     $('keys' + (i + 1)).replaceChildren(some('run', 'left', 'right'), some(options.values.upJump ? 'up, and jump' : 'up', 'up'), some('jump', 'jump'), some('down', 'down'), some('roll', 'roll'), some('light', 'light'), some('heavy', 'heavy'), some('block', 'block'), some('special', 'special'), some('pause', 'pause'),
       ...(i && !hands[i] ? [some('Number pad: 1, 2, 3, 5, and 0 to roll')] : []));
   }
-  function help(i, kind = kinds[i], right = i) {
+  function help(i, kind = kinds[i], right = mode === 'bot' ? 0 : i) {
     const special = keyOf(right, 'special'), fwd = `${keyOf(right, 'left')} or ${keyOf(right, 'right')}`, [up, down, block, heavy] = ['up', 'down', 'block', 'heavy'].map((id) => keyOf(right, id));
     const keys = [special, `${fwd} + ${special}`, `${up} + ${special}`, `${down} + ${special}`, `${block} + ${special}`, `${heavy} + ${special}`];
     const names = [...Sim.SLOTS[kind].map(([ground, air]) => (ground === air ? Sim.SPECIALS[ground].name : `${Sim.SPECIALS[ground].name} / ${Sim.SPECIALS[air].name}`)), `Super: ${Sim.SPECIALS[Sim.SUPERS[kind]].name}`];
@@ -198,6 +202,12 @@
     const old = JSON.parse(localStorage.getItem('law-rules')) || {};
     for (const [id, , list] of SETTINGS) if (list.some(([v]) => v === old[id])) rules[id] = old[id];
   } catch (e) { /* nothing saved */ }
+  // Who you fight on this computer: a friend or a bot
+  function opponents() {
+    const box = $('foe');
+    box.replaceChildren();
+    choices(box, [[-1, 'A friend'], ...Bot.LEVELS.map((l, n) => [n, `${l.name} bot`])], foe, (n) => { foe = n; menu.save('law-foe', n); drawSeats(); });
+  }
   // Which screen is open: 'home', 'setup', 'select', 'online', 'options', 'bye', or '' for the arena.
   function screen(name) {
     cursor.close(); menu.show(name); options.stop();
@@ -208,8 +218,8 @@
     $('toPractice').hidden = !alone; $('reset').hidden = far;
     $('back').firstChild.data = watching() ? 'Leave' : far ? 'Leave match' : 'Main menu';
     $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
-    $('who1').textContent = `${watching() ? name(0) : far ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
-    $('who2').textContent = `${far ? name(1 - mine) : alone ? 'Dummy' : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
+    $('who1').textContent = `${watching() ? name(0) : far || bot ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
+    $('who2').textContent = `${far ? name(1 - mine) : alone ? 'Dummy' : bot ? botName() : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
     devPanel(mode === 'dev');
   }
   // The dev menu sits next to the arena. While it's hidden, the arena has the whole window.
@@ -235,7 +245,8 @@
   // The fighter screen, before a fight on this computer: one player for practice, or two
   function choose(how) {
     mode = how; screen('select'); seats();
-    select.open({ names: how === 'two' ? ['Player 1', 'Player 2'] : ['Player 1'], kinds, back: () => screen('setup'), done(picked) { picked.forEach((id, i) => setFighter(i, id)); start(how); } });
+    const all = Object.keys(FIGHTERS), both = how === 'bot' ? [kinds[0], all[Math.floor(Math.random() * all.length)]] : kinds; // a bot starts as someone random, and you can change that
+    select.open({ names: how === 'two' ? ['Player 1', 'Player 2'] : how === 'bot' ? [menu.name || 'You', botName()] : ['Player 1'], kinds: both, solo: how === 'bot', back: () => screen('setup'), done(picked) { picked.forEach((id, i) => setFighter(i, id)); start(how); } });
   }
   // Online, everyone chooses on their own computer. Choosing also means you're ready.
   function pick(kind, foe) {
@@ -258,11 +269,11 @@
     stopped = who; held.clear();
     if (!who) { pause.hide(); if (playing) battle(true); return; }
     const mine = !fight || peek || who - 1 === fight.me;
-    pause.show(peek ? (watching() ? 'The fight goes on' : 'Waiting for your friend') : fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
+    pause.show(peek ? (watching() ? 'The fight goes on' : 'Waiting for your friend') : fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : lone() ? '' : `Player ${who} paused`, mine);
   }
   // ---- Controllers ----
   // Which player a controller belongs to, or -1. Alone or online, every controller is yours.
-  const playerOf = (p) => (fight ? 0 : practice() ? (dummy === 'keys' && pads.list.indexOf(p) === 1 ? 1 : 0) : seat.indexOf(p.index));
+  const playerOf = (p) => (fight || mode === 'bot' ? 0 : practice() ? (dummy === 'keys' && pads.list.indexOf(p) === 1 ? 1 : 0) : seat.indexOf(p.index));
   // One controller goes to player 2, so the other can use the keyboard. Two go to one player each.
   function seats() {
     const all = pads.list.map((p) => p.index), gone = (i) => !all.includes(seat[i]);
@@ -279,13 +290,13 @@
       const box = $('seat' + i), list = [[-1, 'Keyboard'], ...pads.list.map((p, n) => [p.index, pads.list.length > 1 ? `Controller ${n + 1}` : 'Controller'])];
       box.replaceChildren(); choices(box, list, pads.list.some((p) => p.index === seat[i]) ? seat[i] : -1, (n) => { if (n >= 0 && seat[1 - i] === n) seat[1 - i] = seat[i]; seat[i] = n; chose = true; drawSeats(); });
     }
-    $('seatHint').hidden = pads.list.length > 0;
-    document.querySelectorAll('.with').forEach((el) => { el.hidden = !pads.list.length; }); // without a controller there's nothing to choose
+    $('seatHint').hidden = pads.list.length > 0 || foe >= 0;
+    document.querySelectorAll('.with').forEach((el) => { el.hidden = !pads.list.length || foe >= 0; }); // without a controller there's nothing to choose, and against a bot everything is yours
   }
   let noteEnd = 0;
   function note(text) { $('note').textContent = text; $('note').hidden = false; clearTimeout(noteEnd); noteEnd = setTimeout(() => { $('note').hidden = true; }, 3500); }
   function plugged(came, went) {
-    const lost = playing && !state.paused && went.length ? went.map((p) => (fight || practice() ? (pads.list.length ? -1 : 0) : seat.indexOf(p.index))).find((i) => i >= 0 && hands[i]) : undefined;
+    const lost = playing && !state.paused && went.length ? went.map((p) => (lone() ? (pads.list.length ? -1 : 0) : seat.indexOf(p.index))).find((i) => i >= 0 && hands[i]) : undefined;
     seats();
     if (lost !== undefined) pressPause(lost); // like taking your hands off: the fight waits for you
     const p = came[came.length - 1], i = p && mode === 'two' && playing ? seat.indexOf(p.index) : -1;
@@ -336,8 +347,8 @@
       } else if (!playing) {
         if (resting()) break;
         if (what === 'up' || what === 'down') ending.move(what === 'up' ? -1 : 1); else if (what === 'yes' || what === 'start') ending.press();
-      } else if (pause.open && (fight || practice() || i === state.paused - 1)) {
-        if (what === 'start') pressPause(fight || practice() ? 0 : i); else if (what === 'no') pause.back(); else if (bits[what]) pause.key(bits[what]);
+      } else if (pause.open && (lone() || i === state.paused - 1)) {
+        if (what === 'start') pressPause(lone() ? 0 : i); else if (what === 'no') pause.back(); else if (bits[what]) pause.key(bits[what]);
       } else continue;
       if (menu.where && menu.where !== 'home') cursor.open($('home'));
       if (menu.where || !playing || !(state.paused || peek)) break; // that opened something else
@@ -435,9 +446,9 @@
     shown = now; $('cards').hidden = !on;
     if (!on) return;
     state.pick.forEach((q, i) => {
-      const side = $('cards').children[i], kind = state.players[i].kind, title = make('h2', FIGHTERS[kind].name + (fight && i === fight.me ? ' (you)' : fight && worn[1][i] ? ` (${worn[1][i]})` : '')), color = Skins.look(kind, (fight ? worn[0] : coats())[i]).light;
+      const me = fight ? fight.me : bot ? 0 : -1, called = fight ? worn[1][i] : bot ? botName() : '', side = $('cards').children[i], kind = state.players[i].kind, title = make('h2', FIGHTERS[kind].name + (i === me ? ' (you)' : called ? ` (${called})` : '')), color = Skins.look(kind, (fight ? worn[0] : coats())[i]).light;
       title.style.color = color;
-      const far = fight && i !== fight.me, keys = fight ? 0 : i; // your friend chooses their own cards
+      const far = me >= 0 ? i !== me : !!fight, keys = lone() ? 0 : i; // your friend or the bot chooses their own cards
       const why = q.lucky ? 'You skipped last time: better cards' : !state.round ? 'Before round 1' : state.winner < 0 ? 'Double knockout: better luck for both' : state.winner === i ? 'Won the round' : 'Lost the round: better luck';
       if (!q.left) { side.replaceChildren(title, make('p', why), make('div', q.skipped ? 'Skipped. Better cards next time!' : q.total ? 'Ready!' : 'No card this time', 'done')); return; }
       const asking = q.asking && CARDS[q.asking], hand = make('div', undefined, 'hand');
@@ -453,7 +464,7 @@
       skip.type = 'button'; skip.hidden = !!asking;
       if (far) skip.disabled = true; else skip.addEventListener('click', () => { clicks[keys] = 1 << (Sim.PICK_BIT + list.length); });
       const [back, on, light, heavy] = ['left', 'right', 'light', 'heavy'].map((id) => keyOf(keys, id)), take = hands[keys] ? Pad.answers(hands[keys])[0] : `${light} or ${heavy}`;
-      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? `${worn[1][i] || 'Your friend'} is choosing.` : `${back} ${on} to look, ${take} to take`));
+      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? `${called || 'Your friend'} is choosing.` : `${back} ${on} to look, ${take} to take`));
     });
   }
 
@@ -496,11 +507,11 @@
       else if (key && key[1] === IN.LIGHT && !e.repeat) ending.press(); else return;
       e.preventDefault(); return;
     }
-    if (key) using(fight || (practice() && dummy !== 'keys') ? 0 : key[0], null);
-    if (key && key[1] === Sim.PAUSE && !e.repeat) { e.preventDefault(); if (performance.now() - leftAt > 400) pressPause(practice() ? 0 : key[0]); return; }
+    if (key) using(fight || mode === 'bot' || (practice() && dummy !== 'keys') ? 0 : key[0], null);
+    if (key && key[1] === Sim.PAUSE && !e.repeat) { e.preventDefault(); if (performance.now() - leftAt > 400) pressPause(lone() ? 0 : key[0]); return; }
     if (pause.open) { // whoever paused moves through the menu. Online, everyone has their own
       if (e.code === 'Enter') { if (!e.target.closest('button')) { e.preventDefault(); pause.key(IN.LIGHT); } return; }
-      if (!key || !(fight || practice() || key[0] === state.paused - 1)) return;
+      if (!key || !(lone() || key[0] === state.paused - 1)) return;
       if (e.repeat && !(key[1] & (IN.JUMP | IN.UP | IN.DOWN))) return;
       e.preventDefault(); pause.key(key[1]);
       return;
@@ -553,6 +564,7 @@
     choices(box, Object.keys(FIGHTERS).map((id) => [id, FIGHTERS[id].name, SKINS[id][0].look.base]), kinds[i], (id) => setFighter(i, id));
   });
   for (const i of [0, 1]) { help(i); keyText(i); tryouts(i); }
+  foe = Bot.LEVELS[menu.load('law-foe')] ? Number(menu.load('law-foe')) : -1; opponents();
   apply(); settings(); catalog(); wardrobe(); drawSeats();
   select = Select.create({
     menu, coat: (i, both) => (i ? coats(both)[1] : menu.worn[both[0]]), wear(i, kind, n) { if (i) second[kind] = n; else menu.wear(kind, n); },
@@ -566,9 +578,9 @@
   });
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; labels(); });
   const click = (id, does) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); does(e.currentTarget); });
-  click('go', () => choose('two'));
+  click('go', () => choose(foe < 0 ? 'two' : 'bot'));
   click('alone', () => choose('alone'));
-  click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start('two'); });
+  click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start(mode); });
   click('settings', () => { if (fight) { stop(); online.open(); } else go('local'); });
   click('leave', home); click('toHome', leave); click('stay', home);
   click('normal', () => { Object.assign(rules, RULES); remember(); settings(); });
@@ -602,7 +614,10 @@
         if (state.round !== prev.round) prev = structuredClone(state);
         if (state.paused || state.back) continue;
         view.react(events, state); view.tick(state); Effects.react(events, state); Effects.tick(state);
-        if (state.phase === 3) over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
+        if (state.phase === 3) {
+          over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
+          if (bot) { $('overText').textContent = state.winner ? `The ${botName().toLowerCase()} won.` : `You beat the ${botName().toLowerCase()}!`; $('overText').hidden = false; }
+        }
       }
       pauses(); dealt();
       view.draw(prev, state, playing && !stuck && !state.paused ? owed / pace : 1);
