@@ -29,7 +29,7 @@
     const boxesAt = (c) => { const all = mine(c, 'box'), here = all.find((o) => !o.rest && Math.abs(o.x - c.p.x) < 30 * ONE && Math.abs(o.y - c.p.y) < 40 * ONE); return all.length > 1 && here ? [here, all.find((o) => o !== here)] : null; };
     const off = (o) => { const y = o.y >> 8; return o.x < K.leftAt(y) * ONE || o.x > K.rightAt(y) * ONE; };
     // Where something that fell from y0 to y1 comes to rest, or 0
-    function floorAt(x, y0, y1) { if (y1 >= MAP.ground * ONE) return MAP.ground * ONE; const q = K.floorBetween(x, y0, y1); return q ? q.y * ONE : 0; }
+    function floorAt(x, y0, y1) { const g = K.groundAt(x); if (y1 >= g) return g; const q = K.floorBetween(x, y0, y1); return q ? q.y * ONE : 0; }
 
     const SPECIALS = {
       knock: {
@@ -198,7 +198,7 @@
           const floor = o.vy > 0 ? floorAt(o.x, foot, o.y + o.h * ONE) : 0;
           if (off(o)) { o.life = o.age; return; }
           if (!floor) return;
-          if (o.act !== 1) { o.y = floor - o.h * ONE; o.life = o.age; return; }
+          if (o.act !== 1 || floor > MAP.ground * ONE) { o.y = floor - o.h * ONE; o.life = o.age; return; }
           // A cactus lands on its feet and waits for someone to touch it.
           o.go = 2; o.y = floor - o.h * ONE; o.vx = 0; o.vy = 0; o.age = 0; o.life = 260; k.fx('planted');
         },
@@ -242,7 +242,7 @@
           const { o, s, me, foe } = k, foot = o.y + o.h * ONE;
           if (o.zap) o.zap--;
           if (o.rest) o.rest--;
-          if (!o.held) { o.vy = Math.min(o.vy + px(0.3), px(6)); o.y += o.vy; const floor = o.vy > 0 ? floorAt(o.x, foot, o.y + o.h * ONE) : 0; if (floor) { o.y = floor - o.h * ONE; o.vy = 0; o.held = 1; } }
+          if (!o.held) { o.vy = Math.min(o.vy + px(0.3), px(6)); o.y += o.vy; const floor = o.vy > 0 ? floorAt(o.x, foot, o.y + o.h * ONE) : 0; if (floor) { o.y = floor - o.h * ONE; o.vy = 0; o.held = 1; if (floor > MAP.ground * ONE) o.life = o.age; } }
           const to = s.things.find((q) => q !== o && q.type === 'box' && q.maker === o.maker);
           if (!to || o.age < 10) return;
           for (const q of s.things) {

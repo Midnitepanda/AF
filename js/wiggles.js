@@ -112,7 +112,7 @@
           p.vx = c.dir * px(4.8);
           if (c.dir) p.face = c.dir;
           const next = p.x + p.vx;
-          if (p.ground === 2 && !K.floorBetween(next, p.y, p.y) || p.ground === 3 && next > (MAP.cliffTop.x1 - 6) * ONE) p.vx = 0;
+          if (p.ground === 2 && !K.floorBetween(next, p.y, p.y) || p.ground === 1 && K.groundAt(next) > MAP.ground * ONE || p.ground === 3 && next > (MAP.cliffTop.x1 - 6) * ONE) p.vx = 0;
           if (p.ground && t < 78 && !(t > 22 && c.press & (IN.SPECIAL | IN.JUMP | IN.LIGHT | IN.HEAVY))) return;
           p.hidden = 0; p.stage = 1; p.time = 0; p.wantFor = 0; p.buffer = 0; p.vx >>= 2; hop(p, 7.6); c.fx('burst');
         },
@@ -254,7 +254,8 @@
           }
           o.vy = Math.min(o.vy + px(0.42), px(8));
           o.x = clamp(o.x + o.vx, (K.leftAt(y) + 8) * ONE, (K.rightAt(y) - 8) * ONE);
-          const floor = K.floorBetween(o.x, foot, foot + o.vy), ground = foot + o.vy >= MAP.ground * ONE, low = o.x <= (K.leftAt((foot >> 8) + 4) + 8) * ONE;
+          const floor = K.floorBetween(o.x, foot, foot + o.vy), ground = foot + o.vy >= MAP.ground * ONE && K.groundAt(o.x) === MAP.ground * ONE, low = o.x <= (K.leftAt((foot >> 8) + 4) + 8) * ONE;
+          if (o.y > (MAP.ground + 50) * ONE) { o.x = me.x; o.y = me.y - 40 * ONE; o.vy = 0; } // fell off the map: back to his big brother
           o.stuck = o.vy >= 0 && (ground || floor || low) ? 1 : 0;
           if (o.stuck) { if (ground || floor) o.y = ((ground ? MAP.ground : floor.y) - o.h) * ONE; o.vy = 0; if (o.act === 2 && o.age - o.held > 4) o.act = 0; } else o.y += o.vy;
           if (lost && Math.abs(dx) < 14 * ONE && Math.abs(lost.y - o.y) < 16 * ONE) { // Fetched! It flies back to his big brother.
