@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within, groundAt } = root.Sim;
-  const { LIST } = root.Maps, { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt, Showtime } = root;
+  const { LIST } = root.Maps, { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt, BossArt, Showtime } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const UP = 54, FULL = H + UP + 32, LEAST = 250; // the picture has 54 more rows at the top and 32 at the bottom, for taller screens
   const INK = '#0e0f0a', EMPTY = '#2b1b10';
@@ -177,6 +177,7 @@
           }
           case 'break': say(x, y - 28, 'Guard broken!', '#ffd27a', 52); ring(x, y, 4, 50, 16, '#ffd27a', 1, 4); burst(x, y, 26, ['#a8f0ff', '#ffffff'], { speed: 5, size: 3 }); break;
           case 'throw': say(x, y - 28, 'Thrown!', '#ffd27a'); break;
+          case 'stagger': say(x, y - 60, 'Staggered! Go!', '#ffd27a', 72); ring(x, y, 8, 110, 24, '#ffd27a', 1, 5); flash(x, y, 160, '#ffd27a', 16); burst(x, y, 40, ['#ffd27a', '#ffffff'], { speed: 7, size: 3, life: 30 }); jolt(14); punch(0.04); break;
         }
         if (e.type === 'fx') effect(e, x, y, look, s);
         if (e.type === 'hit' && !e.damage) burst(x, y - 14, 18, ['#ff6b4a'], {});
@@ -199,6 +200,7 @@
     }
     function effect(e, x, y, look, s) {
       const me = s.players[e.player], feet = y + FIGHTERS[me.kind].h / 2;
+      if (boss && boss.effect(e, x, y, look, me)) return;
       if (own[me.kind] && own[me.kind].effect(e, x, y, look, me)) return;
       switch (e.fx) {
         case 'smoke':
@@ -289,6 +291,7 @@
       if (p.energy >= ENERGY && s.frame % 5 === 0) bits.push({ x: x + rnd(-14, 14), y: y - rnd(0, 8), vx: 0, vy: -rnd(0.6, 1.4), life: 26, color: pick([c.hot, c.magic]), grav: 0, drag: 1, glow: 1, size: 2 });
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
       if (p.kind === 'wiggles') { if (p.wolf && speed > 2 && s.frame % 3 === 0) ghost(dolls[i], x, y, '#5ab4ff', 12, 0.3); }
+      if (boss && i && s.boss) boss.follow(p, x, y, c, m, s);
       if (own[p.kind]) own[p.kind].follow(p, x, y, c, m, s);
       if (!m) return;
       if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move), p.quick).start) strike(p, c); return; }
@@ -525,8 +528,8 @@
     const ball2 = (x, y, r, color) => poly(lit, ngon(x, y, r, 10, 0), color);
     // Everything only Mr. Wiggles, Bogwick or Tribbles draws is in wiggles-art.js, bogwick-art.js and tribbles-art.js.
     const kit = { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame };
-    const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), cat = TribblesArt.create(kit), own = { wiggles: dog, bogwick: frog, tribbles: cat };
-    if (Showtime) stage = Showtime.create({ ...kit, rock, strand, paw: cat.paw, lookOf });
+    const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), cat = TribblesArt.create(kit), own = { wiggles: dog, bogwick: frog, tribbles: cat }, boss = BossArt ? BossArt.create({ ...kit, paw: cat.paw }) : null;
+    if (Showtime) stage = Showtime.create({ ...kit, rock, strand, paw: cat.paw, lookOf, boss });
     function strand(x0, y0, x1, y1, color, w) {
       lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); lit.moveTo(x0, y0);
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
@@ -534,6 +537,7 @@
     }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = lookOf(s, o.maker), left = o.life - o.age;
+      if (boss && boss.thing(o, x, y, c)) return;
       if (dog.thing(o, x, y, c, me, left) || frog.thing(o, x, y, c, me, left) || cat.thing(o, x, y, c, me, left)) return;
       switch (o.type) {
         case 'clone': {
@@ -731,6 +735,7 @@
         fighter(s.players[i], i, at[i][0], at[i][1], t, s);
         if (deep) for (const ctx of [g, lit]) ctx.restore();
       }
+      if (boss && s.boss && !acting) boss.over(s.players[1], at[1][0], at[1][1]);
       if (acting) stage.front();
       for (const [o, x, y] of spots) if (!behind[o.type]) thing(o, x, y, s);
       for (const q of rings) { const k = 1 - q.life / q.max, r = q.from + (q.to - q.from) * (1 - (1 - k) * (1 - k)); lit.globalAlpha = 1 - k * k; lit.strokeStyle = q.color; lit.lineWidth = Math.max(1, q.w * (1 - k)); lit.beginPath(); lit.ellipse(q.x, q.y, Math.max(0.5, r), Math.max(0.5, r * q.flat), 0, 0, TAU); lit.stroke(); }
@@ -865,7 +870,7 @@
           slab(px, ey - 2, ew, 36, INK, 20 * way); slab(px + 8, ey + 6, ew - 16, 20, EMPTY, 11 * way);
           slab(i ? px + ew - 8 - w : px + 8, ey + 6, w, 20, full ? (frame % 20 < 10 ? '#ffffff' : c.hot) : fill >= 1 ? c.light : c.base, 11 * way);
         }
-        rests[i].forEach((r, k) => rest(i ? canvas.width - 40 - 656 - 54 - k * 62 : 40 + 656 + k * 62, ey - 11, k, p['cool' + k] / r.full, r.flash, denied[i] && denied[i].slot === k ? denied[i].life : 0, c));
+        if (!s.boss || !i) rests[i].forEach((r, k) => rest(i ? canvas.width - 40 - 656 - 54 - k * 62 : 40 + 656 + k * 62, ey - 11, k, p['cool' + k] / r.full, r.flash, denied[i] && denied[i].slot === k ? denied[i].life : 0, c));
         if (full) text('Super ready', i ? canvas.width - 40 : 40, ey - 14, 36, c.hot, side);
         if (combo[i]) { text(combo[i].n + ' hits', edge, 290, 84 + combo[i].pop * 6, c.hot, side); }
         if (said[i]) { out.globalAlpha = Math.min(1, said[i].life / 14); text(said[i].name, edge, 346, 40, '#ffffff', side); out.globalAlpha = 1; }

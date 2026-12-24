@@ -127,6 +127,25 @@ td{color:#e9dfc4;text-transform:none}
 #skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
 #skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
 #skinDots i.on{background:#f0c987}
+/* The campaign (js/journey.js): its picture is 314 by 130 big pixels and fits between the bars */
+.mid:has(#campaign:not([hidden])){padding:0;align-items:center}
+#campaign{position:relative;width:min(100%,calc((100dvh - 40*var(--p))*314/130));aspect-ratio:314/130;container-type:inline-size;--q:calc(100cqw/314)}
+#journeyView{width:100%;height:100%;image-rendering:pixelated}
+#journeyNodes button{position:absolute;width:6%;height:12%;min-height:0;padding:0;border:0;background:none;transform:translate(-50%,-50%)}
+#journeyNodes button:disabled{cursor:default}
+#campaign button{font-family:var(--big);text-transform:uppercase;line-height:1}
+#journeyWho,#talk .tools button{min-height:0;padding:calc(2*var(--q)) calc(5*var(--q));font-size:max(16px,calc(7*var(--q)));background:#214629;color:#f3f1e2;border:3px solid var(--ink2);box-shadow:inset 0 3px #4c8052}
+#journeyWho{position:absolute;left:calc(5*var(--q));top:calc(4*var(--q))}
+#journeyWho.on,#talk #talkNext{background:#f5f3e6;color:#0e0f0a;box-shadow:inset 0 -5px #df8a2c}
+#talk{position:absolute;left:4%;right:4%;bottom:4%;min-height:32%;display:flex;flex-direction:column;padding:calc(6*var(--q)) calc(8*var(--q)) calc(4*var(--q));background:#4a3220;border:calc(2*var(--q)) solid var(--ink2);box-shadow:inset 0 var(--q) #7a5835;color:#f3f1e2;text-transform:none}
+#talkWho{position:absolute;left:calc(6*var(--q));top:calc(-7*var(--q));padding:var(--q) calc(4*var(--q)) calc(1.5*var(--q));font-weight:400;font-size:max(18px,calc(8*var(--q)));text-transform:uppercase;background:#f5f3e6;color:#0e0f0a;border:var(--q) solid var(--ink2)}
+#talkText{flex:1;font-size:max(20px,calc(9.5*var(--q)));line-height:1.1}
+#talk .tools{justify-content:flex-end}
+#talk.letter{background:#e6d5a8;box-shadow:inset 0 var(--q) #fff3cf;color:#2b1b10}
+#talk.teller{background:#0e0f0ae6;box-shadow:none;color:#f0c987}
+#journeyCards{position:absolute;inset:8% 6%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2%;align-items:center}
+#journeyCards .card{min-height:70%;font-size:max(17px,calc(8*var(--q)));text-transform:uppercase}
+#journeyCards .card canvas{width:calc(24*var(--q))}
 /* The fighter screen (js/select.js) */
 #select{position:relative;width:100%}
 #roster{position:absolute;top:0;image-rendering:pixelated;pointer-events:none}
@@ -301,6 +320,7 @@ td{color:#e9dfc4;text-transform:none}
   <div class="mid">
   <div id="mainMenu">
     <nav id="buttons" aria-label="Main menu">
+      <button type="button" data-go="campaign">Campaign</button>
       <button type="button" data-go="local">Local</button>
       <button type="button" data-go="online">Online</button>
       <button type="button" data-go="options">Options</button>
@@ -323,6 +343,17 @@ td{color:#e9dfc4;text-transform:none}
       <div id="skinDots" role="img"></div>
     </section>
   </div>
+  <section id="campaign" hidden>
+    <canvas id="journeyView" aria-hidden="true"></canvas>
+    <div id="journeyNodes"></div>
+    <button type="button" id="journeyWho"></button>
+    <div id="journeyCards" hidden></div>
+    <div id="talk" hidden>
+      <strong id="talkWho"></strong>
+      <p id="talkText" aria-live="polite"></p>
+      <div class="tools"><button type="button" id="talkSkip">Skip</button><button type="button" id="talkNext">Next</button></div>
+    </div>
+  </section>
   <section id="setup" class="panel" hidden>
     <div class="rules"><div class="wide"><h3>Fight against</h3><div class="pick2" id="foe"></div></div></div>
     <div class="versus with">
@@ -514,7 +545,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'shop', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'skins', 'boss', 'sim', 'bot', 'rollback', 'bracket', 'link', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-boss', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'boss-art', 'showtime', 'render', 'menu', 'shop', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);
