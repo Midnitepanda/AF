@@ -85,6 +85,7 @@
         },
       },
     ],
+    hollow: [{ name: 'The Hollow King', look: { base: '#5a2cc0', light: '#b98aff', dark: '#1c1038', magic: '#7a3cf0', hot: '#efe2ff', night: '#0a0618' } }],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;
