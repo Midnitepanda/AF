@@ -489,7 +489,7 @@
     watching,
     page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
   });
-  function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
+  function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; Sound.volume(options.values.sounds, options.values.music); if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
   function setFighter(i, id) {
     kinds[i] = id; help(i); tryouts(i); wardrobe();
     if (playing) { renew(); labels(); } else reset();
