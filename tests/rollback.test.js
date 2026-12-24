@@ -37,6 +37,30 @@ function duel({ kinds = KINDS, seconds = 40, ping = 60, jitter = 30, loss = 0.1,
   while (plain.frame < sure) said.push(...Sim.step(plain, [keys[0][plain.frame], keys[1][plain.frame]]));
   return { sides, plain, said, shown, stats, keys };
 }
+test('pausing over a bad connection stops both at the same step, and only the one who paused goes on', () => {
+  const options = { rules: { wins: 3, cards: 0 }, seed: 9 }, P = Sim.PAUSE;
+  const sides = [0, 1].map((me) => Rollback.create({ id: 1, state: Sim.create(KINDS, options), me, delay: 2, step })), press = [fighter(5, Sim.IN.RIGHT), fighter(8, Sim.IN.LEFT)], keys = [[0, 0], [0, 0]], mail = [[], []];
+  // Player 2 pauses at 200, player 1 can't end it at 300, player 2 goes on at 400. Player 1 pauses at 700 while player 2 does too.
+  const extra = [{ 300: P, 700: P, 800: P }, { 200: P, 400: P, 703: P }], seen = [new Set(), new Set()];
+  for (let t = 0; t < 1200; t++) {
+    sides.forEach((side, i) => {
+      mail[i] = mail[i].filter((m) => { if (m.at > t) return true; side.receive(JSON.parse(m.text)); return false; });
+      const k = (press[i]() & 0x1ff) | (extra[i][t] || 0);
+      if (side.tick(k).moved) keys[i].push(k); else assert.ok(!extra[i][t], 'the key was read');
+      if (side.now.paused) seen[i].add(side.now.paused);
+      if (t % 7) mail[1 - i].push({ at: t + 4 + (t % 3), text: JSON.stringify(side.packet()) });
+    });
+    if (t === 390) assert.deepStrictEqual(sides.map((s) => s.now.paused), [2, 2]);
+    if (t === 520) assert.deepStrictEqual(sides.map((s) => s.now.paused), [0, 0]);
+    if (t === 780) assert.deepStrictEqual(sides.map((s) => s.now.paused), [1, 1]);
+  }
+  assert.ok(!sides[0].split && !sides[1].split, 'never out of step');
+  const [a, b] = settle(sides), plain = Sim.create(KINDS, options);
+  assert.strictEqual(a.frame, b.frame);
+  assert.strictEqual(Rollback.sum(a), Rollback.sum(b));
+  for (let n = 0; plain.frame < a.frame; n++) Sim.step(plain, [keys[0][n], keys[1][n]]);
+  assert.strictEqual(Rollback.sum(plain), Rollback.sum(a), 'the same as without a connection');
+});
 // Lets every message arrive, so both can finish what they were guessing.
 function settle(sides) { for (let n = 0; n < 3; n++) { sides[0].receive(sides[1].packet()); sides[1].receive(sides[0].packet()); } return sides.map((s) => s.sure); }
 

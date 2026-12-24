@@ -1,4 +1,4 @@
-// Keyboard, menus and the 60-steps-a-second loop.
+// Keyboard, controllers, menus and the 60-steps-a-second loop.
 (function () {
   'use strict';
   const { IN, FIGHTERS, ONE } = Sim, { CARDS, TIERS, LUCK, RULES } = Cards, { SKINS } = Skins;
@@ -75,6 +75,8 @@
   const tapped = new Set(); // so a very quick tap between two steps still counts
   const kinds = ['victor', 'evenfall'], second = {}; // second: the skins of player 2, for each fighter
   const rules = Object.assign({}, RULES), trying = [[], []], clicks = [0, 0];
+  const pads = Pad.create(), cursor = Pad.cursor(), padHeld = [0, 0], padTapped = [0, 0]; // what the controllers of both players hold, and what they just pressed
+  let seat = [-1, -1], chose = false; // the controller of each player in a fight on one computer, by the browser's number. chose: someone chose it by hand
   let state, prev, view, mode = 'alone', dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one keyboard), dev or online
   let fight = null, online = null, worn = null, stuck = 0; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent
   const $ = (id) => document.getElementById(id), practice = () => mode !== 'two';
@@ -85,11 +87,17 @@
     if (view) view.clear();
     dress();
   }
+  // The same, but a paused fight stays paused: for changes you make in the pause menu.
+  function renew() {
+    const was = state.paused;
+    reset(); state.paused = was;
+    if (view) view.tick(state);
+  }
   function inputs() {
     const r = [0, 0];
     for (const k of [...held, ...tapped]) if (options.keys[k]) r[options.keys[k][0]] |= options.keys[k][1];
     tapped.clear();
-    clicks.forEach((bits, i) => { r[i] |= bits; clicks[i] = 0; });
+    for (const i of [0, 1]) { r[i] |= clicks[i] | padHeld[i] | padTapped[i]; clicks[i] = padTapped[i] = 0; }
     if (fight) return [r[0] | r[1], 0]; // online, both halves of the keyboard are yours
     if (practice() && DUMMY[dummy].press) {
       const [a, b] = state.players, away = (a.x - b.x) / ONE;
@@ -110,13 +118,15 @@
     });
   }
   // What the keys are called, for player i
-  const keyOf = (i, id) => options.sign(i, id);
+  const hands = [null, null]; // the kind of controller a player used last, or null for the keyboard
+  const keyOf = (i, id) => (hands[i] ? options.sign('pad', id, hands[i]) : options.sign(i, id));
   function keyText(i) {
-    const k = (id) => { const b = document.createElement('b'); b.textContent = keyOf(i, id); return b; }, br = document.createElement('br');
-    $('keys' + (i + 1)).replaceChildren(k('left'), ' ', k('right'), ' run, ', k('jump'), ' jump, ', k('down'), ' down, ', k('roll'), ' roll', br, k('light'), ' light, ', k('heavy'), ' heavy, ', k('block'), ' block, ', k('special'), ' special', i ? ' (or number pad 1, 2, 3, 5 and 0 to roll)' : '');
+    const some = (does, ...ids) => { const span = document.createElement('span'); span.append(...ids.map((id) => { const b = document.createElement('b'); b.textContent = keyOf(i, id); return b; }), does); return span; };
+    $('keys' + (i + 1)).replaceChildren(some('run', 'left', 'right'), some('jump', 'jump'), some('down', 'down'), some('roll', 'roll'), some('light', 'light'), some('heavy', 'heavy'), some('block', 'block'), some('special', 'special'), some('pause', 'pause'),
+      ...(i && !hands[i] ? [some('Number pad: 1, 2, 3, 5, and 0 to roll')] : []));
   }
   function help(i, kind = kinds[i], right = i) {
-    const special = keyOf(right, 'special'), fwd = `${keyOf(right, 'left')} or ${keyOf(right, 'right')}`, [up, down, block, heavy] = ['jump', 'down', 'block', 'heavy'].map((id) => keyOf(right, id));
+    const special = keyOf(right, 'special'), fwd = `${keyOf(right, 'left')} or ${keyOf(right, 'right')}`, [up, down, block, heavy] = [hands[right] ? 'up' : 'jump', 'down', 'block', 'heavy'].map((id) => keyOf(right, id));
     const keys = [special, `${fwd} + ${special}`, `${up} + ${special}`, `${down} + ${special}`, `${block} + ${special}`, `${heavy} + ${special}`];
     const names = [...Sim.SLOTS[kind].map(([ground, air]) => (ground === air ? Sim.SPECIALS[ground].name : `${Sim.SPECIALS[ground].name} / ${Sim.SPECIALS[air].name}`)), `Super: ${Sim.SPECIALS[Sim.SUPERS[kind]].name}`];
     $('how' + i).replaceChildren(...names.map((name, k) => {
@@ -159,43 +169,156 @@
   } catch (e) { /* nothing saved */ }
   // Which screen is open: 'home', 'setup', 'online', 'options', 'bye', or '' for the arena.
   function screen(name) {
-    menu.show(name); options.stop();
+    cursor.close(); menu.show(name); options.stop();
     if (name) { playing = false; held.clear(); }
   }
   function labels() {
-    const far = mode === 'online', alone = practice() && !far;
-    $('dummy').hidden = !alone; $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
-    $('who1').textContent = far ? 'You' : 'Player 1';
-    $('who2').textContent = far ? 'Your friend' : alone ? 'Training dummy' : 'Player 2';
-    $('reset').hidden = far; $('back').textContent = far ? 'Leave the match' : 'Main menu';
-    $('devPanel').hidden = mode !== 'dev'; $('arena').classList.toggle('dev', mode === 'dev');
-    $('arena').classList.toggle('choosing', far);
-    document.querySelectorAll('.try').forEach((box) => { box.hidden = !alone; });
+    const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? fight.me : 0;
+    $('toPractice').hidden = !alone; $('reset').hidden = far;
+    $('back').firstChild.data = far ? 'Leave match' : 'Main menu';
+    $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
+    $('who1').textContent = `${far ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
+    $('who2').textContent = `${far ? 'Your friend' : alone ? 'Dummy' : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
+    devPanel(mode === 'dev');
   }
+  // The dev menu sits next to the arena. While it's hidden, the arena has the whole window.
+  function devPanel(on) { $('devPanel').hidden = !on; $('devShow').hidden = on || mode !== 'dev'; }
+  // Real full screen, if the options say so and the browser allows it. It only works right after a click or a key.
+  let later = false; // it didn't, because a controller started the fight: try again at the next key or click
+  function full(on) {
+    const page = document.documentElement, keys = navigator.keyboard;
+    later = false;
+    if (!document.fullscreenEnabled || on === !!document.fullscreenElement) return;
+    if (!on) document.exitFullscreen().catch(() => {});
+    else page.requestFullscreen({ navigationUI: 'hide' }).then(() => keys && keys.lock && keys.lock(['Escape'])).catch(() => { later = playing; }); // so Esc can pause. Holding it still leaves full screen
+  }
+  const battle = (on) => { if (options.values.full === 1 || (on && options.values.full)) full(on); };
+  for (const type of ['keydown', 'pointerup']) addEventListener(type, (e) => { if (later && playing && e.code !== 'Escape') battle(true); }, true);
   function start(how) {
     mode = how; playing = true;
-    screen(''); $('over').hidden = true; labels(); wardrobe();
+    screen(''); $('over').hidden = true; wardrobe();
     if (how === 'dev') dev.open();
-    reset();
+    reset(); labels(); battle(true);
   }
-  // The end of a match
+
+  // ---- Pausing. The fight itself knows who paused (js/sim.js), and this shows the menu for it. ----
+  let stopped = 0, pausedAt = 0, leftAt = -1000; // leftAt: when the browser left full screen by itself
+  function pressPause(i = 0) { clicks[i] |= Sim.PAUSE; pausedAt = performance.now(); if (!fight) state.pausing[i] = 0; }
+  function pauses() {
+    const who = playing ? state.paused : 0;
+    if (who === stopped) return;
+    stopped = who; held.clear();
+    if (!who) { pause.hide(); if (playing) battle(true); return; }
+    const mine = !fight || who - 1 === fight.me;
+    pause.show(fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
+  }
+  // ---- Controllers ----
+  // Which player a controller belongs to, or -1. Alone or online, every controller is yours.
+  const playerOf = (p) => (fight ? 0 : practice() ? (dummy === 'keys' && pads.list.indexOf(p) === 1 ? 1 : 0) : seat.indexOf(p.index));
+  // One controller goes to player 2, so the other can use the keyboard. Two go to one player each.
+  function seats() {
+    const all = pads.list.map((p) => p.index), gone = (i) => !all.includes(seat[i]);
+    if (playing && mode === 'two') { // in the middle of a match nobody trades places
+      for (const n of all) if (!seat.includes(n)) { const i = gone(1) ? 1 : gone(0) ? 0 : -1; if (i >= 0) seat[i] = n; }
+    } else {
+      if (seat.some((n) => n >= 0 && !all.includes(n))) chose = false;
+      if (!chose) seat = all.length > 1 ? [all[0], all[1]] : [-1, all.length ? all[0] : -1];
+    }
+    drawSeats();
+  }
+  function drawSeats() {
+    for (const i of [0, 1]) {
+      const box = $('seat' + i), list = [[-1, 'Keyboard'], ...pads.list.map((p, n) => [p.index, pads.list.length > 1 ? `Controller ${n + 1}` : 'Controller'])];
+      box.replaceChildren(); choices(box, list, pads.list.some((p) => p.index === seat[i]) ? seat[i] : -1, (n) => { if (n >= 0 && seat[1 - i] === n) seat[1 - i] = seat[i]; seat[i] = n; chose = true; drawSeats(); });
+    }
+    $('seatHint').hidden = pads.list.length > 0;
+  }
+  let noteEnd = 0;
+  function note(text) { $('note').textContent = text; $('note').hidden = false; clearTimeout(noteEnd); noteEnd = setTimeout(() => { $('note').hidden = true; }, 3500); }
+  function plugged(came, went) {
+    const lost = playing && !state.paused && went.length ? went.map((p) => (fight || practice() ? (pads.list.length ? -1 : 0) : seat.indexOf(p.index))).find((i) => i >= 0 && hands[i]) : undefined;
+    seats();
+    if (lost !== undefined) pressPause(lost); // like taking your hands off: the fight waits for you
+    const p = came[came.length - 1], i = p && mode === 'two' && playing ? seat.indexOf(p.index) : -1;
+    if (went.length) note('Controller disconnected'); else if (p) note(i >= 0 ? `Controller connected: player ${i + 1}` : 'Controller connected');
+  }
+  // The keys on screen are the ones you're using: keyboard or controller.
+  function using(i, kind) {
+    if (hands[i] === kind) return;
+    hands[i] = kind;
+    if (kind) options.shape = kind;
+    signs();
+  }
+  function signs() {
+    if (fight) { const me = fight.me; about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
+    for (const i of [0, 1]) keyText(i);
+    apply(); shown = ''; if (pause.open) pause.hint();
+  }
+  // Once per picture: what the controllers do, in the fight or in a menu
+  function control(now) {
+    padHeld.fill(0);
+    for (const p of pads.poll(now, plugged)) {
+      const i = playerOf(p), fresh = [...p.fresh];
+      if (fresh.length && i >= 0) using(i, p.kind);
+      if (options.asking) { const b = fresh[0]; if (b !== undefined) options.press(b); pads.hush(p); continue; }
+      if (menu.where || !playing || state.paused) { steer(p, i); pads.hush(p); continue; }
+      if (i < 0) continue;
+      if (fresh.some((b) => options.buttons[b] === Sim.PAUSE)) { pads.hush(p); pressPause(i); continue; }
+      const only = (list) => pads.bits(p, options.buttons, list) & ~Sim.PAUSE;
+      padHeld[i] |= only(p.down); padTapped[i] |= only(p.fresh);
+      if (state.phase === 4 && p.fresh.has(p.yes)) padTapped[i] |= IN.LIGHT; // the button that says yes in a menu takes a card too
+    }
+  }
+  function steer(p, i) {
+    const bits = { up: IN.JUMP, down: IN.DOWN, left: IN.LEFT, right: IN.RIGHT, yes: IN.LIGHT };
+    for (const what of p.menu) {
+      const way = ['up', 'down', 'left', 'right'].includes(what);
+      if (menu.where === 'home') menu.press(what === 'start' ? 'yes' : what);
+      else if (menu.where) {
+        const go = $({ setup: 'go', online: 'ready' }[menu.where] || 'toHome');
+        if (way) cursor.move(what); else if (what === 'yes') cursor.press(); else if (what === 'no') home(); else if (what === 'start' && go.id !== 'toHome' && go.getClientRects().length) go.click();
+      } else if (!playing) {
+        if (resting()) break;
+        if (what === 'up' || what === 'down') ending.move(what === 'up' ? -1 : 1); else if (what === 'yes' || what === 'start') ending.press();
+      } else if (pause.open && (fight || practice() || i === state.paused - 1)) {
+        if (what === 'start') pressPause(fight || practice() ? 0 : i); else if (what === 'no') pause.back(); else if (bits[what]) pause.key(bits[what]);
+      } else continue;
+      if (menu.where && menu.where !== 'home') cursor.open($('home'));
+      if (menu.where || !playing || !state.paused) break; // that opened something else
+    }
+  }
+  // The cards both of you have now, for the pause menu
+  function holding() {
+    $('mine').replaceChildren(...[0, 1].map((n) => {
+      const i = fight && fight.me ? 1 - n : n, box = make('div'), dl = make('dl', undefined, 'list');
+      dl.append(...state.cards[i].map(([id, count, k]) => cardRow(CARDS[id], count, k)));
+      box.append(make('h3', `Cards of ${FIGHTERS[state.players[i].kind].name}`), state.cards[i].length ? dl : make('p', 'None yet.'));
+      return box;
+    }));
+  }
+  // The end of a match. Keys do nothing for a second, so still hitting attack doesn't choose something.
+  let endedAt = 0;
+  const resting = () => performance.now() - endedAt < 1000;
   function over(title) {
-    playing = false; held.clear(); $('cards').hidden = $('wait').hidden = true;
+    endedAt = performance.now(); playing = false; held.clear(); $('cards').hidden = $('wait').hidden = true;
     $('overTitle').textContent = title; $('over').hidden = false; $('overText').hidden = true;
-    $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to the room' : 'Match settings';
+    $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to room' : 'Settings';
+    ending.first();
   }
   function home() {
     if (fight) stop();
     online.leave(); dev.close();
     help(0); help(1); $('how1').hidden = $('who2').hidden = false;
     screen('home');
+    if (options.values.full === 1) full(false);
   }
   // One of the five buttons in the main menu, or 'home' to go back
   function go(name) {
+    if (options.values.full === 2) full(true);
     if (name === 'home') home();
     else if (name === 'local') { mode = 'two'; settings(); wardrobe(); screen('setup'); }
     else if (name === 'online') { settings('onRules', online.rules); screen('online'); online.open(); }
-    else if (name === 'options') { screen('options'); options.draw(); }
+    else if (name === 'options') { $('options').append($('optAll')); screen('options'); options.draw(); }
     else if (name === 'dev') start('dev');
     else { screen('bye'); window.close(); } // a browser only closes windows that a page opened, so there is a goodbye too
   }
@@ -204,11 +327,12 @@
   function begin(match, both, looks, names) {
     fight = match; stuck = 0; mode = 'online'; playing = true; shown = '';
     held.clear(); tapped.clear(); clicks.fill(0);
-    screen(''); $('over').hidden = $('wait').hidden = true; labels();
+    screen(''); $('over').hidden = $('wait').hidden = true;
     worn = [looks, names];
     about(both[fight.me], both[1 - fight.me]);
     if (view) { view.clear(); view.you = fight.me; view.wear(looks, names); }
     [prev, state] = fight.pictures;
+    labels(); battle(true);
   }
   // Your fighter's moves, and your friend's
   function about(mine, theirs) {
@@ -220,6 +344,7 @@
     if (view) view.you = -1;
     $('cards').hidden = $('wait').hidden = $('over').hidden = true;
     reset(); screen('online');
+    if (options.values.full === 1) full(false);
   }
   // One step online. Your friend's keys may arrive late, so what you see can still change a little.
   function step() {
@@ -227,7 +352,7 @@
     online.post();
     [prev, state] = fight.pictures;
     view.react(events, state);
-    if (moved) view.tick(state);
+    if (moved && !state.paused && !state.back) view.tick(state);
     stuck = moved ? 0 : stuck + 1;
     $('wait').hidden = stuck < 40;
     if (fight.sure.phase !== 3) return;
@@ -239,8 +364,8 @@
   function waiting(mine, theirs) {
     if (!fight) return;
     const won = state.winner === fight.me;
-    $('again').textContent = mine ? 'Waiting for your friend...' : 'Rematch';
-    $('overText').textContent = theirs && !mine ? 'Your friend wants a rematch.' : won ? 'You won!' : 'Your friend won.';
+    $('again').textContent = mine ? 'Waiting' : 'Rematch';
+    $('overText').textContent = mine ? 'Waiting for your friend...' : theirs ? 'Your friend wants a rematch.' : won ? 'You won!' : 'Your friend won.';
     $('overText').hidden = false;
   }
 
@@ -268,14 +393,14 @@
       const skip = make('button', 'Skip: no commons next time, and at least one rare', 'skip' + (q.at === list.length ? ' on' : ''));
       skip.type = 'button'; skip.hidden = !!asking;
       if (far) skip.disabled = true; else skip.addEventListener('click', () => { clicks[keys] = 1 << (Sim.PICK_BIT + list.length); });
-      const [back, on, take, also] = ['left', 'right', 'light', 'heavy'].map((id) => keyOf(keys, id));
-      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? 'Your friend is choosing.' : `${back} ${on} to look, ${take} or ${also} to take`));
+      const [back, on, light, heavy] = ['left', 'right', 'light', 'heavy'].map((id) => keyOf(keys, id)), take = hands[keys] ? Pad.answers(hands[keys])[0] : `${light} or ${heavy}`;
+      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? 'Your friend is choosing.' : `${back} ${on} to look, ${take} to take`));
     });
   }
 
   // ---- Cards to try in practice, and the list of all of them ----
   function tryouts(i) {
-    const box = document.querySelector(`.try[data-player="${i}"]`), grid = make('div', undefined, 'grid'), about = make('p', i ? 'Give the dummy cards too.' : 'Click a card to try it. Click again for more of the same.');
+    const box = document.querySelector(`.try[data-player="${i}"]`), grid = make('div', undefined, 'grid'), about = make('p', i ? 'The dummy can have cards too.' : 'Click a card to try it. Click again for more of the same.');
     trying[i] = trying[i].filter(([id]) => !CARDS[id].kind || CARDS[id].kind === kinds[i]);
     for (const c of Object.values(CARDS).filter((q) => !q.kind || q.kind === kinds[i])) {
       const b = make('button', undefined, `t${c.tier}`);
@@ -286,82 +411,119 @@
       b.addEventListener('click', () => {
         const h = trying[i].find((q) => q[0] === c.id), k = c.choices ? 2 : 1;
         if (!h) trying[i].push([c.id, 1, c.choices ? 1 : 0]); else if (h[k] < (c.choices ? c.choices.length : c.most)) h[k]++; else trying[i].splice(trying[i].indexOf(h), 1);
-        mark(); tell(); b.blur(); if (practice() && playing) reset();
+        mark(); tell(); b.blur(); if (practice() && playing) renew();
       });
       grid.append(b);
     }
     box.replaceChildren(make('h3', 'Try cards'), grid, about);
   }
+  function cardRow(c, count = 0, k = 0) {
+    const d = make('div', undefined, `t${c.tier}`), kinds = c.choices ? `: ${k ? c.choices[k - 1].name.toLowerCase() : c.choices.map((q) => q.name.toLowerCase()).join(', ')}` : '';
+    d.append(picture(c.id), make('dt', c.name + (count > 1 ? ` ×${count}` : count ? '' : ` (${TIERS[c.tier].toLowerCase()})`)), make('dd', `${c.text}${kinds}.`));
+    return d;
+  }
   function catalog() {
-    const row = (c) => { const d = make('div', undefined, `t${c.tier}`); d.append(picture(c.id), make('dt', `${c.name} (${TIERS[c.tier].toLowerCase()})`), make('dd', c.text + (c.choices ? `: ${c.choices.map((q) => q.name.toLowerCase()).join(', ')}` : ''))); return d; };
     const all = Object.values(CARDS);
-    $('list').append(...all.filter((c) => !c.kind).map(row));
-    for (const [kind, f] of Object.entries(FIGHTERS)) { const dl = make('dl', undefined, 'list'); dl.append(...all.filter((c) => c.kind === kind).map(row)); $('own').append(make('h3', `Only for ${f.name}`), dl); }
+    $('list').append(...all.filter((c) => !c.kind).map((c) => cardRow(c)));
+    for (const [kind, f] of Object.entries(FIGHTERS)) { const dl = make('dl', undefined, 'list'); dl.append(...all.filter((c) => c.kind === kind).map((c) => cardRow(c))); $('own').append(make('h3', `Only for ${f.name}`), dl); }
   }
 
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !playing || e.target.closest('#devForm')) return;
-    if (e.code === 'Escape' && !fight) return home();
-    if (e.code === 'Enter' && !e.repeat && !fight && !e.target.closest('button')) return reset();
-    if (!options.keys[e.code]) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || menu.where || e.target.closest('input:not([type=range])')) return;
+    const key = options.keys[e.code];
+    if (!playing) { // the end of a match
+      if ($('over').hidden || resting()) return;
+      if (key && key[1] === IN.JUMP) ending.move(-1); else if (key && key[1] === IN.DOWN) ending.move(1);
+      else if (key && key[1] === IN.LIGHT && !e.repeat) ending.press(); else return;
+      e.preventDefault(); return;
+    }
+    if (key) using(fight || (practice() && dummy !== 'keys') ? 0 : key[0], null);
+    if (key && key[1] === Sim.PAUSE && !e.repeat) { e.preventDefault(); if (performance.now() - leftAt > 400) pressPause(practice() ? 0 : key[0]); return; }
+    if (pause.open) { // whoever paused moves through the menu. Online, everyone has their own
+      if (e.code === 'Enter') { if (!e.target.closest('button')) { e.preventDefault(); pause.key(IN.LIGHT); } return; }
+      if (!key || !(fight || practice() || key[0] === state.paused - 1)) return;
+      if (e.repeat && !(key[1] & (IN.JUMP | IN.DOWN))) return;
+      e.preventDefault(); pause.key(key[1]);
+      return;
+    }
+    if (e.code === 'Enter' && !e.repeat && !fight && practice() && !e.target.closest('button')) return reset();
+    if (!key) return;
     if (e.target.closest('button')) e.target.blur();
     e.preventDefault(); held.add(e.code); if (!e.repeat) tapped.add(e.code);
   });
+  // The browser left full screen, with Esc for example: that pauses too.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && playing && !state.paused && performance.now() - pausedAt > 400) { pressPause(); leftAt = pausedAt; } });
   addEventListener('keyup', (e) => held.delete(e.code));
-  addEventListener('blur', () => held.clear());
+  addEventListener('blur', () => { held.clear(); pads.list.forEach(pads.hush); });
 
   const menu = Menu.create({ go, worn() { if (options) { wardrobe(); dress(); } } });
   const options = Options.create({
     make, choices, save: menu.save, load: menu.load,
-    changed() { apply(); for (const i of [0, 1]) { help(i); keyText(i); } },
+    changed() {
+      apply();
+      signs();
+      if (menu.where === 'options' && options.values.full !== 1) full(options.values.full === 2);
+    },
   });
-  function apply() { menu.still = !options.values.moving; if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
+  const ending = Menu.list($('overList'), () => {});
+  const pause = Pause.create({
+    cursor,
+    answers() { const i = mode === 'two' && state.paused ? state.paused - 1 : 0; return hands[i] ? Pad.answers(hands[i]) : [keyOf(i, 'light'), keyOf(i, 'heavy')]; },
+    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else home(); },
+    page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
+  });
+  function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
   function setFighter(i, id) {
-    kinds[i] = id; help(i); tryouts(i); wardrobe(); reset();
-    document.querySelectorAll(`.pick[data-player="${i}"]`).forEach((box) => press([...box.children], box.children[Object.keys(FIGHTERS).indexOf(id)]));
+    kinds[i] = id; help(i); tryouts(i); wardrobe();
+    if (playing) { renew(); labels(); } else reset();
+    document.querySelectorAll(`.pick[data-player="${i}"]:not(.coat)`).forEach((box) => press([...box.children], box.children[Object.keys(FIGHTERS).indexOf(id)]));
   }
   const dev = Dev.create({
-    make, choices, kinds, reset, state: () => state, fighter: setFighter,
+    make, choices, kinds, reset: renew, state: () => state, fighter: setFighter,
     retune() { if (state.dev) Sim.retune(state); },
     boxes(on) { if (view) view.show.boxes = on ? 1 : 0; },
     give(i, c) {
       const had = c && trying[i].find((q) => q[0] === c.id);
       if (!c) trying[i] = []; else if (!had) trying[i].push([c.id, 1, c.choices ? 1 : 0]); else if (had[1] < c.most) had[1]++;
-      tryouts(i); reset();
+      tryouts(i); renew();
     },
   });
-  document.querySelectorAll('.pick[data-player]').forEach((box) => {
+  document.querySelectorAll('.pick[data-player]:not(.coat)').forEach((box) => {
     const i = Number(box.dataset.player);
     choices(box, Object.keys(FIGHTERS).map((id) => [id, FIGHTERS[id].name, SKINS[id][0].look.base]), kinds[i], (id) => setFighter(i, id));
   });
   for (const i of [0, 1]) { help(i); keyText(i); tryouts(i); }
-  apply(); settings(); catalog(); wardrobe();
+  apply(); settings(); catalog(); wardrobe(); drawSeats();
   online = Online.create({
     SETTINGS, rules, choices, begin, stop, waiting, about, cleanName: menu.cleanName,
-    skin: (kind) => menu.worn[kind], wear: menu.wear, get name() { return menu.name; },
+    skin: (kind) => menu.worn[kind], wear: menu.wear, full: () => battle(true), get name() { return menu.name; },
     FIGHTER_LIST: Object.keys(FIGHTERS).map((id) => [id, FIGHTERS[id].name, SKINS[id][0].look.base]),
   });
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; labels(); });
   const click = (id, does) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); does(e.currentTarget); });
   click('go', () => start('two'));
   click('alone', () => start('alone'));
-  click('again', (b) => { if (fight) online.ready(b.textContent === 'Rematch'); else start('two'); });
+  click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start('two'); });
   click('settings', () => { if (fight) { stop(); online.open(); } else go('local'); });
-  click('leave', home); click('toHome', home); click('back', home); click('stay', home);
+  click('leave', home); click('toHome', home); click('stay', home);
   click('normal', () => { Object.assign(rules, RULES); remember(); settings(); });
-  click('reset', () => { if (playing) reset(); });
+  click('hold', () => pressPause());
+  click('devHide', () => devPanel(false)); click('devShow', () => devPanel(true)); click('devNormal', () => dev.normal());
 
   reset();
   Render.loadAll().then((art) => {
     view = Render.create($('game'), art); apply(); dress();
     const STEP = 1000 / 60;
-    let last = performance.now(), owed = 0;
+    let last = performance.now(), owed = 0, fit = true;
+    new ResizeObserver(() => { fit = true; }).observe($('stage'));
     if (fight) { view.you = fight.me; view.wear(...worn); }
     function frame(now) {
       owed = Math.min(owed + now - last, 100); last = now;
+      control(now);
+      if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
       if (menu.where) { menu.frame(now); if (!fight) { owed = 0; requestAnimationFrame(frame); return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
-      if (!fast) owed = dev.take() ? STEP : 0;
+      if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);
       while (owed >= pace) {
         owed -= pace;
@@ -370,16 +532,17 @@
         prev = structuredClone(state);
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
+        if (state.paused || state.back) continue;
         view.react(events, state); view.tick(state);
         if (state.phase === 3) over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
       }
-      dealt();
-      view.draw(prev, state, playing && !stuck ? owed / pace : 1);
+      pauses(); dealt();
+      view.draw(prev, state, playing && !stuck && !state.paused ? owed / pace : 1);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
   }).catch(() => { $('hint').textContent = 'The pictures did not load. Refresh to try again.'; });
   screen('home');
   if (online.asked) { settings('onRules', online.rules); screen('online'); online.start(); }
-  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, menu, dev }; // for tests
+  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, menu, dev, pause }; // for tests
 })();

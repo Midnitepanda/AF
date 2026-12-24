@@ -15,6 +15,7 @@
   const px = (n) => Math.round(n * ONE); // only for the constants below
   const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128, SPECIAL: 256 };
   const PICK_BIT = 9; // clicking card n sets bit PICK_BIT + n, so a click travels like any other button
+  const PAUSE = 1 << 14, BACK = 60; // the pause button, and how long everyone gets to be ready again afterwards
 
   const FIGHTERS = {
     victor: {
@@ -187,6 +188,7 @@
       phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards
       timer: READY, round: 1, wins: [0, 0], winner: -1, pick: null, lucky: [0, 0], // lucky: skipped a card, so the next ones are better
       players: [], things: [], quiet: 0,
+      paused: 0, back: 0, pausing: [0, 0], // paused: 1 or 2 is the player who stopped the fight. pausing: who holds the button
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
     if (o.dev) s.dev = o.dev;
@@ -1071,8 +1073,18 @@
     });
   }
 
+  // Either player can stop the fight. Only whoever stopped it can go on. It travels like any other button, so it works online too.
+  function stopped(s, inputs) {
+    const tap = s.pausing.map((was, i) => { const on = inputs[i] & PAUSE ? 1 : 0; s.pausing[i] = on; return on && !was; });
+    if (s.paused) { if (tap[s.paused - 1]) { s.paused = 0; s.back = s.practice ? 0 : BACK; } return true; }
+    if (s.phase !== 3 && (tap[0] || tap[1])) { s.paused = tap[0] ? 1 : 2; s.back = 0; return true; }
+    if (s.back) { s.back--; return true; }
+    return false;
+  }
+
   function step(s, inputs) {
     const events = [];
+    if (stopped(s, inputs)) return events;
     s.frame++;
     const live = s.phase === 1;
     s.players.forEach((p, i) => stepPlayer(s, i, live ? inputs[i] | 0 : 0, events));
@@ -1097,6 +1109,6 @@
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
