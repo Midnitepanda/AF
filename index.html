@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Law of the Wild: playtest</title>
+<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, dash, parry, throw, cast specials and chain combos as animal fighters on a mountain and sea map with floating platforms. Between rounds they pick upgrade cards, like a roguelike. A training dummy lets one person practice.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--p:4px;--ink2:#0e0f0a;--line:#3c5a3a;--big:"Jersey 10","Pixelify Sans",ui-monospace,monospace;--bg:#18281a;--deep:#0d1a10;--ink:#f4f8e4;--soft:#b9d3b4;--sun:#ffd27a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 "Pixelify Sans",ui-monospace,monospace}
+main{max-width:min(1500px,calc((100vh - 260px)*2.089));min-width:min(100%,560px);margin:0 auto;padding:12px 16px 24px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{margin:0;font-size:32px;line-height:1.05;color:var(--sun)}
+.stage{position:relative;line-height:0;border:4px solid var(--deep)}
+canvas{display:block}
+#game{width:100%;height:auto;aspect-ratio:564/270}
+#over{position:absolute;inset:0;display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#0d1a10b8;line-height:1.1;text-align:center}
+#over strong{font-size:clamp(24px,4.5vw,64px);color:var(--sun)}
+#over .tools{justify-content:center}
+#over button{font-size:clamp(18px,2vw,28px)}
+#overText{margin:-8px 0 0;font-size:clamp(16px,1.7vw,24px)}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px 32px;margin-top:12px}
+h2{margin:0 0 6px;font-size:22px;line-height:1.2;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:var(--ink);background:var(--deep);border:3px solid transparent;padding:6px 14px;min-height:44px;cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--c);border-color:var(--ink)}
+.pick2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pick2 button[aria-pressed=true]{background:#a83a1c;border-color:var(--ink)}
+.moves{margin-top:18px}
+.how{margin-top:10px;grid-template-columns:1fr!important}
+.how b{display:inline-block;border:2px solid var(--line);padding:0 7px;margin-right:4px}
+p b,.how b{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:16px;color:var(--ink)}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 32px}
+dt{color:var(--sun)}
+dd{margin:0;color:var(--soft)}
+.scroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;min-width:760px;width:100%}
+th,td{padding:6px 14px 6px 0;text-align:left;vertical-align:top;border-top:2px solid var(--line);font-weight:400}
+th{color:var(--sun)}
+td{color:var(--soft)}
+button:hover{border-color:var(--soft)}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+p{margin:8px 0 0;color:var(--soft)}
+b{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+/* The main menu. Its sizes are in big pixels: --p is one of them (js/menu.js). */
+#home{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:var(--big);text-transform:uppercase;line-height:1;overflow:clip}
+#forest{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#home>*{position:relative}
+#home>#forest{position:fixed}
+.bar{display:flex;align-items:center;gap:calc(8*var(--p));padding:0 calc(8*var(--p));background:#3a2718}
+.top{height:calc(21*var(--p));justify-content:space-between;border-bottom:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 calc(-1*var(--p)) #6f5030}
+.foot{min-height:calc(15*var(--p));border-top:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #6f5030;font-size:calc(8*var(--p));justify-content:space-between}
+.top h1{font-weight:400;font-size:calc(15*var(--p));letter-spacing:.02em;color:#f3f1e2}
+#hint{margin:0;color:#e9dfc4;flex:1}
+.who{display:flex;align-items:center;gap:calc(3*var(--p));color:#e9dfc4;white-space:nowrap}
+.who input{font:inherit;text-transform:none;width:calc(56*var(--p));height:calc(10*var(--p));padding:0 calc(2*var(--p));color:#f3f1e2;background:#1c130b;border:var(--p) solid var(--ink2);box-shadow:0 var(--p) #6f5030}
+.who input::placeholder{color:#a8977a}
+.who input:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:0}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(6*var(--p)) calc(8*var(--p))}
+#mainMenu{display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--p))}
+#buttons{display:flex;flex-direction:column;gap:calc(7*var(--p))}
+#buttons button{width:calc(168*var(--p));height:calc(18*var(--p));min-height:0;padding:calc(.75*var(--p)) 0 0 calc(31*var(--p));border:0;background:var(--slab) 0 0/100% 100%;image-rendering:pixelated;clip-path:polygon(16.67% 0,100% 0,83.33% 100%,0 100%);text-align:left;text-transform:uppercase;font-size:calc(16*var(--p));line-height:1;letter-spacing:.03em;color:#f3f1e2}
+#buttons button.on{background-image:var(--slab-on);color:#0e0f0a}
+#buttons button:focus-visible{outline:0}
+#skins{width:calc(118*var(--p));height:calc(122*var(--p));flex:none;padding:calc(5*var(--p)) calc(8*var(--p));background:var(--crate) 0 0/100% 100%;image-rendering:pixelated;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.turn{display:flex;align-items:center;justify-content:space-between;width:calc(94*var(--p));height:calc(14*var(--p));text-align:center}
+.turn span{flex:1;color:#f3f1e2;font-size:calc(11*var(--p));white-space:nowrap}
+.turn #skinName{color:#f0c987;font-size:calc(10*var(--p))}
+.turn button{width:calc(13*var(--p));height:calc(13*var(--p));min-height:0;padding:0;border:0;background:var(--arrow) center/calc(7*var(--p)) calc(9*var(--p)) no-repeat;image-rendering:pixelated}
+.turn button:first-child{transform:scaleX(-1)}
+.turn button:hover{background-image:var(--arrow-on)}
+.turn button:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:calc(-1*var(--p))}
+#skinView{width:calc(102*var(--p));height:calc(76*var(--p));border:var(--p) solid var(--ink2);image-rendering:pixelated}
+#skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
+#skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
+#skinDots i.on{background:#f0c987}
+.panel{width:100%;max-width:1160px;margin:0 auto;padding:calc(7*var(--p)) calc(8*var(--p));background:#4a3220;border:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #7a5835,inset 0 calc(-1*var(--p)) #38251a;font-size:22px;line-height:1.15}
+.panel h3{margin:0 0 6px;font-size:24px;line-height:1.1;font-weight:400;color:#f0c987}
+.panel button,.top button{font-family:var(--big);font-size:23px;line-height:1;text-transform:uppercase;letter-spacing:.02em;color:#f3f1e2;background:#214629;border:3px solid var(--ink2);box-shadow:inset 0 3px #4c8052;padding:6px 14px}
+.top button{min-height:0;height:min(44px,calc(15*var(--p)));padding:0 14px}
+.panel button:hover,.top button:hover{background:#2f6039;border-color:var(--ink2)}
+.panel .pick2 button{min-width:52px}
+.panel .pick button[aria-pressed=true],.panel .pick2 button[aria-pressed=true],.panel .go{background:#f5f3e6;color:#0e0f0a;box-shadow:inset 0 -5px var(--c,#df8a2c)}
+.panel .go{font-size:32px;padding:10px 28px 13px}
+.panel .go:hover{background:#fff}
+.panel button:focus-visible,.top button:focus-visible{outline:4px solid #f0c987;outline-offset:2px}
+.panel input{font:inherit;color:#f3f1e2;background:#1c130b;border:3px solid var(--ink2);padding:6px 12px;min-height:44px}
+.panel input:focus-visible{outline:4px solid #f0c987;outline-offset:2px}
+.panel p{color:#e9dfc4}
+.panel>p{margin:0 0 16px;max-width:62ch}
+.panel>#onNet{margin:14px 0 0}
+.panel form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:20px}
+.panel .pick+.coat{margin-top:8px}
+.versus,.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px 32px;margin-bottom:22px}
+.rules .pick2{margin-top:0}
+.panel .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px 24px}
+.key{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.key button{min-width:112px}
+#bye{text-align:center}
+#code{width:9em;text-transform:uppercase;letter-spacing:.12em}
+.code{font-size:76px;line-height:1;letter-spacing:.14em;margin:0 0 14px}
+.panel p.code{color:#f3f1e2}
+#roomLink{flex:1 1 320px;max-width:620px;text-transform:none}
+.told{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px;margin:0 0 22px;color:#e9dfc4}
+.told b{font-weight:400;color:#f3f1e2}
+.panel .friend{font-size:28px;margin:4px 0 0;color:#f3f1e2}
+#wait{position:absolute;left:50%;top:38%;transform:translateX(-50%);padding:14px 26px;background:var(--deep);line-height:1.2;font-size:clamp(18px,2vw,28px);text-align:center}
+#net{align-self:center;color:var(--soft)}
+.choosing .players .pick,.choosing .players .keep{display:none}
+#cards{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 clamp(10px,2.4vw,36px);padding:clamp(52px,7.5vw,112px) clamp(8px,2vw,30px) 10px;background:#0d1a10cc;line-height:1.2}
+.side{display:flex;flex-direction:column;gap:10px}
+.side h2{margin:0;font-size:clamp(18px,2vw,30px);justify-content:center;text-align:center}
+.side p{margin:0;text-align:center;font-size:clamp(14px,1.25vw,18px)}
+.hand{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(5px,.7vw,12px)}
+.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 12px;min-height:clamp(170px,16.5vw,270px);background:#1e3422;border:4px solid var(--tier);color:var(--ink);text-align:center;font-size:clamp(14px,1.2vw,18px);line-height:1.2}
+.card canvas{width:clamp(52px,5.4vw,78px);aspect-ratio:1;image-rendering:pixelated}
+.card strong{font-size:1.15em;line-height:1.1}
+.card small{font-size:.9em;color:var(--tier)}
+.card span{color:var(--soft)}
+.card.on{background:#2f5a37;outline:4px solid var(--ink);outline-offset:0;transform:translateY(-8px)}
+.card.on span{color:var(--ink)}
+.card:hover{border-color:var(--tier);background:#2f5a37}
+.card:disabled{opacity:.55;cursor:default}
+.t0{--tier:#a9bfb2}.t1{--tier:#6fdc84}.t2{--tier:#6db6ff}.t3{--tier:#ffb83d}
+.skip{align-self:center;font-size:clamp(14px,1.25vw,19px);padding:8px 16px;border-color:var(--line)}
+.skip.on{background:#f5f3e6;color:#0e0f0a;border-color:var(--ink);transform:translateY(-4px)}
+.skip:disabled{opacity:.55;cursor:default}
+.done{padding:20px 0;font-size:clamp(20px,2.4vw,34px);text-align:center;color:var(--sun)}
+.try{margin-top:12px}
+.try h3{margin:0 0 6px;font-size:18px;font-weight:400;color:var(--sun)}
+.try .grid{display:flex;flex-wrap:wrap;gap:6px}
+.try button{position:relative;padding:3px;min-height:0;width:48px;height:48px;border-color:var(--line)}
+.try button canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;opacity:.55}
+.try button[data-n]{border-color:var(--tier);background:#2f5a37}
+.try button[data-n] canvas,.try button:hover canvas{opacity:1}
+.try button[data-n]:after{content:attr(data-n);position:absolute;right:1px;bottom:-3px;font-size:16px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.try p{min-height:2.8em}
+#devPanel{font-family:var(--big);font-size:22px;line-height:1.15;margin-top:12px;padding:14px 18px 18px;background:#3a2718;border:4px solid var(--ink2)}
+#devPanel h2{color:var(--sun)}
+#devPanel h3{margin:0;font-size:19px;font-weight:400;color:var(--sun)}
+#devPanel button{min-height:40px;background:#214629;border-color:var(--ink2);padding:4px 12px}
+#devPanel button:hover{background:#2f6039}
+#devPanel button[aria-pressed=true]{background:#f5f3e6;color:#0e0f0a}
+#devForm{display:flex;gap:8px;margin-top:4px}
+#devLine{flex:1;font:inherit;color:var(--ink);background:#1c130b;border:3px solid var(--ink2);padding:6px 12px;min-height:44px}
+#devLine:focus-visible{outline:3px solid var(--sun);outline-offset:0}
+#devSaid{min-height:1.4em;color:#e9dfc4}
+#devTools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#devGrid{display:grid;grid-template-columns:max-content 1fr 1fr;gap:5px 14px;align-items:center;margin-top:12px}
+#devGrid button{justify-self:start;min-width:72px;min-height:34px;padding:2px 10px}
+.slide{display:flex;align-items:center;gap:8px}
+.slide input{flex:1;width:0;accent-color:#9fc98f;height:26px;margin:0}
+.slide output{width:2.4em;color:var(--soft)}
+.slide.new output{color:var(--sun)}
+.list{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.list div{display:grid;grid-template-columns:52px 1fr;gap:0 12px;align-items:start}
+.list canvas{width:52px;height:52px;grid-row:span 2;image-rendering:pixelated}
+.list dt{color:var(--tier)}
+.moves h3{margin:18px 0 0;font-size:20px;font-weight:400}
+@media(min-width:700px){
+#home>.bar{position:sticky;z-index:1}
+#home>.top{top:0}
+#home>.foot{bottom:0}
+}
+@media(min-width:1100px){
+.dev{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 440px;grid-template-rows:auto auto auto 1fr;gap:0 16px;align-items:start}
+.dev header{grid-column:1/-1}
+.dev>*{grid-column:1}
+.dev #devPanel{grid-column:2;grid-row:2/span 4;margin:0}
+.dev .list{grid-template-columns:1fr 1fr}
+}
+@media(max-width:699px){
+.bar{padding:0 calc(5*var(--p))}
+.foot{flex-wrap:wrap;gap:calc(3*var(--p));padding:calc(4*var(--p)) calc(5*var(--p));font-size:max(18px,calc(8*var(--p)))}
+#hint{flex:1 0 100%;min-height:2em}
+.who input{height:auto;min-height:36px}
+.mid{padding:calc(8*var(--p)) calc(4*var(--p))}
+#mainMenu{flex-direction:column;justify-content:center;gap:calc(12*var(--p))}
+#devGrid{grid-template-columns:1fr 1fr}
+#devGrid>span{grid-column:1/-1}
+#devGrid>span:first-child{display:none}
+}
+@media(max-width:860px){#cards{position:static;padding:14px 8px}.card{min-height:0}}
+@media(max-width:620px){#cards{grid-template-columns:1fr;gap:18px}.hand{grid-auto-flow:row}}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .08s}}
+</style>
+</head>
+<body>
+<div id="home">
+  <canvas id="forest" aria-hidden="true"></canvas>
+  <header class="bar top">
+    <h1 id="where">Main menu</h1>
+    <button type="button" id="toHome" hidden>Back</button>
+  </header>
+  <div class="mid">
+  <div id="mainMenu">
+    <nav id="buttons" aria-label="Main menu">
+      <button type="button" data-go="local">Local</button>
+      <button type="button" data-go="online">Online</button>
+      <button type="button" data-go="options">Options</button>
+      <button type="button" data-go="dev">Dev mode</button>
+      <button type="button" data-go="exit">Exit</button>
+    </nav>
+    <section id="skins" aria-label="Skins">
+      <div class="turn">
+        <button type="button" data-turn="fighter" data-d="-1" aria-label="Fighter before this one"></button>
+        <span id="skinWho" aria-live="polite"></span>
+        <button type="button" data-turn="fighter" data-d="1" aria-label="Next fighter"></button>
+      </div>
+      <canvas id="skinView" aria-hidden="true"></canvas>
+      <div class="turn">
+        <button type="button" data-turn="skin" data-d="-1" aria-label="Skin before this one"></button>
+        <span id="skinName" aria-live="polite"></span>
+        <button type="button" data-turn="skin" data-d="1" aria-label="Next skin"></button>
+      </div>
+      <div id="skinDots" role="img"></div>
+    </section>
+  </div>
+  <section id="setup" class="panel" hidden>
+    <div class="versus">
+      <div><h3>Player 1</h3><div class="pick" data-player="0"></div><div class="pick coat" data-player="0"></div></div>
+      <div><h3>Player 2</h3><div class="pick" data-player="1"></div><div class="pick coat" data-player="1"></div></div>
+    </div>
+    <div class="rules" id="rules"></div>
+    <div class="tools">
+      <button type="button" id="go" class="go">Start match</button>
+      <button type="button" id="alone">Practice alone</button>
+      <button type="button" id="normal">Back to normal settings</button>
+    </div>
+  </section>
+  <section id="online" class="panel" hidden>
+    <p id="onText" role="status"></p>
+    <div id="onStart">
+      <button type="button" id="host" class="go">Create a room</button>
+      <form id="joinForm">
+        <label for="code">Or type your friend's room code</label>
+        <input id="code" maxlength="9" autocomplete="off" spellcheck="false">
+        <button>Join</button>
+      </form>
+    </div>
+    <div id="onShare" hidden>
+      <p class="code" id="roomCode"></p>
+      <div class="tools"><input id="roomLink" readonly aria-label="Link to your room"><button type="button" id="copy" class="go">Copy link</button></div>
+    </div>
+    <div id="onRoom" hidden>
+      <div class="versus">
+        <div><h3>You</h3><div class="pick" id="onPick"></div><div class="pick" id="onCoat"></div></div>
+        <div><h3>Your friend</h3><p class="friend" id="onFriend"></p></div>
+      </div>
+      <div class="rules" id="onRules"></div>
+      <div class="told" id="onTold"></div>
+      <button type="button" id="ready" class="go">Ready</button>
+    </div>
+    <p id="onNet"></p>
+  </section>
+  <section id="options" class="panel" hidden>
+    <div class="rules" id="optList"></div>
+    <div class="versus" id="optKeys"></div>
+    <button type="button" id="optNormal">Back to normal options</button>
+  </section>
+  <section id="bye" class="panel" hidden>
+    <h3>Thanks for playing!</h3>
+    <p>You can close this tab now.</p>
+    <button type="button" id="stay" class="go">Back to the main menu</button>
+  </section>
+  </div>
+  <footer class="bar foot">
+    <p id="hint" role="status"></p>
+    <label class="who">Your name <input id="name" maxlength="12" placeholder="Player 1" autocomplete="off" spellcheck="false"></label>
+  </footer>
+</div>
+<main id="arena" hidden>
+  <header>
+    <h1>Law of the Wild</h1>
+    <div class="tools">
+      <span id="net" hidden></span>
+      <button type="button" id="back">Main menu</button>
+      <button type="button" id="reset">Start over (Enter)</button>
+    </div>
+  </header>
+  <div class="stage">
+    <canvas id="game" aria-label="The arena with two fighters"></canvas>
+    <div id="over" hidden>
+      <strong id="overTitle"></strong>
+      <p id="overText" hidden></p>
+      <div class="tools">
+        <button type="button" id="again">Rematch</button>
+        <button type="button" id="settings">Match settings</button>
+        <button type="button" id="leave">Main menu</button>
+      </div>
+    </div>
+    <div id="wait" hidden>Waiting for your friend...</div>
+    <div id="cards" hidden><div class="side"></div><div class="side"></div></div>
+  </div>
+  <section id="devPanel" hidden>
+    <h2>Dev mode</h2>
+    <form id="devForm">
+      <input id="devLine" aria-label="Command" placeholder="damage 200, speed 150 p2, give thunder drop, help..." autocomplete="off" spellcheck="false">
+      <button>Run</button>
+    </form>
+    <p id="devSaid" role="status"></p>
+    <div id="devTools"></div>
+    <div id="devGrid"></div>
+  </section>
+  <div class="players">
+    <section>
+      <h2 id="who1">Player 1</h2>
+      <div class="pick" data-player="0"></div>
+      <p id="keys1"></p>
+      <div class="try" data-player="0" hidden></div>
+      <dl id="how0" class="how"></dl>
+    </section>
+    <section>
+      <h2 id="who2">Player 2</h2>
+      <div class="pick" data-player="1"></div>
+      <div class="pick2" id="dummy" hidden></div>
+      <p id="keys2"></p>
+      <div class="try" data-player="1" hidden></div>
+      <dl id="how1" class="how"></dl>
+    </section>
+  </div>
+  <section class="moves">
+    <h2>Attacks</h2>
+    <p>Hold a direction while you press light or heavy. Jump counts as up.</p>
+    <div class="scroll"><table>
+      <tr><th>Direction</th><th>Light</th><th>Heavy</th><th>Light in the air</th><th>Heavy in the air</th></tr>
+      <tr><th>None</th><td>quick string of three</td><td>launches them</td><td>spin, hits both sides</td><td>big spin, knocks away</td></tr>
+      <tr><th>Left or right</th><td>long jab, pushes away</td><td>longest reach, sticks them to a wall</td><td>long strike forward</td><td>big knock, sticks them to a wall</td></tr>
+      <tr><th>Up</th><td>overhead swipe, starts juggles</td><td>throws them the highest</td><td>keeps a juggle going</td><td>launches them again</td></tr>
+      <tr><th>Down</th><td>leg sweep, pops them up</td><td>hits both sides, pops them up</td><td>stomp, bounces you off them</td><td>spike, roots them to the ground</td></tr>
+      <tr><th>Back</th><td></td><td></td><td>turn against the way you're flying for a hard hit behind you</td><td></td></tr>
+    </table></div>
+  </section>
+  <section class="moves">
+    <h2>Moves</h2>
+    <dl>
+      <div><dt>Dash</dt><dd>tap left or right twice. In the middle of a combo, dash right after a hit lands to stay on them. Works once per jump in the air</dd></div>
+      <div><dt>Parry</dt><dd>tap block just before a hit lands. It does nothing to you, and you can move first. Works in the air, and on arrows and magic, but not on throws</dd></div>
+      <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
+      <div><dt>Mix your lights</dt><dd>after a light lands, any other light or a heavy can follow. Each direction works once per string</dd></div>
+      <div><dt>Juggle</dt><dd>down + light, up + light, jump, up + light</dd></div>
+      <div><dt>Special in a combo</dt><dd>press any special right after a hit lands, or when they block it</dd></div>
+      <div><dt>Resting specials</dt><dd>each special rests after you use it. The boxes at the bottom of the screen fill up when it's ready again</dd></div>
+      <div><dt>Get out of a cocoon</dt><dd>press any buttons as fast as you can. Narendra wraps you up by slamming you into a web, with any attack that sticks people to a wall</dd></div>
+      <div><dt>Beat the dung ball</dt><dd>light sends it back, heavy breaks it. Heavies and throws also knock it loose</dd></div>
+      <div><dt>Beat webs, mines, clones and turrets</dt><dd>hit them with any attack</dd></div>
+      <div><dt>Chase</dt><dd>jump right after an up, down or plain heavy attack lands, and keep hitting</dd></div>
+      <div><dt>Spike</dt><dd>down + heavy in the air, when they're level with you or below. Roots hold them for a moment, so you can keep going</dd></div>
+      <div><dt>Wild cancel</dt><dd>roll in the middle of any move to stop it and act again. Costs 1 part of your energy</dd></div>
+      <div><dt>Super</dt><dd>heavy + special with full energy. You gain energy by hitting and by getting hit</dd></div>
+      <div><dt>Big move</dt><dd>down, then forward, then heavy</dd></div>
+      <div><dt>Throw</dt><dd>hold block, press light. Beats blocking. Hold up, down or back as you grab to choose where they go</dd></div>
+      <div><dt>Charged heavy</dt><dd>hold heavy until it flashes, then let go</dd></div>
+      <div><dt>Break a block</dt><dd>one charged heavy, or three quick heavies or big moves</dd></div>
+      <div><dt>Escape a combo</dt><dd>hold a direction. It works better the longer the combo</dd></div>
+    </dl>
+  </section>
+  <section class="moves">
+    <h2>Cards</h2>
+    <p>After each round both players choose a card. They add up until the match ends, and whoever lost the round has a better chance at rare ones. Most cards can be taken more than once. You can also skip: after the next round, your three cards have no commons and at least one rare or legendary.</p>
+    <h3>For everyone</h3>
+    <dl class="list" id="list"></dl>
+    <div id="own"></div>
+  </section>
+</main>
+<script>
+// "?v=" makes the browser get fresh files after an update (see js/online.js).
+for (const name of ['attacks', 'cards', 'specials', 'sim', 'rollback', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'acting', 'icons', 'forest', 'render', 'menu', 'options', 'dev', 'online', 'main']) {
+  const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
+  script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
+  document.body.append(script);
+}
+</script>
+</body>
+</html>

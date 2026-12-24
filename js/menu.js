@@ -1,0 +1,189 @@
+// The main menu: the slanted buttons, the box with skins, the bars at the top and bottom, and the forest behind it all.
+//
+// Everything is measured in big pixels, --p in the page's styles, so the menu looks the same on every screen.
+(function (root) {
+  'use strict';
+  const { ONE, FIGHTERS, M, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest } = root;
+  const $ = (id) => document.getElementById(id);
+  const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
+  // id, and what the bottom bar says about it
+  const HINTS = {
+    local: 'Fight a friend on this keyboard, or practice alone.',
+    online: 'Fight a friend on another computer. Open a room and send them the link.',
+    options: 'Change your keys, the screen shake, the soft light and more.',
+    dev: 'Change damage, speed, jump and more, and try it right away.',
+    exit: 'Leave the game.',
+    skins: 'A and D change the skin, Q and E change the fighter.',
+    setup: 'Choose your fighters and the rules, then start.',
+    bye: '',
+  };
+  const TITLES = { home: 'Main menu', setup: 'Local', online: 'Online', options: 'Options', bye: 'Goodbye' };
+  const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* not allowed here */ } };
+  const load = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+  // A name is only ever shown as text. This keeps it short and on one line.
+  const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 12).trim() : '');
+
+  // ---- Shapes in big pixels, as pictures for the page's styles ----
+  function picture(w, h, color) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = color(x, y); if (v) { g.fillStyle = v; g.fillRect(x, y, 1, 1); } }
+    return `url(${c.toDataURL()})`;
+  }
+  // The slanted bar from Alex's drawing. The edges go up in steps, because they are pixels too.
+  const BW = 168, BH = 18, SLANT = 28;
+  function bar({ fill, top, low, accent }) {
+    return picture(BW, BH, (x, y) => {
+      const off = Math.round((SLANT * y) / (BH - 1)), a = SLANT - off, b = BW - 1 - off; // this row goes from a to b
+      if (x < a || x > b) return null;
+      if (y < 2 || y >= BH - 2 || x < a + 4 || x > b - 4) return INK;
+      if (accent && x > BW - SLANT - 1) return x < BW - SLANT + 1 ? INK : accent; // the corner that sticks out
+      return y === 2 ? top : y === 3 && (x + y) % 2 && !accent ? top : y >= BH - 4 ? low : fill;
+    });
+  }
+  // A box with two corners cut off
+  function box(w, h, cut, { fill, top, low }) {
+    return picture(w, h, (x, y) => {
+      const d = Math.min(x + (h - 1 - y), w - 1 - x + y) - cut; // how far inside the cut corners
+      if (d < 0) return null;
+      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2 || d < 3) return INK;
+      return y === 2 || x === 2 && y < h / 2 ? top : y >= h - 4 ? low : fill;
+    });
+  }
+
+  // game: go(name) opens something, worn(kind, skin) hears about a new skin.
+  function create(game) {
+    const css = document.documentElement.style, forest = Forest.create($('forest'));
+    const buttons = [...document.querySelectorAll('#buttons button')];
+    let P = 0, where = 'home', at = 0, still = false;
+    css.setProperty('--slab', bar({ fill: '#214629', top: '#4c8052', low: '#183520' }));
+    css.setProperty('--slab-on', bar({ fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' }));
+    const arrow = (color) => picture(7, 9, (x, y) => (x > 6 - Math.abs(y - 4) * 1.5 ? null : color));
+    css.setProperty('--arrow', arrow('#f3f1e2')); css.setProperty('--arrow-on', arrow('#df8a2c'));
+    css.setProperty('--crate', box(118, 122, 12, { fill: '#4a3220', top: '#7a5835', low: '#38251a' }));
+
+    function size() {
+      const w = innerWidth, h = innerHeight, narrow = w < 700;
+      P = Math.max(2, Math.floor(narrow ? w / 180 : Math.min(w / 314, h / 168)));
+      css.setProperty('--p', P + 'px');
+      forest.size(w, h, Math.max(3, P));
+      $('skinView').width = 102 * P; $('skinView').height = 76 * P;
+    }
+
+    // ---- The five buttons ----
+    function select(n, focus) {
+      at = (n + buttons.length) % buttons.length;
+      buttons.forEach((b, i) => b.classList.toggle('on', i === at));
+      hint(buttons[at].dataset.go);
+      if (focus) buttons[at].focus();
+    }
+    const hint = (id) => { $('hint').textContent = HINTS[id] || ''; };
+    buttons.forEach((b, i) => {
+      b.addEventListener('pointerenter', () => select(i));
+      b.addEventListener('focus', () => select(i));
+      b.addEventListener('click', () => { b.blur(); game.go(b.dataset.go); });
+    });
+
+    // ---- Skins ----
+    const worn = Object.fromEntries(KINDS.map((k) => [k, 0]));
+    try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Skins.has(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
+    let kind = KINDS.includes(load('law-shown')) ? load('law-shown') : 'victor', doll = null, actor = Acting.create(), p = null, clock = 0;
+    const boulder = new Image(); boulder.src = 'assets/boulder.png';
+    function wear(k, n) {
+      worn[k] = n; save('law-skins', JSON.stringify(worn));
+      if (k === kind) tell();
+      game.worn(k, n);
+    }
+    function tell() {
+      const list = Skins.SKINS[kind];
+      $('skinWho').textContent = FIGHTERS[kind].name; $('skinName').textContent = list[worn[kind]].name;
+      $('skinDots').replaceChildren(...list.map((_, n) => { const d = document.createElement('i'); if (n === worn[kind]) d.className = 'on'; return d; }));
+      $('skinDots').setAttribute('aria-label', `Skin ${worn[kind] + 1} of ${list.length}`);
+    }
+    function turnSkin(d) { const n = Skins.SKINS[kind].length; wear(kind, (worn[kind] + d + n) % n); hint('skins'); }
+    function turnFighter(d) { kind = KINDS[(KINDS.indexOf(kind) + d + KINDS.length) % KINDS.length]; save('law-shown', kind); p = null; tell(); hint('skins'); }
+    document.querySelectorAll('#skins button').forEach((b) => b.addEventListener('click', () => (b.dataset.turn === 'skin' ? turnSkin : turnFighter)(Number(b.dataset.d))));
+    $('skins').addEventListener('pointerenter', () => hint('skins'));
+    $('skins').addEventListener('pointerleave', () => hint(buttons[at].dataset.go));
+
+    const SHOW = [M.L2, M.DOWN]; // now and then they show an attack: the ones that stay inside the box
+    function act() { // one step of the fighter in the box
+      clock++;
+      if (!p) { p = root.Sim.makePlayer(kind, 0, 1); actor = Acting.create(); clock = 0; }
+      if (p.move) {
+        const t = timing(kind, moveOf(kind, p.move), 100);
+        if (++p.time >= t.start + t.on + t.end) { p.move = 0; p.time = 0; }
+      } else if (clock % 230 === 150) { p.move = SHOW[Math.floor(clock / 230) % SHOW.length]; p.time = 0; }
+      actor.step(p, { phase: 1, players: [p, p], frame: clock });
+    }
+    function paint() {
+      const c = $('skinView'), g = c.getContext('2d'), look = Skins.look(kind, worn[kind]), W = 102, H = 76, x = W / 2, y = 66;
+      if (!p) act();
+      if (!doll) doll = Puppet.create(1.55);
+      g.setTransform(P, 0, 0, P, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
+      g.fillStyle = '#17251a'; g.fillRect(0, 0, W, H);
+      // Soft light in their color, and dust in it
+      const light = (cx, cy, r, color, a) => { const q = g.createRadialGradient(cx, cy, 0, cx, cy, r); q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
+      light(x, 34, 56, look.light, 0.5); light(x, 40, 30, look.hot, 0.28 + 0.05 * Math.sin(clock * 0.04));
+      for (let k = 0; k < 9; k++) { g.globalAlpha = 0.5 + 0.4 * Math.sin(clock * 0.05 + k * 2); g.fillStyle = look.hot; g.fillRect(Math.round((k * 37 + Math.sin(clock * 0.01 + k) * 5) % W), Math.round((((k * 23 - clock * 0.09) % 62) + 62) % 62), 1, 1); } g.globalAlpha = 1;
+      // A tree stump to stand on
+      const oval = (cy, rx, ry, color) => { g.fillStyle = color; for (let v = -ry; v <= ry; v++) { const half = Math.round(rx * Math.sqrt(1 - (v * v) / ((ry + 0.4) * (ry + 0.4)))); g.fillRect(x - half, cy + v, half * 2, 1); } };
+      g.fillStyle = INK; g.fillRect(x - 40, y, 80, 20); for (let k = -39; k < 39; k += 1) { g.fillStyle = k < -18 ? '#7a5835' : (k * 7) % 11 < 3 ? '#38251a' : k > 20 ? '#4a3220' : '#5f4229'; g.fillRect(x + k, y, 1, 20); }
+      oval(y, 40, 6, INK); oval(y, 38, 5, '#a87c4a'); oval(y, 30, 4, '#c79a62'); oval(y, 26, 3, '#a87c4a'); oval(y, 15, 2, '#c79a62'); oval(y, 11, 1, '#a87c4a');
+      g.globalAlpha = 0.35; oval(y, kind === 'evenfall' ? 13 : 24, 2, '#1c120a'); g.globalAlpha = 1;
+      const { v, front } = actor.pose(p, 1);
+      if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - 47, y - 23, 25, 25);
+      doll.draw(kind, v, 1, front, worn[kind]);
+      g.drawImage(doll.canvas, x - Puppet.OX + (kind === 'defeater' ? 6 : 0), y - Puppet.OY + 1);
+      if (doll.glows) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+    }
+
+    // ---- Name ----
+    const field = $('name'); field.value = cleanName(load('law-name'));
+    field.addEventListener('change', () => { field.value = cleanName(field.value); save('law-name', field.value); });
+    field.addEventListener('keydown', (e) => { if (e.key === 'Enter') field.blur(); });
+
+    // ---- Screens ----
+    function show(name) {
+      where = name;
+      $('home').hidden = !name; $('arena').hidden = !!name;
+      if (!name) return;
+      $('where').textContent = TITLES[name];
+      for (const id of ['mainMenu', 'setup', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
+      $('toHome').hidden = name === 'home'; hint(name);
+      if (name === 'home') select(at, false);
+      scrollTo(0, 0); size();
+    }
+    addEventListener('keydown', (e) => {
+      if (!where || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
+      if (e.code === 'Escape' && where !== 'home') { game.go('home'); return; }
+      if (where !== 'home') return;
+      const does = {
+        ArrowUp: () => select(at - 1, true), KeyW: () => select(at - 1, true), ArrowDown: () => select(at + 1, true), KeyS: () => select(at + 1, true),
+        ArrowLeft: () => turnSkin(-1), KeyA: () => turnSkin(-1), ArrowRight: () => turnSkin(1), KeyD: () => turnSkin(1), KeyQ: () => turnFighter(-1), KeyE: () => turnFighter(1),
+        Enter: e.target.closest('button') ? null : () => game.go(buttons[at].dataset.go),
+      }[e.code];
+      if (does) { e.preventDefault(); does(); }
+    });
+    addEventListener('resize', () => { if (where) size(); });
+    size(); tell(); select(0);
+
+    let owed = 0, last = 0, time = 0;
+    return {
+      show, worn, wear, cleanName, save, load,
+      get where() { return where; },
+      get name() { return cleanName(field.value); },
+      set still(on) { still = on; },
+      // Once per picture while the menu is open
+      frame(now) {
+        const past = Math.min(100, now - last); last = now;
+        if (!still) time += past / 1000;
+        forest.draw(time);
+        if (where !== 'home') return;
+        owed += past;
+        while (owed >= 1000 / 60) { owed -= 1000 / 60; act(); }
+        paint();
+      },
+    };
+  }
+  root.Menu = { create, cleanName };
+})(self);
