@@ -1,6 +1,6 @@
 // Fight and menu sounds: which one plays when, how loud, and from which side.
 //
-// The recordings in assets/sounds are made by tools/make-sounds.py. This file only listens to the fight, so it
+// The sounds in assets/sounds are made by tools/make-sounds.py. This file only listens to the fight, so it
 // can use Math.random() and never changes what happens in it. To give a move its own sound, look for its name below.
 (function (root) {
   'use strict';
