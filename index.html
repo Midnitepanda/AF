@@ -110,7 +110,9 @@ td{color:#e9dfc4;text-transform:none}
 .panel p{color:#e9dfc4}
 .panel>p{margin:0 0 16px;max-width:62ch}
 .panel>#onNet{margin:14px 0 0}
-.panel .pick+h3{margin-top:14px}
+.with{margin-top:14px}
+#setup .pick:not(.coat){gap:8px 4px}
+#setup .pick:not(.coat) button{font-size:21px;padding:6px 7px}
 .panel button.aim,.top button.aim{outline:4px solid #f0c987;outline-offset:2px;scroll-margin:110px}
 #note{position:fixed;left:50%;top:calc(3*var(--p));transform:translateX(-50%);z-index:5;padding:10px 24px 12px;background:#f5f3e6;color:#0e0f0a;border:4px solid var(--ink2);box-shadow:inset 0 -5px #df8a2c;font-family:var(--big);font-size:28px;line-height:1;text-transform:uppercase;white-space:nowrap}
 .panel form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:20px}
@@ -269,8 +271,8 @@ td{color:#e9dfc4;text-transform:none}
   </div>
   <section id="setup" class="panel" hidden>
     <div class="versus">
-      <div><h3>Player 1</h3><div class="pick" data-player="0"></div><div class="pick coat" data-player="0"></div><h3>Plays with</h3><div class="pick2" id="seat0"></div></div>
-      <div><h3>Player 2</h3><div class="pick" data-player="1"></div><div class="pick coat" data-player="1"></div><h3>Plays with</h3><div class="pick2" id="seat1"></div></div>
+      <div><h3>Player 1</h3><div class="pick" data-player="0"></div><div class="pick coat" data-player="0"></div><div class="with"><h3>Plays with</h3><div class="pick2" id="seat0"></div></div></div>
+      <div><h3>Player 2</h3><div class="pick" data-player="1"></div><div class="pick coat" data-player="1"></div><div class="with"><h3>Plays with</h3><div class="pick2" id="seat1"></div></div></div>
     </div>
     <p id="seatHint">Got a controller? Press any button on it and it shows up here.</p>
     <div class="rules" id="rules"></div>

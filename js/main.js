@@ -175,7 +175,7 @@
   function labels() {
     const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? Math.max(0, fight.me) : 0, name = (i) => worn[1][i] || `Player ${i + 1}`;
     $('toPractice').hidden = !alone; $('reset').hidden = far;
-    $('back').firstChild.data = watching() ? 'Stop watching' : far ? 'Leave match' : 'Main menu';
+    $('back').firstChild.data = watching() ? 'Leave' : far ? 'Leave match' : 'Main menu';
     $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
     $('who1').textContent = `${watching() ? name(0) : far ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
     $('who2').textContent = `${far ? name(1 - mine) : alone ? 'Dummy' : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
@@ -237,6 +237,7 @@
       box.replaceChildren(); choices(box, list, pads.list.some((p) => p.index === seat[i]) ? seat[i] : -1, (n) => { if (n >= 0 && seat[1 - i] === n) seat[1 - i] = seat[i]; seat[i] = n; chose = true; drawSeats(); });
     }
     $('seatHint').hidden = pads.list.length > 0;
+    document.querySelectorAll('.with').forEach((el) => { el.hidden = !pads.list.length; }); // without a controller there's nothing to choose
   }
   let noteEnd = 0;
   function note(text) { $('note').textContent = text; $('note').hidden = false; clearTimeout(noteEnd); noteEnd = setTimeout(() => { $('note').hidden = true; }, 3500); }
