@@ -46,7 +46,7 @@
       dash: px(7.2), dashFrames: 8,
     },
     wiggles: {
-      name: 'Mr. Wiggles', speed: 98, power: 104, reach: 4, health: 1130,
+      name: 'Mr. Wiggles', speed: 92, power: 120, reach: 4, health: 1220,
       w: 22, h: 31, run: px(2.75), groundAccel: px(0.44), airAccel: px(0.26),
       gravity: px(0.31), jump: px(6.8), airJump: px(6), airJumps: 1, maxFall: px(6.2),
       rollSpeed: px(4.6), rollFrames: 22, rollSafe: 13, rollRest: 10, glide: 0,
@@ -163,7 +163,7 @@
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
-      bare: 0, caught: 0, wolf: 0, tame: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that
+      bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -221,7 +221,7 @@
     for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0; p.flying = 0;
-    if (p.kind === 'wiggles' && tend(s, i)) say('calm');
+    if (p.kind === 'wiggles') tend(s, i, say, (type, x, y, more) => addThing(s, i, type, x, y, more));
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
     if (hit & (IN.LEFT | IN.RIGHT)) {
       const way = hit & IN.RIGHT ? 1 : -1;

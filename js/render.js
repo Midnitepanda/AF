@@ -275,6 +275,7 @@
     }
     // A clone acts like a fighter who only ever attacks.
     const shadow = (o, s) => ({ ...s.players[o.maker], face: o.face, x: o.x, y: o.y + o.h * ONE, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0, cocoon: 0, stage: 0, health: 1, dash: 0, parried: 0, cling: 0, flying: 0, quick: 100 });
+    const packShape = (o, s) => ({ ...shadow(o, s), wolf: 99, bare: 0, caught: 0, face: o.vx < 0 ? -1 : 1, vx: o.vx, move: M.zoomies });
     // Online, the fight sometimes goes back a few steps and starts again from a copy, so things are told apart by when and where they began.
     const born = (o, s) => [o.type, o.maker, s.frame - o.age].join();
     function shade(o, s) {
@@ -301,6 +302,7 @@
           clones[o.maker].step(shadow(o, s), s); break;
         }
         case 'echo': { shade(o, s).step(shadow(o, s), s); if (s.frame % 4 === 0) dots(1, [c.light, '#ffffff'], { speed: 0.6, grav: -0.03 }); break; }
+        case 'pack': shade(o, s).step(packShape(o, s), s); if (s.frame % 2 === 0) dots(1, ['#ffffff', '#8fe4ff', '#5ab4ff'], { speed: 0.8, grav: -0.03 }); break; // Call of the Pack
         case 'ice': if (o.age < 3 || !shades.has(born(o, s))) shade(o, s).step(shadow(o, s), s); if (s.frame % 9 === 0) burst(x + rnd(-o.w, o.w), y + rnd(-o.h, o.h), 1, ['#ffffff', '#dffaff'], { speed: 0.3, grav: 0.02, life: 20 }); break;
         case 'grove': if (o.stuck && o.age < 40 && s.frame % 3 === 0) burst(x + rnd(-10, 10), y + o.h, 2, ['#9be86a', '#4fae4a', ...dirt], { speed: 2, angle: -Math.PI / 2, spread: 1.6, glow: 0 }); break;
         case 'comet': if (o.age < 20 || o.age > 54) dots(6, ['#ffe08a', '#ff8a3a', '#e2ffb8', '#22e08c'], { size: 5, speed: 2, grav: -0.04, life: 24 }); break;
@@ -490,12 +492,13 @@
           g.globalAlpha = a; put(g, tinted(doll, '#2a1050'), x, y + o.h); g.globalAlpha = 1;
           lit.globalAlpha = 0.16 + 0.06 * Math.sin(frame * 0.2); put(lit, tinted(doll, c.magic), x, y + o.h); lit.globalAlpha = 1; break;
         }
-        case 'echo': case 'ice': {
+        case 'echo': case 'ice': case 'pack': {
           const actor = shades.get(born(o, s)), frost = o.type === 'ice', doll = dolls[2], feet = y + o.h;
           if (!actor) break;
-          const { v, front } = actor.pose(shadow(o, s), 1), a = Math.min(1, o.age / 6) * Math.min(1, left / 10);
+          const { v, front } = actor.pose(o.type === 'pack' ? packShape(o, s) : shadow(o, s), 1), a = Math.min(1, o.age / 6) * Math.min(1, left / 10);
           ribbons(actor.trails, c, 0.6); doll.draw(me.kind, v, o.face, front, skins[o.maker]);
           if (frost) { g.globalAlpha = 0.95; put(g, tinted(doll, '#4a9cd8'), x, feet); g.globalAlpha = 0.5; put(g, doll.canvas, x, feet); g.globalAlpha = 1; ice(x, y, o.w + 6, o.h + 4, left < 24 && frame % 6 < 3 ? 0.4 : 1); break; }
+          if (o.type === 'pack') { g.globalAlpha = 0.6 * a; put(g, tinted(doll, '#2a4a9c'), x, feet); g.globalAlpha = 0.4 * a; put(g, doll.canvas, x, feet); g.globalAlpha = 1; lit.globalAlpha = 0.34 * a; put(lit, tinted(doll, '#8fe4ff'), x, feet); lit.globalAlpha = 1; break; }
           g.globalAlpha = 0.55 * a; put(g, tinted(doll, c.dark), x, feet); g.globalAlpha = 0.45 * a; put(g, doll.canvas, x, feet); g.globalAlpha = 1;
           lit.globalAlpha = 0.22 * a; put(lit, tinted(doll, c.light), x, feet); lit.globalAlpha = 1; break;
         }

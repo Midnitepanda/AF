@@ -9,7 +9,7 @@
   // id, and what the bottom bar says about it
   const HINTS = {
     local: 'Fight a friend on this keyboard, or practice alone.',
-    online: 'Fight a friend on another computer. Open a room and send them the link.',
+    online: 'Fight friends on other computers. With three or more, play a tournament.',
     options: 'Change your keys, the screen shake, the soft light and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',

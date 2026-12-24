@@ -72,6 +72,15 @@
     loom: { name: 'Royal Loom', tier: 3, kind: 'narendra', most: 1, text: 'Your webs pull enemies in, sting them and last longer' },
     back: { name: 'Royal Guard', tier: 3, kind: 'narendra', most: 1, text: 'The Ballista nest rides on your back. It falls off after two hits on you' },
     puppet: { name: 'Marionette', tier: 3, kind: 'narendra', most: 1, text: 'Silk line ties them to you for 5 seconds. They can’t get far until they hit you' },
+
+    // ---------------------------------------------------------------- Mr. Wiggles
+    good: { name: 'Good Boy', tier: 2, kind: 'wiggles', most: 1, text: 'Catching your shield after it hit them heals you' },
+    rubber: { name: 'Rubber Shield', tier: 2, kind: 'wiggles', most: 1, text: 'Fetch keeps flying and bounces off three walls, floors or ceilings' },
+    wet: { name: 'Wet Dog', tier: 2, kind: 'wiggles', most: 1, text: 'Shake dry really does it: water flies everywhere' },
+    hole: { name: 'Holes in the Yard', tier: 2, kind: 'wiggles', most: 1, text: 'Dig leaves a hole where you went in. Whoever steps in it is stuck' },
+    pup: { name: 'Little Brother', tier: 3, kind: 'wiggles', most: 1, text: 'A ghost puppy follows you, nips at them and brings your shield back when it’s knocked down. One hit sends him away for a while' },
+    pack: { name: 'Call of the Pack', tier: 3, kind: 'wiggles', most: 1, text: 'Howl calls two ghost wolves that run across the arena' },
+    last: { name: 'Last Howl', tier: 3, kind: 'wiggles', most: 1, text: 'Once a round, when you’re almost out of health, you turn into the wolf for free' },
   };
   for (const [id, c] of Object.entries(CARDS)) c.id = id;
   const LIST = Object.keys(CARDS);

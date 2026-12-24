@@ -161,6 +161,34 @@ b{color:var(--ink)}
 .list canvas{width:52px;height:52px;grid-row:span 2;image-rendering:pixelated}
 .list dt{color:var(--tier)}
 .moves h3{margin:18px 0 0;font-size:20px;font-weight:400}
+/* Online: the people in the room, the tournament and watching */
+.panel>#onRoom>p{margin:0 0 16px;font-size:26px;color:#f3f1e2;max-width:70ch}
+#onRoom>*{margin-bottom:20px}
+#onPeople div{padding:3px 0;color:#e9dfc4}
+#onPeople b{font:inherit;color:#f3f1e2}
+#onPeople b:after{content:":"}
+#onShare.small{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:18px}
+#onShare.small .code{font-size:34px;margin:0}
+#onShare.small .tools{flex:1 1 380px}
+#cup{display:flex;gap:28px;overflow-x:auto;padding-bottom:6px;font-size:20px}
+#cup h3{font-size:22px}
+.sides{display:grid;gap:18px;flex:none}
+#cup>.side_{display:flex;flex-direction:column}
+#cup>.side_ .cols{flex:1}
+.cols{display:flex;gap:16px}
+.col{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.tie{width:172px;padding:5px 9px 7px;background:#38251a;border:3px solid var(--ink2)}
+.tie small{display:block;font-size:17px;color:#c3ab85}
+.tie span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e9dfc4}
+.tie .won{color:#f0c987}
+.tie .lost{color:#a08a6c;text-decoration:line-through}
+.tie .none{color:#a08a6c}
+.tie .you{color:#fff}
+.tie.next{background:#214629}
+.tie.live{background:#214629;border-color:#df8a2c}
+.tie.next small,.tie.live small{color:#cfe3bf}
+#watchBar{position:absolute;left:50%;top:19%;transform:translateX(-50%);z-index:2;white-space:nowrap;display:flex;gap:14px;align-items:center;padding:6px 8px 6px 16px;background:#3a2718;border:3px solid var(--ink2);font:22px/1.1 var(--big);color:#f3f1e2}
+#watchBar button{font:inherit;min-height:38px;padding:4px 12px;background:#214629;border-color:var(--ink2)}
 @media(min-width:700px){
 #home>.bar{position:sticky;z-index:1}
 #home>.top{top:0}
@@ -242,20 +270,28 @@ b{color:var(--ink)}
         <button>Join</button>
       </form>
     </div>
-    <div id="onShare" hidden>
-      <p class="code" id="roomCode"></p>
-      <div class="tools"><input id="roomLink" readonly aria-label="Link to your room"><button type="button" id="copy" class="go">Copy link</button></div>
-    </div>
     <div id="onRoom" hidden>
+      <p id="onSay" role="status" hidden></p>
+      <div class="tools">
+        <button type="button" id="ready" class="go">Ready</button>
+        <button type="button" id="cupGo" class="go" hidden>Start the tournament</button>
+        <button type="button" id="cupEnd" hidden>End the tournament</button>
+      </div>
+      <div id="cup" hidden></div>
+      <div class="tools" id="onWatch"></div>
       <div class="versus">
         <div><h3>You</h3><div class="pick" id="onPick"></div><div class="pick" id="onCoat"></div></div>
-        <div><h3>Your friend</h3><p class="friend" id="onFriend"></p></div>
+        <div><h3 id="onWho">Your friend</h3><div id="onPeople"></div></div>
       </div>
+      <h3 id="onRulesTitle">Match settings</h3>
       <div class="rules" id="onRules"></div>
       <div class="told" id="onTold"></div>
-      <button type="button" id="ready" class="go">Ready</button>
     </div>
     <p id="onNet"></p>
+    <div id="onShare" hidden>
+      <p class="code" id="roomCode"></p>
+      <div class="tools"><input id="roomLink" readonly aria-label="Link to your room"><button type="button" id="copy">Copy link</button></div>
+    </div>
   </section>
   <section id="options" class="panel" hidden>
     <div class="rules" id="optList"></div>
@@ -293,6 +329,7 @@ b{color:var(--ink)}
         <button type="button" id="leave">Main menu</button>
       </div>
     </div>
+    <div id="watchBar" hidden><span id="watchText"></span><button type="button" id="watchStop">Stop watching</button></div>
     <div id="wait" hidden>Waiting for your friend...</div>
     <div id="cards" hidden><div class="side"></div><div class="side"></div></div>
   </div>
@@ -369,7 +406,7 @@ b{color:var(--ink)}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['attacks', 'cards', 'wiggles', 'specials', 'sim', 'rollback', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'acting', 'icons', 'forest', 'wiggles-art', 'render', 'menu', 'options', 'dev', 'online', 'main']) {
+for (const name of ['attacks', 'cards', 'wiggles', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'acting', 'icons', 'forest', 'wiggles-art', 'render', 'menu', 'options', 'dev', 'online', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);

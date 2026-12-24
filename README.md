@@ -1,6 +1,6 @@
 # Law of the Wild
 
-A two-player animal fighting game for the browser. So far: movement, rolls, dashes, light and heavy attacks for every direction, combos, blocking, parries, throws, five specials and a super for each of the four fighters, matches where you pick upgrade cards between rounds, and a main menu with skins, options and a dev mode.
+A two-player animal fighting game for the browser. So far: movement, rolls, dashes, light and heavy attacks for every direction, combos, blocking, parries, throws, five specials and a super for each of the five fighters, matches where you pick upgrade cards between rounds, and a main menu with skins, options and a dev mode.
 
 **Play:** https://midnitepanda.github.io/AF/, or open `index.html` in a browser. The page lists every move under the game.
 
@@ -12,6 +12,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Dash:** tap left or right twice, also right after a hit lands to stay on them. **Parry:** tap block just before a hit lands.
 - **Menu:** arrow keys or W and S choose a button, A and D change the skin, Q and E the fighter, Enter opens. The keys in the table can be changed under Options.
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.
+- **Tournaments:** up to 8 people can join one room. With three or more, the host starts a tournament. Fights are always one against one: winners play winners, losers play losers, and two losses put you out. Whoever waits can watch.
 - **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round. In practice you can try every card.
 - **Attacks:** light and heavy change with the direction you hold: none, left/right, up (jump) or down, on the ground and in the air. Long attacks push the enemy away; up and down start juggles but are shorter.
 - **Specials:** the special button alone, or with left/right, jump, down or block. Many do something else when pressed again or held. Each one rests after use; the boxes at the bottom of the screen show when it's ready.
@@ -26,6 +27,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/cards.js`: every upgrade card, its odds, and the normal match settings.
 - `js/icons.js`: the picture on each card.
 - `js/specials.js`: every special and super, and the things they leave in the arena.
+- `js/wiggles.js`: Mr. Wiggles' specials and what his cards add. `js/wiggles-art.js`: their effects. `yard.html` and `js/yard.js`: a page to try him in.
 - `js/rigs.js`: the fighters, cut into body parts that can move.
 - `js/poses-*.js`: each fighter's animations, one entry for every move. Change these to change how a move looks.
 - `js/puppet.js`: draws a fighter in a pose, as pixels.
@@ -35,8 +37,9 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/menu.js`: the main menu. `js/forest.js`: the forest behind it.
 - `js/options.js`: keys, screen shake, light. `js/dev.js`: dev mode.
 - `js/main.js`: keyboard, the match screens and the game loop.
-- `js/online.js`: online rooms, getting ready, and opening the newest version of the game by itself.
-- `js/link.js`: connects two computers, directly or through free public relays.
+- `js/bracket.js`: who plays whom in a tournament.
+- `js/online.js`: online rooms, getting ready, tournaments, watching, and opening the newest version of the game by itself.
+- `js/link.js`: connects the computers in a room, directly or through free public relays.
 - `js/rollback.js`: runs the fight on both computers and corrects it when your friend's keys arrive late.
 - `assets/`: the map and the dung ball.
 

@@ -99,3 +99,16 @@ test('bad messages are ignored', () => {
   a.load({ id: 1 });
   assert.strictEqual(a.frame, 5);
 });
+
+test('someone who watches sees exactly the same fight, also when they come in late', () => {
+  const { sides, plain } = duel({ ping: 60, loss: 0.1 });
+  for (const side of sides) {
+    const late = Rollback.watch({ id: 1, state: Sim.create(KINDS, { rules: { wins: 3, cards: 1 }, seed: 77 }), step });
+    const { f, runs } = side.keysFrom(0), half = side.keysFrom(f - 50);
+    assert.ok(runs.length < f / 2 && half.runs.reduce((n, r) => n + r[0], 0) === 50);
+    late.add(JSON.parse(JSON.stringify(runs)));
+    while (late.frame < plain.frame) assert.ok(late.tick().moved);
+    assert.strictEqual(late.frame, plain.frame);
+    assert.strictEqual(Rollback.sum(late.now), Rollback.sum(plain));
+  }
+});

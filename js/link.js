@@ -1,4 +1,4 @@
-// The line between two computers.
+// The lines between the computers in a room.
 //
 // They find each other through free public relays, the same kind Hintposter and
 // Gene Frontier use. Then they try to connect directly, which is faster. If
@@ -14,8 +14,8 @@
   ];
   // These only tell a computer its own address, for the direct connection.
   const FINDERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-  const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', LENGTH = 6; // no vowels, so a code is never a word
-  const QUIET = 20000; // after this long without a word, your friend is gone
+  const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', LENGTH = 6, MOST = 8; // MOST: people in one room. No vowels, so a code is never a word
+  const QUIET = 20000; // after this long without a word, someone is gone
   const clock = () => performance.now();
   const write = new TextEncoder(), read = new TextDecoder();
 
@@ -91,15 +91,14 @@
     return { room: 'lawofthewild/' + Array.from(bits.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('') + '/', key: await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']) };
   }
 
-  // ---- The line itself ----
-  // host: you made the room. on: ready (the room is open), joined, say (a message that always arrives, in order),
-  // fast (the newest keys; some may be lost), left (why), failed (why: blocked, offline, noroom, full, old).
+  // ---- The room itself ----
+  // Everyone in the room can talk to everyone else. A guest first meets the host; the host's list then says who else is here (see meet).
+  // host: you made the room. on: ready (the room is open), joined (id), say (id, a message that always arrives, in order),
+  // fast (id, the newest keys; some may be lost), left (id, why), failed (why: blocked, offline, noroom, full, old).
   function open({ host, code, version, on }) {
-    const me = letters(8), lines = [], direct = { gap: 0, ok: false, rtt: 0, heard: -1e9, sent: 0 };
-    let secret = null, friend = '', over = false, ready = false, since = 0, beat = 0, bye = null, latest = null, unsent = false;
-    let out = [], next = 1, want = 1, early = new Map(), owe = false; // messages that must arrive
+    const me = letters(8), lines = [], peers = new Map();
+    let secret = null, first = '', over = false, ready = false, beat = 0; // first: the host, for a guest
     let refused = 'noroom'; // what to say when nobody lets you in
-    let peer = null, channel = null, round = 0, tries = 0, redial = 0, chain = Promise.resolve();
 
     async function lock(packet) {
       const iv = crypto.getRandomValues(new Uint8Array(12)), text = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, secret.key, write.encode(JSON.stringify(packet)));
@@ -108,169 +107,220 @@
       return bytes;
     }
     const unlock = async (bytes) => JSON.parse(read.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, secret.key, bytes.slice(12))));
-    function push(path, packet) {
-      packet.a = me;
-      path.sent = clock();
-      if (path === direct) { try { channel.send(JSON.stringify(packet)); } catch (e) { direct.ok = false; } return; }
-      lock(packet).then((bytes) => path.send(secret.room + (host ? 'g' : 'h'), bytes)).catch(() => {});
+    const mailbox = (id) => secret.room + (id === first || !id ? 'h' : 'g' + id); // where someone listens
+    function post(line, id, packet) {
+      packet.a = me; line.sent = clock();
+      lock(packet).then((bytes) => line.send(mailbox(id), bytes)).catch(() => {});
     }
-    const open_ = () => [direct, ...lines].filter((p) => p.ok);
-    // The best way to reach them, or nothing while no way has answered yet.
-    function best() {
-      const now = clock();
-      if (direct.ok && now - direct.heard < 1500) return direct;
-      return lines.filter((p) => p.ok && now - p.heard < 5000).sort((a, b) => (a.rtt || 400) + a.gap - (b.rtt || 400) - b.gap)[0];
+    // A relay only takes so many messages a second, so people take turns on it.
+    function turn(line) {
+      clearTimeout(line.timer); line.timer = 0;
+      if (over || !line.queue.length) return;
+      const wait = line.gap - (clock() - line.sent);
+      if (wait > 1) { line.timer = setTimeout(turn, wait, line); return; }
+      line.queue.shift()(); turn(line);
     }
-    function send() {
-      if (!friend || over) return;
-      const now = clock(), path = best(), paths = path ? [path] : open_();
-      for (const p of paths) {
-        if (now - p.sent < Math.max(p.gap, path ? 0 : 60)) continue;
-        const packet = { b: friend, r: want }, due = out.filter((m) => now - m.at > (p === direct ? 200 : 500));
-        if (due.length) { packet.m = due.slice(0, 30).map((m) => [m.n, m.msg]); due.forEach((m) => { m.at = now; }); }
+
+    // One other person in the room. caller: this side starts the direct connection.
+    function meet(id, caller) {
+      const direct = { ok: false, gap: 0, rtt: 0, heard: -1e9, asked: 0, sent: 0 };
+      const ways = lines.map((line) => ({ line, get ok() { return line.ok; }, gap: line.gap, rtt: 0, heard: -1e9, asked: 0, queued: false }));
+      let since = clock(), bye = null, latest = null, unsent = false, gone = false;
+      let out = [], next = 1, want = 1, owe = false; // messages that must arrive
+      const early = new Map();
+      let peer = null, channel = null, round = 0, tries = 0, redial = 0, chain = Promise.resolve();
+
+      function push(way, packet) {
+        packet.b = id; packet.r = want;
+        if (way !== direct) { post(way.line, id, packet); return; }
+        packet.a = me; way.sent = clock();
+        try { channel.send(JSON.stringify(packet)); } catch (e) { direct.ok = false; }
+      }
+      const open_ = () => [direct, ...ways].filter((w) => w.ok);
+      // The best way to reach them, or nothing while no way has answered yet.
+      function best() {
+        const now = clock();
+        if (direct.ok && now - direct.heard < 1500) return direct;
+        return ways.filter((w) => w.ok && now - w.heard < 5000).sort((a, b) => (a.rtt || 400) + a.gap - (b.rtt || 400) - b.gap)[0];
+      }
+      function fill(way, sure) {
+        way.queued = false;
+        if (gone || !way.ok) return;
+        const now = clock(), packet = {};
+        let room = 12000; // so one packet never gets too big
+        const due = out.filter((m) => (!sure || now - m.at > (way === direct ? 200 : 500)) && (room -= m.size) > -m.size).slice(0, 30);
+        if (due.length) { packet.m = due.map((m) => [m.n, m.msg]); due.forEach((m) => { m.at = now; }); }
         if (latest) packet.x = latest;
         unsent = owe = false;
-        push(p, packet);
+        push(way, packet);
       }
+      function send() {
+        if (gone || over) return;
+        const now = clock(), way = best();
+        if (way === direct) { fill(direct, true); return; }
+        for (const w of way ? [way] : open_()) {
+          if (w === direct) { if (now - w.sent > 60) fill(w, false); continue; }
+          if (w.queued) continue;
+          w.queued = true; w.line.queue.push(() => fill(w, !!way)); if (!w.line.timer) turn(w.line);
+        }
+      }
+      function hear(packet, line) {
+        const way = line ? ways.find((w) => w.line === line) : direct;
+        if (gone || over || !way) return;
+        if (packet.bye) { drop(id, 'left'); return; }
+        since = way.heard = clock();
+        if (packet.p) push(way, { q: packet.p });
+        if (packet.q) { const ms = clock() - packet.q; way.rtt = way.rtt ? way.rtt * 0.7 + ms * 0.3 : ms; }
+        if (packet.r) out = out.filter((m) => m.n >= packet.r);
+        if (Array.isArray(packet.m)) {
+          owe = true;
+          for (const [n, msg] of packet.m) if (n >= want && n < want + 500) early.set(n, msg);
+          while (early.has(want)) { const msg = early.get(want); early.delete(want++); if (msg && msg.$) signal(msg); else on.say(id, msg); if (gone || over) return; }
+        }
+        if (packet.x) on.fast(id, packet.x);
+        if (owe) send();
+      }
+      function say(msg) { out.push({ n: next++, msg, size: JSON.stringify(msg).length, at: -1e9 }); send(); }
+
+      // ---- The direct connection ----
+      function hang() {
+        clearTimeout(redial); direct.ok = false; direct.heard = -1e9; direct.rtt = 0; round++;
+        if (peer) { peer.onicecandidate = peer.onconnectionstatechange = null; peer.close(); peer = channel = null; }
+      }
+      function wire(n) {
+        hang(); round = n;
+        const p = peer = new RTCPeerConnection({ iceServers: FINDERS });
+        const c = channel = p.createDataChannel('law', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
+        c.onopen = () => { if (c === channel) { tries = 0; direct.ok = true; direct.heard = clock(); push(direct, { p: clock() }); } };
+        c.onmessage = (e) => { if (c === channel) try { const packet = JSON.parse(e.data); if (packet && packet.a === id && packet.b === me) hear(packet); } catch (err) { /* not ours */ } };
+        c.onclose = () => { if (c === channel) again(); };
+        p.onicecandidate = (e) => { if (e.candidate) say({ $: 'ice', n, ice: e.candidate.toJSON() }); };
+        p.onconnectionstatechange = () => { if (p === peer && (p.connectionState === 'failed' || p.connectionState === 'closed')) again(); };
+        return p;
+      }
+      function again() {
+        direct.ok = false;
+        clearTimeout(redial);
+        if (caller && !gone && ++tries < 4) redial = setTimeout(dial, 2500 * tries);
+      }
+      async function dial() {
+        if (typeof RTCPeerConnection === 'undefined' || gone || over) return;
+        try {
+          const n = round + 2, p = wire(n);
+          await p.setLocalDescription(await p.createOffer());
+          if (p === peer) say({ $: 'offer', n, sdp: p.localDescription.sdp });
+        } catch (e) { again(); }
+      }
+      // One at a time: an address can only be used once the offer is in.
+      function signal(msg) {
+        chain = chain.then(async () => {
+          if (typeof RTCPeerConnection === 'undefined' || over || gone) return;
+          if (msg.$ === 'offer' && !caller) {
+            const p = wire(msg.n);
+            await p.setRemoteDescription({ type: 'offer', sdp: msg.sdp });
+            await p.setLocalDescription(await p.createAnswer());
+            say({ $: 'answer', n: msg.n, sdp: p.localDescription.sdp });
+          } else if (peer && msg.n === round) {
+            if (msg.$ === 'answer') await peer.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
+            else if (msg.$ === 'ice') await peer.addIceCandidate(msg.ice);
+          }
+        }).catch(() => {});
+      }
+
+      function tick() {
+        const now = clock();
+        // Only the host decides that someone is gone; between two guests it's the host's list that counts.
+        if (now - since > QUIET && (host || id === first)) { drop(id, 'lost'); return; }
+        for (const w of open_()) if (now - w.asked > (w === direct ? 500 : 1500 + 250 * peers.size)) { w.asked = now; push(w, { p: now }); }
+        if (unsent || owe || out.some((m) => now - m.at > 500)) send();
+      }
+      function leave() { if (bye) for (const l of lines) l.send(mailbox(id), bye); if (direct.ok) push(direct, { bye: 1 }); }
+      peers.set(id, {
+        hear, say, tick, leave, hang,
+        fast(packet) { latest = packet; unsent = true; send(); },
+        end() { gone = true; hang(); },
+        get info() { const w = best(); return w ? { how: w === direct ? 'direct' : 'relay', ping: Math.round(w.rtt + w.gap) } : null; },
+      });
+      lock({ a: me, b: id, bye: 1 }).then((b) => { bye = b; });
+      if (caller) dial();
     }
-    function join(id) {
-      friend = id; out = []; next = want = 1; early = new Map(); latest = null; tries = 0; bye = null;
-      for (const p of lines) p.heard = -1e9;
-      lock({ a: me, b: id, bye: 1 }).then((b) => { if (friend === id) bye = b; });
-      on.joined();
-      if (host) dial();
+    function drop(id, why) {
+      const p = peers.get(id);
+      if (!p) return;
+      peers.delete(id); p.end();
+      if (id === first) first = '';
+      if (why) on.left(id, why);
     }
-    function drop(why) {
-      if (!friend) return;
-      friend = ''; hang();
-      on.left(why);
-    }
-    function hear(packet, path) {
+    function hear(packet, line) {
       if (over || !packet || typeof packet.a !== 'string' || packet.a === me) return;
+      const id = packet.a;
       if (packet.hello !== undefined) {
-        if (!host) return;
-        if (packet.hello !== version) { push(path, { b: packet.a, no: 'old' }); if (on.old) on.old(); return; }
-        if (friend && friend !== packet.a) { if (clock() - since < 6000) { push(path, { b: packet.a, no: 'full' }); return; } drop('lost'); }
-        since = path.heard = clock();
-        if (!friend) join(packet.a);
-        push(path, { b: friend, r: want });
+        if (!host || !/^[A-Z]{8}$/.test(id)) return;
+        if (packet.hello !== version) { post(line, id, { b: id, no: 'old' }); if (on.old) on.old(); return; }
+        if (!peers.has(id)) {
+          if (peers.size >= MOST - 1) { post(line, id, { b: id, no: 'full' }); return; }
+          meet(id, true); on.joined(id);
+        }
+        post(line, id, { b: id, r: 1 });
         return;
       }
       if (packet.b !== me) return;
       if (packet.no) { if (packet.no === 'old') fail('old'); else refused = 'full'; return; }
-      if (!friend && !host && !packet.bye) join(packet.a);
-      if (packet.a !== friend) return;
-      if (packet.bye) { drop('left'); return; }
-      since = path.heard = clock();
-      if (packet.p) push(path, { b: friend, r: want, q: packet.p });
-      if (packet.q) { const ms = clock() - packet.q; path.rtt = path.rtt ? path.rtt * 0.7 + ms * 0.3 : ms; }
-      if (packet.r) out = out.filter((m) => m.n >= packet.r);
-      if (Array.isArray(packet.m)) {
-        owe = true;
-        for (const [n, msg] of packet.m) if (n >= want && n < want + 500) early.set(n, msg);
-        while (early.has(want)) { const msg = early.get(want); early.delete(want++); if (msg && msg.$) signal(msg); else on.say(msg); if (!friend) return; }
-      }
-      if (packet.x) on.fast(packet.x);
-      if (owe) send();
-    }
-    function say(msg) { if (friend) { out.push({ n: next++, msg, at: -1e9 }); send(); } }
-    function fast(packet) { latest = packet; unsent = true; send(); }
-
-    // ---- The direct connection ----
-    function hang() {
-      clearTimeout(redial); direct.ok = false; direct.heard = -1e9; direct.rtt = 0; round++;
-      if (peer) { peer.onicecandidate = peer.onconnectionstatechange = null; peer.close(); peer = channel = null; }
-    }
-    function wire(n) {
-      hang(); round = n;
-      const p = peer = new RTCPeerConnection({ iceServers: FINDERS });
-      const c = channel = p.createDataChannel('law', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
-      c.onopen = () => { if (c === channel) { tries = 0; direct.ok = true; direct.heard = clock(); push(direct, { b: friend, r: want, p: clock() }); } };
-      c.onmessage = (e) => { if (c === channel) try { hear(JSON.parse(e.data), direct); } catch (err) { /* not ours */ } };
-      c.onclose = () => { if (c === channel) again(); };
-      p.onicecandidate = (e) => { if (e.candidate) say({ $: 'ice', n, ice: e.candidate.toJSON() }); };
-      p.onconnectionstatechange = () => { if (p === peer && (p.connectionState === 'failed' || p.connectionState === 'closed')) again(); };
-      return p;
-    }
-    function again() {
-      direct.ok = false;
-      clearTimeout(redial);
-      if (host && friend && ++tries < 4) redial = setTimeout(dial, 2500 * tries);
-    }
-    async function dial() {
-      if (typeof RTCPeerConnection === 'undefined' || !friend || over) return;
-      try {
-        const n = round + 2, p = wire(n);
-        await p.setLocalDescription(await p.createOffer());
-        if (p === peer) say({ $: 'offer', n, sdp: p.localDescription.sdp });
-      } catch (e) { again(); }
-    }
-    // One at a time: an address can only be used once the offer is in.
-    function signal(msg) {
-      chain = chain.then(async () => {
-        if (typeof RTCPeerConnection === 'undefined' || over || !friend) return;
-        if (msg.$ === 'offer' && !host) {
-          const p = wire(msg.n);
-          await p.setRemoteDescription({ type: 'offer', sdp: msg.sdp });
-          await p.setLocalDescription(await p.createAnswer());
-          say({ $: 'answer', n: msg.n, sdp: p.localDescription.sdp });
-        } else if (peer && msg.n === round) {
-          if (msg.$ === 'answer') await peer.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
-          else if (msg.$ === 'ice') await peer.addIceCandidate(msg.ice);
-        }
-      }).catch(() => {});
+      if (!first && !host && !packet.bye) { first = id; meet(id, false); on.joined(id); }
+      const p = peers.get(id);
+      if (p) p.hear(packet, line);
     }
 
     // ---- Opening and closing ----
     function tick() {
-      const now = clock();
-      if (!friend) {
-        if (!host) for (const p of lines) if (p.ok && now - p.sent > 1000) push(p, { hello: version });
-        return;
-      }
-      if (now - since > QUIET) { drop('lost'); return; }
-      for (const p of open_()) if (now - (p.asked || 0) > (p === direct ? 500 : 1500)) { p.asked = now; push(p, { b: friend, r: want, p: now }); }
-      if (unsent || owe || out.some((m) => now - m.at > 500)) send();
+      if (!host && !first) { const now = clock(); for (const l of lines) if (l.ok && now - l.sent > 1000) post(l, '', { hello: version }); }
+      for (const p of [...peers.values()]) p.tick();
     }
-    const leave = () => { if (friend && bye) { for (const p of lines) p.send(secret.room + (host ? 'g' : 'h'), bye); if (direct.ok) push(direct, { b: friend, bye: 1 }); } };
+    const leave = () => { for (const p of peers.values()) p.leave(); };
     function close() {
       if (over) return;
       leave(); over = true;
       clearInterval(beat);
       if (root.removeEventListener) root.removeEventListener('pagehide', leave);
-      setTimeout(() => { hang(); lines.forEach((p) => p.close()); }, 300);
+      setTimeout(() => { for (const p of peers.values()) p.end(); lines.forEach((p) => p.close()); }, 300);
     }
-    const fail = (why) => { if (!over && !friend) on.failed(why); };
+    const fail = (why) => { if (!over && !first && !peers.size) on.failed(why); };
     (async () => {
       try { secret = await secrets(code); } catch (e) { fail('blocked'); return; }
       if (over) return;
       const broken = new Set();
       let timer = 0;
       for (const where of RELAYS) {
-        lines.push(relay(where, secret.room + (host ? 'h' : 'g'), {
-          hear: (bytes) => { unlock(bytes).then((packet) => hear(packet, line(where))).catch(() => {}); },
+        const line = relay(where, secret.room + (host ? 'h' : 'g' + me), {
+          hear: (bytes) => { unlock(bytes).then((packet) => hear(packet, line)).catch(() => {}); },
           up: (p) => {
             broken.delete(p);
-            if (!host) { if (!friend) push(p, { hello: version }); if (!timer) timer = setTimeout(() => fail(refused), 9000); }
+            if (!host) { if (!first) post(p, '', { hello: version }); if (!timer) timer = setTimeout(() => fail(refused), 9000); }
             if (!ready) { ready = true; if (on.ready) on.ready(); }
           },
           down: (p) => { broken.add(p); if (broken.size === RELAYS.length && !ready) fail(root.navigator && root.navigator.onLine === false ? 'offline' : 'blocked'); },
-        }));
+        });
+        line.queue = []; line.timer = 0;
+        lines.push(line);
       }
       beat = setInterval(tick, 50);
       if (root.addEventListener) root.addEventListener('pagehide', leave);
     })();
-    const line = (where) => lines[RELAYS.indexOf(where)];
 
+    const to = (id, what, msg) => { const p = peers.get(id); if (p && !over) p[what](msg); };
     return {
-      say, fast, close,
-      get joined() { return !!friend; },
-      // how you're connected now, and how long a message takes there and back
-      get info() { const p = best(); return p && friend ? { how: p === direct ? 'direct' : 'relay', ping: Math.round(p.rtt + p.gap) } : null; },
-      get quiet() { return friend ? clock() - since : 0; },
+      me, close,
+      say: (id, msg) => to(id, 'say', msg), fast: (id, packet) => to(id, 'fast', packet),
+      // Two guests meet when the host's list says they have to play. Both sides do this; the one whose id comes first calls.
+      meet(id) { if (!over && secret && id !== me && !peers.has(id)) meet(id, me < id); },
+      drop: (id) => drop(id),
+      has: (id) => peers.has(id),
+      get joined() { return peers.size > 0; }, get first() { return first; },
+      // how you're connected to someone now, and how long a message takes there and back
+      info: (id) => (peers.has(id) ? peers.get(id).info : null),
     };
   }
 
-  const api = { open, newCode, cleanCode, isCode, LENGTH, RELAYS };
+  const api = { open, newCode, cleanCode, isCode, LENGTH, MOST, RELAYS };
   if (typeof module !== 'undefined') module.exports = api; else root.Link = api;
 })(typeof self !== 'undefined' ? self : this);

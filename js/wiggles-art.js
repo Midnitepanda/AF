@@ -69,7 +69,9 @@
         if (fast) { burst(x, y, 2, [c.hot, c.light, '#ffffff'], { speed: 0.6, life: 16, grav: 0 }); if (o.act === 1 && o.age % 4 === 0) ring(x, y, 4, 13, 9, c.light, 1, 2); } else if (o.age % 40 === 0) ring(x, y, 9, 18, 16, c.light, 1, 1);
         return 1;
       }
-      return o.type === 'dropped' || o.type === 'bark' || o.type === 'bell' || o.type === 'fullmoon' ? 1 : 0;
+      if (o.type === 'pup' && o.age % 9 === 0) burst(x, y, 1, MOON, { speed: 0.6, grav: -0.04, life: 20 });
+      if (o.type === 'drop' && o.age % 3 === 0) burst(x, y, 1, ['#d8f2ff', '#7cb8ff'], { speed: 0.2, life: 8, size: 1 });
+      return o.type === 'pup' || o.type === 'drop' || o.type === 'hole' || o.type === 'dropped' || o.type === 'bark' || o.type === 'bell' || o.type === 'fullmoon' ? 1 : 0;
     }
 
     // The heap of dirt he pushes up while he digs
@@ -101,6 +103,14 @@
           return 1;
         case 'bark': { const k = o.age / o.life, big = o.big ? 1.7 : 1; for (let n = 0; n < 4; n++) { const q = k * 1.25 - n * 0.16; if (q > 0) wave(x, y, 8 + q * 52 * big, 1 - k, n % 2 ? (o.big ? '#8fe4ff' : c.light) : '#ffffff', n ? 2 : 3); } return 1; }
         case 'bell': { const k = (o.age - 9) / (o.life - 9); if (k <= 0) { ringing(x, y, o.age, c); return 1; } for (let n = 0; n < 3; n++) { const q = k * 1.2 - n * 0.18; if (q > 0) { lit.globalAlpha = 1 - k; outline(lit, ngon(x, y, 8 + q * 40, 12, f * 0.05), n % 2 ? c.magic : c.hot, n ? 2 : 3); lit.globalAlpha = 1; } } return 1; }
+        case 'drop': poly(g, [[x, y - 4], [x + 3, y + 1], [x, y + 4], [x - 3, y + 1]], '#1c3f8c'); poly(g, [[x, y - 3], [x + 2, y + 1], [x, y + 3], [x - 2, y + 1]], '#7cc8ff'); g.fillStyle = '#ffffff'; g.fillRect(Math.round(x) - 1, Math.round(y), 1, 1); return 1;
+        case 'hole': {
+          if (left < 90 && f % 10 < 4) return 1;
+          const Y = y + 3;
+          poly(g, [[x - 17, Y], [x - 12, Y - 6], [x - 7, Y - 2], [x + 6, Y - 2], [x + 12, Y - 8], [x + 18, Y]], '#0c1024'); poly(g, [[x - 15, Y], [x - 12, Y - 5], [x - 6, Y]], '#a8743c'); poly(g, [[x + 7, Y], [x + 12, Y - 7], [x + 16, Y]], '#c98a4a');
+          poly(g, [[x - 11, Y - 1], [x + 11, Y - 1], [x + 7, Y + 5], [x - 7, Y + 5]], '#1c1016'); poly(lit, [[x - 11, Y - 1], [x + 11, Y - 1], [x + 11, Y], [x - 11, Y]], c.light, 0.35); return 1;
+        }
+        case 'pup': pup(o, x, y, f); return 1;
         case 'fullmoon': {
           const a = Math.min(1, o.age / 30) * Math.min(1, left / 30), rise = (1 - Math.min(1, o.age / 34)) ** 2 * 60, Y = y + rise;
           lit.globalAlpha = a * 0.22; poly(lit, ngon(x, Y, 44, 14, 0), '#5ab4ff'); g.globalAlpha = a; poly(g, ngon(x, Y, 33, 14, 0), '#cfe4f4'); poly(g, ngon(x - 2, Y - 2, 29, 14, 0), '#f2faff');
@@ -109,6 +119,23 @@
         }
       }
       return 0;
+    }
+    // Little Brother: the same dog, a third of the size, and see-through.
+    function pup(o, x, y, f) {
+      const d = o.face, run = Math.abs(o.vx) > ONE, air = !o.stuck, k = f * 0.55, up = run && !air ? Math.abs(Math.sin(k)) * 1.6 : 0, F = y + 7, B = F - 7 - up, tilt = air ? (-o.vy / ONE) * 0.6 : 0;
+      const at = (u, v) => [x + u * d, B + v - (u * tilt) / 8], shape = (pts, color) => poly(g, pts.map(([u, v]) => at(u, v)), color);
+      const leg = (u, n) => { const s = air ? (u > 0 ? 3 : -3) : run ? Math.sin(k + n) * 3 : 0; return [[u - 1.5, 1], [u + 1.5, 1], [u + 1.5 + s, 6.6 + up], [u - 1 + s, 6.6 + up]]; };
+      const wag = Math.sin(f * 0.7) * 2.4, parts = [
+        [leg(-4, 2), '#8f9cc4'], [leg(3, 5), '#8f9cc4'], [[[-6, -1], [-10 + wag * 0.4, -7 + wag], [-7.4, -6], [-4, -3]], '#ffffff'],
+        [[[-7, -3], [-3, -4.6], [4, -4], [6, 0], [3, 3], [-5, 3], [-7.4, 0]], '#ffffff'], [[[-5, -4], [0, -4.6], [1, -1], [-4, 0]], '#2a3364'], [leg(-5, 0), '#ffffff'], [leg(4, 3), '#ffffff'],
+        [[[2, -11], [7, -11.4], [10.4, -7], [12, -5], [10, -2.6], [4, -2.4], [1.6, -6]], '#ffffff'], [[[5, -11], [8.4, -10], [9, -6.6], [6, -6]], '#2a3364'], [[[1, -11.6], [4.6, -11], [3.6, -3], [0, run ? -4.4 : -2.4]], '#2a3364'],
+      ];
+      g.globalAlpha = 0.85;
+      for (const [pts] of parts) { const m = pts.reduce((q, [u, v]) => [q[0] + u / pts.length, q[1] + v / pts.length], [0, 0]); shape(pts.map(([u, v]) => [u + Math.sign(u - m[0]), v + Math.sign(v - m[1])]), '#0c1024'); }
+      for (const [pts, color] of parts) shape(pts, color);
+      const dot = (u, v, color, w) => { const [a, b] = at(u, v); g.fillStyle = color; g.fillRect(Math.round(a - w / 2), Math.round(b), w, w); };
+      dot(7.4, -8.4, '#ffca48', 2); dot(11, -6, '#0c1024', 2); if (o.act === 2) shape([[8, -3], [11.4, -4], [9, -0.6]], '#ff7a90'); g.globalAlpha = 1;
+      lit.globalAlpha = 0.09 + 0.03 * Math.sin(f * 0.1); poly(lit, ngon(x, y - 1, 13, 12, 0), '#5ab4ff'); lit.globalAlpha = 1;
     }
     const ringing = (x, y, age, c) => { lit.globalAlpha = 0.6; outline(lit, ngon(x, y, 9 + (age % 3) * 2, 12, 0), c.hot, 1); lit.globalAlpha = 1; };
     return { effect, calm, follow, trail, under, thing };
