@@ -95,6 +95,24 @@ td{color:#e9dfc4;text-transform:none}
 #skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
 #skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
 #skinDots i.on{background:#f0c987}
+/* The fighter screen (js/select.js) */
+#select{position:relative;width:100%}
+#roster{position:absolute;top:0;image-rendering:pixelated;pointer-events:none}
+#fighters{position:relative;font-size:calc(8*var(--p))}
+#fighters button{position:absolute;min-height:0;padding:0;border:0;background:none;touch-action:manipulation}
+#fighters button:focus-visible{outline:0}
+.called,.tag{position:absolute;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.called{color:#8f948a;text-shadow:var(--p) 0 var(--ink2),calc(-1*var(--p)) 0 var(--ink2),0 var(--p) var(--ink2),0 calc(-1*var(--p)) var(--ink2);transition:font-size .12s}
+.called.on{font-size:calc(10*var(--p));margin-top:calc(.5*var(--p));z-index:1}
+.tag{z-index:2;padding:0 calc(3*var(--p)) var(--p);background:var(--c);color:#0e0f0a;border:var(--p) solid var(--ink2)}
+.tag.set{background:#f5f3e6}
+#choosers{display:flex;justify-content:space-between;gap:calc(6*var(--p));margin-top:calc(3*var(--p));font-size:calc(8*var(--p))}
+.chooser{display:flex;align-items:center;gap:calc(4*var(--p));height:calc(18*var(--p));padding:0 calc(5*var(--p));background:#4a3220;border:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #7a5835,inset 0 calc(-1*var(--p)) var(--c);white-space:nowrap}
+.chooser.set{background:#214629}
+.chooser b{font-weight:400;color:var(--c)}
+.chooser i{font-style:normal;color:#f3f1e2;min-width:calc(30*var(--p));text-align:right}
+.chooser .turn{width:calc(66*var(--p))}
+.chooser .turn span{font-size:inherit;color:#f0c987}
 .panel{width:100%;max-width:1160px;margin:0 auto;padding:calc(7*var(--p)) calc(8*var(--p));background:#4a3220;border:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #7a5835,inset 0 calc(-1*var(--p)) #38251a;font-size:22px;line-height:1.15}
 .panel h3{margin:0 0 6px;font-size:24px;line-height:1.1;font-weight:400;color:#f0c987}
 .panel button,.top button{font-family:var(--big);font-size:23px;line-height:1;text-transform:uppercase;letter-spacing:.02em;color:#f3f1e2;background:#214629;border:3px solid var(--ink2);box-shadow:inset 0 3px #4c8052;padding:6px 14px}
@@ -110,9 +128,6 @@ td{color:#e9dfc4;text-transform:none}
 .panel p{color:#e9dfc4}
 .panel>p{margin:0 0 16px;max-width:62ch}
 .panel>#onNet{margin:14px 0 0}
-.with{margin-top:14px}
-#setup .pick:not(.coat){gap:8px 4px}
-#setup .pick:not(.coat) button{font-size:21px;padding:6px 7px}
 .panel button.aim,.top button.aim{outline:4px solid #f0c987;outline-offset:2px;scroll-margin:110px}
 #note{position:fixed;left:50%;top:calc(3*var(--p));transform:translateX(-50%);z-index:5;padding:10px 24px 12px;background:#f5f3e6;color:#0e0f0a;border:4px solid var(--ink2);box-shadow:inset 0 -5px #df8a2c;font-family:var(--big);font-size:28px;line-height:1;text-transform:uppercase;white-space:nowrap}
 .panel form{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:20px}
@@ -226,6 +241,8 @@ td{color:#e9dfc4;text-transform:none}
 #mainMenu{flex-direction:column;justify-content:center;gap:calc(12*var(--p))}
 .pauseMid{flex-direction:column;align-items:stretch}
 #pausePage{flex:1;min-height:0}
+#choosers{flex-direction:column}
+.chooser{justify-content:space-between}
 #cards{grid-template-columns:1fr;gap:18px}
 .hand{grid-auto-flow:row}
 .card{min-height:0}
@@ -270,9 +287,9 @@ td{color:#e9dfc4;text-transform:none}
     </section>
   </div>
   <section id="setup" class="panel" hidden>
-    <div class="versus">
-      <div><h3>Player 1</h3><div class="pick" data-player="0"></div><div class="pick coat" data-player="0"></div><div class="with"><h3>Plays with</h3><div class="pick2" id="seat0"></div></div></div>
-      <div><h3>Player 2</h3><div class="pick" data-player="1"></div><div class="pick coat" data-player="1"></div><div class="with"><h3>Plays with</h3><div class="pick2" id="seat1"></div></div></div>
+    <div class="versus with">
+      <div><h3>Player 1 plays with</h3><div class="pick2" id="seat0"></div></div>
+      <div><h3>Player 2 plays with</h3><div class="pick2" id="seat1"></div></div>
     </div>
     <p id="seatHint">Got a controller? Press any button on it and it shows up here.</p>
     <div class="rules" id="rules"></div>
@@ -280,6 +297,14 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" id="go" class="go">Start match</button>
       <button type="button" id="alone">Practice alone</button>
       <button type="button" id="normal">Back to normal settings</button>
+    </div>
+  </section>
+  <section id="select" hidden>
+    <canvas id="roster" aria-hidden="true"></canvas>
+    <div id="fighters"></div>
+    <div id="choosers">
+      <div class="chooser" data-seat="0"><b></b><div class="turn"><button type="button" data-d="-1" aria-label="Skin before this one"></button><span aria-live="polite"></span><button type="button" data-d="1" aria-label="Next skin"></button></div><i></i></div>
+      <div class="chooser" data-seat="1"><b></b><div class="turn"><button type="button" data-d="-1" aria-label="Skin before this one"></button><span aria-live="polite"></span><button type="button" data-d="1" aria-label="Next skin"></button></div><i></i></div>
     </div>
   </section>
   <section id="online" class="panel" hidden>
@@ -302,7 +327,7 @@ td{color:#e9dfc4;text-transform:none}
       <div id="cup" hidden></div>
       <div class="tools" id="onWatch"></div>
       <div class="versus">
-        <div><h3>You</h3><div class="pick" id="onPick"></div><div class="pick" id="onCoat"></div></div>
+        <div><h3>You</h3><div id="onMe"></div></div>
         <div><h3 id="onWho">Your friend</h3><div id="onPeople"></div></div>
       </div>
       <h3 id="onRulesTitle">Match settings</h3>
@@ -449,7 +474,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['attacks', 'cards', 'wiggles', 'bogwick', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'render', 'menu', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
+for (const name of ['attacks', 'cards', 'wiggles', 'bogwick', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);

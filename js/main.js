@@ -94,7 +94,7 @@
   const pads = Pad.create(), cursor = Pad.cursor(), padHeld = [0, 0], padTapped = [0, 0]; // what the controllers of both players hold, and what they just pressed
   let seat = [-1, -1], chose = false; // the controller of each player in a fight on one computer, by the browser's number. chose: someone chose it by hand
   let state, prev, view, mode = 'alone', dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one keyboard), dev or online
-  let fight = null, online = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
+  let fight = null, online = null, select = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
   const $ = (id) => document.getElementById(id), practice = () => mode !== 'two', watching = () => !!fight && fight.me < 0;
 
   function reset() {
@@ -122,8 +122,8 @@
     return r;
   }
   // Skins: player 1 wears what you chose in the menu. When both would look the same, player 2 gets the next one.
-  function coats() {
-    const [a, b] = kinds, one = menu.worn[a], two = second[b] || 0;
+  function coats([a, b] = kinds) {
+    const one = menu.worn[a], two = second[b] || 0;
     return [one, a === b && one === two ? (two + 1) % SKINS[b].length : two];
   }
   function dress() { if (view && !fight) view.wear(coats(), [menu.name, '']); }
@@ -183,7 +183,7 @@
     const old = JSON.parse(localStorage.getItem('law-rules')) || {};
     for (const [id, , list] of SETTINGS) if (list.some(([v]) => v === old[id])) rules[id] = old[id];
   } catch (e) { /* nothing saved */ }
-  // Which screen is open: 'home', 'setup', 'online', 'options', 'bye', or '' for the arena.
+  // Which screen is open: 'home', 'setup', 'select', 'online', 'options', 'bye', or '' for the arena.
   function screen(name) {
     cursor.close(); menu.show(name); options.stop();
     if (name) { playing = false; held.clear(); }
@@ -215,6 +215,17 @@
     screen(''); $('over').hidden = true; wardrobe();
     if (how === 'dev') dev.open();
     reset(); labels(); battle(true);
+  }
+
+  // The fighter screen, before a fight on this computer: one player for practice, or two
+  function choose(how) {
+    mode = how; screen('select'); seats();
+    select.open({ names: how === 'two' ? ['Player 1', 'Player 2'] : ['Player 1'], kinds, back: () => screen('setup'), done(picked) { picked.forEach((id, i) => setFighter(i, id)); start(how); } });
+  }
+  // Online, everyone chooses on their own computer. Choosing also means you're ready.
+  function pick(kind, foe) {
+    screen('select');
+    select.open({ names: [menu.name || 'You'], kinds: [kind], foe, back() { online.ready(false); screen('online'); }, done([id]) { battle(true); online.choose(id); }, freed: () => online.ready(false) });
   }
 
   // ---- Pausing. The fight itself knows who paused (js/sim.js), and this shows the menu for it. ----
@@ -275,6 +286,7 @@
     if (fight) { const me = Math.max(0, fight.me); about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
     for (const i of [0, 1]) keyText(i);
     apply(); shown = ''; if (pause.open) pause.hint();
+    if (select && menu.where === 'select') select.tell();
   }
   // Once per picture: what the controllers do, in the fight or in a menu
   function control(now) {
@@ -295,6 +307,7 @@
     const bits = { up: IN.JUMP, down: IN.DOWN, left: IN.LEFT, right: IN.RIGHT, yes: IN.LIGHT };
     for (const what of p.menu) {
       const way = ['up', 'down', 'left', 'right'].includes(what);
+      if (menu.where === 'select') { if (i >= 0) select.press(i, what); if (menu.where !== 'select') break; continue; }
       if (menu.where && menu.where !== 'home' && !cursor.at) { cursor.open($('home')); if (way || what === 'yes') continue; } // a link or the mouse opened this screen: first show where you are
       if (menu.where === 'home') menu.press(what === 'start' ? 'yes' : what);
       else if (menu.where) {
@@ -335,6 +348,8 @@
     screen('home');
     if (options.values.full === 1) full(false);
   }
+  // Esc and the Back button: from the fighter screen to where you came from, from everywhere else to the main menu
+  function leave() { if (menu.where === 'select') select.back(); else home(); }
   // One of the five buttons in the main menu, or 'home' to go back
   function go(name) {
     if (options.values.full === 2) full(true);
@@ -480,7 +495,7 @@
   addEventListener('keyup', (e) => held.delete(e.code));
   addEventListener('blur', () => { held.clear(); pads.list.forEach(pads.hush); });
 
-  const menu = Menu.create({ go, worn() { if (options) { wardrobe(); dress(); } } });
+  const menu = Menu.create({ go, back: leave, worn() { if (options) { wardrobe(); dress(); } } });
   const options = Options.create({
     make, choices, save: menu.save, load: menu.load,
     changed() {
@@ -519,18 +534,23 @@
   });
   for (const i of [0, 1]) { help(i); keyText(i); tryouts(i); }
   apply(); settings(); catalog(); wardrobe(); drawSeats();
+  select = Select.create({
+    menu, coat: (i, both) => (i ? coats(both)[1] : menu.worn[both[0]]), wear(i, kind, n) { if (i) second[kind] = n; else menu.wear(kind, n); },
+    get keys() { return options.keys; }, answer: (i, n) => (hands[i] ? Pad.answers(hands[i])[n] : keyOf(i, ['light', 'heavy'][n])), using: (i) => using(i, null), still: () => !options.values.moving, play: Effects.play,
+  });
   online = Online.create({
-    SETTINGS, rules, choices, begin, stop, waiting, about, cleanName: menu.cleanName,
-    skin: (kind) => menu.worn[kind], wear: menu.wear, full: () => battle(true), get name() { return menu.name; },
-    FIGHTER_LIST: Object.keys(FIGHTERS).map((id) => [id, FIGHTERS[id].name, SKINS[id][0].look.base]),
+    SETTINGS, rules, begin, stop, waiting, about, pick, cleanName: menu.cleanName,
+    skin: (kind) => menu.worn[kind], full: () => battle(true), get name() { return menu.name; },
+    // Something changed in the room while you choose. foe: null when there's nobody to fight any more
+    picking(foe, ready) { if (menu.where !== 'select') return; if (foe) select.update(foe, ready); else screen('online'); },
   });
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; labels(); });
   const click = (id, does) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); does(e.currentTarget); });
-  click('go', () => start('two'));
-  click('alone', () => start('alone'));
+  click('go', () => choose('two'));
+  click('alone', () => choose('alone'));
   click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start('two'); });
   click('settings', () => { if (fight) { stop(); online.open(); } else go('local'); });
-  click('leave', home); click('toHome', home); click('stay', home);
+  click('leave', home); click('toHome', leave); click('stay', home);
   click('normal', () => { Object.assign(rules, RULES); remember(); settings(); });
   click('hold', () => pressPause());
   click('devHide', () => devPanel(false)); click('devShow', () => devPanel(true)); click('devNormal', () => dev.normal());
@@ -548,7 +568,7 @@
       control(now);
       Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
-      if (menu.where) { menu.frame(now); if (!fight) { owed = 0; return; } }
+      if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
       if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);

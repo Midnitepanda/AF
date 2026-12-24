@@ -230,7 +230,7 @@
       api.glows = glows;
       return solved;
     }
-    const api = { canvas, glow, glows: 0, draw };
+    const api = { canvas, glow, glows: 0, draw, set zoom(z) { zoom = z; } };
     return api;
   }
 

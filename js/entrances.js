@@ -1,0 +1,139 @@
+// How each fighter shows off their power on the fighter screen (js/select.js), when you point at them.
+//
+// Each entrance is written in steps, 60 a second, from the moment someone points at the fighter:
+//   len: how long it takes.   moves: [step, move, stage] of the fight's own animations. '' stands still again.
+//   shift(t): how far from their place they are.   gone(t): whether you can't see them.   sounds: [step, sound, how loud].
+//   under(T, t, all) draws inside the frame, behind(T, t, all) outside it too but still behind the fighter, over(T, t, all) in front. all: steps since you pointed at them, also after len.
+// T draws in fight pixels from the fighter's feet: forward is positive, up is negative.
+(function (root) {
+  'use strict';
+  const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const part = (t, a, b) => clamp((t - a) / (b - a)), out = (u) => 1 - (1 - u) * (1 - u), wave = (n, k) => Math.sin(n * 12.9898 + k * 78.233) * 0.5 + 0.5; // wave: always the same number for the same n and k
+
+  const ENTRANCES = {
+    // His shadow clone steps out, they trade places in smoke, and he cuts his way back
+    victor: {
+      len: 100, moves: [[0, 'clone'], [20, 'cut'], [66, '']],
+      sounds: [[3, 'smoke', 0.5], [18, 'smoke', 0.6], [29, 'swing-blade', 0.7], [40, 'cut-heavy', 0.6]],
+      shift: (t) => (t < 18 ? 0 : t < 29 ? -20 : t < 32 ? -20 + 38 * ((t - 28) / 3) : t < 48 ? 14 : 14 * (1 - out(part(t, 48, 66)))),
+      gone: (t) => t >= 17 && t < 20,
+      under(T, t, all) {
+        for (let k = 0; k < 7; k++) { const u = ((all * 0.012 + wave(k, 1)) % 1); T.ball(-20 + k * 8 + Math.sin(all * 0.03 + k) * 4, -u * 44, 5 * (1 - u), T.look.magic, 0.3 * (1 - u)); } // his shadows never rest
+      },
+      behind(T, t) {
+        if (t > 5 && t < 18) T.ghost(-20, part(t, 5, 10) * 0.9); // the clone, then in his place after they trade
+        if (t >= 18 && t < 42) T.ghost(0, 0.9 * (1 - part(t, 34, 42)));
+        if (t >= 29 && t < 40) for (let k = 1; k < 5; k++) T.ghost(-20 + k * 8, (0.55 * k / 4) * (1 - part(t, 31, 40)));
+      },
+      over(T, t) {
+        T.smoke(-20, t - 4); T.smoke(0, t - 17); T.smoke(-20, t - 17); T.smoke(0, t - 38);
+        if (t >= 29 && t < 36) T.slash(-50, -17, 60, -21, 3 * (1 - part(t, 30, 36)), '#ffffff');
+        [[-34, -46, 30, 2], [-30, -4, 36, -40], [-42, -26, 42, -18]].forEach(([a, b, c, d], k) => { const u = part(t, 40 + k * 3, 52 + k * 3); if (u > 0 && u < 1) { T.slash(a, b, c, d, 4.5 * (1 - u), T.look.magic); T.slash(a, b, c, d, 2.2 * (1 - u), '#ffffff'); } }); // the cuts open a moment later
+        if (t === 40) T.jolt(4);
+      },
+    },
+
+    // Feathers burst out of her, hang in the air under the moon, then all dart away
+    evenfall: {
+      len: 96, moves: [[4, 'feathers'], [30, 'rune'], [51, '']],
+      sounds: [[4, 'cast', 0.5], [12, 'feathers', 0.6], [38, 'swing-blade', 0.4]],
+      under(T, t, all) {
+        const rise = out(part(all, 0, 26)), y = -36 - Math.sin(all * 0.02) * 1.5 + (1 - rise) * 34;
+        T.ball(4, y, 21 * rise, T.look.magic, 0.35); T.ball(4, y, 18 * rise, '#8fc4ff', 0.9); T.ball(4, y, 16.5 * rise, '#e8f6ff', 1);
+        for (const [a, b, r] of [[-7, -5, 3.4], [5, 4, 4.4], [7, -8, 2.2]]) T.ball(4 + a * rise, y + b * rise, r * rise, '#a9c4ee', 1);
+        T.ngon(4, y, 26 * rise, 8, all * 0.02, T.look.light); T.ngon(4, y, 31 * rise, 4, -all * 0.03, T.look.hot);
+      },
+      over(T, t) {
+        for (let k = 0; k < 7; k++) {
+          const a = -Math.PI * (0.02 + 0.16 * k), go = out(part(t, 12, 20)), wait = 34 + k * 2, dart = t - wait;
+          if (t < 12 || dart > 26) continue;
+          const x = Math.cos(a) * 34 * go, y = -20 + Math.sin(a) * 30 * go;
+          if (dart < 0) T.feather(x, y, t < 20 ? a : a * (1 - part(t, 20, 32)), t < 20 ? T.look.hot : T.look.light);
+          else { T.line(x + dart * 11 - 26, y, x + dart * 11, y, T.look.light, 0.6); T.feather(x + dart * 11, y, 0, T.look.hot); T.bump(x + dart * 11, 1.5); }
+        }
+        T.ring(0, -18, t - 12, 34, T.look.hot);
+      },
+    },
+
+    // One sumo stomp: rock bursts out on both sides and his ball jumps
+    defeater: {
+      len: 90, moves: [[0, 'quake'], [44, '']],
+      sounds: [[1, 'growl', 0.4], [13, 'slam', 0.7], [14, 'rock', 0.7], [44, 'slam', 0.3]],
+      ball: (t) => (t < 14 || t > 44 ? 0 : 34 * Math.sin(Math.PI * part(t, 14, 44))),
+      behind(T, t) {
+        const up = out(part(t, 14, 21)) * (1 - part(t, 58, 74)); // and back into the ground, so they don't hide the others
+        for (const [x, h, lean] of [[-36, 26, -7], [34, 30, 8], [-22, 40, -5], [21, 44, 6], [0, 50, 1]]) T.spike(x, h * up, lean);
+      },
+      over(T, t) {
+        if (t === 14) { T.jolt(8); for (const x of [-60, -30, 30, 60, 90]) T.bump(x, 4); }
+        T.ring(0, 0, t - 14, 62, T.look.hot, 0.25); T.ring(0, 0, t - 17, 48, T.look.magic, 0.25);
+        for (let k = 0; k < 16; k++) { const u = (t - 14) / 40, a = -Math.PI * (0.1 + 0.8 * wave(k, 2)), v = 34 + 40 * wave(k, 3); if (u > 0 && u < 1) T.dot(Math.cos(a) * v * u * 1.6, Math.sin(a) * v * u * 1.7 + 74 * u * u, k % 3 ? 2 : 3, ['#8a5a3c', '#4c2d2c', T.look.magic][k % 3]); }
+      },
+    },
+
+    // Loads the ballista, and the shot goes straight across the screen
+    narendra: {
+      len: 96, moves: [[4, 'ballista'], [32, 'ballista'], [56, '']],
+      sounds: [[5, 'thread', 0.5], [11, 'bolt', 0.8], [39, 'bolt', 0.7]],
+      shift: (t) => -7 * (t < 11 ? 0 : t < 39 ? 1 - out(part(t, 11, 24)) : 1 - out(part(t, 39, 52))), // it kicks
+      under(T, t, all) {
+        const grow = out(part(all, 0, 18)), n = 8, at = (k, r) => [Math.cos((k * TAU) / n + 0.2) * 44 * r * grow, -20 + Math.sin((k * TAU) / n + 0.2) * 38 * r * grow];
+        for (let k = 0; k < n; k++) { T.line(0, -20, ...at(k, 1.15), '#ffd8d0', 0.5); for (const r of [0.3, 0.55, 0.8, 1.05]) T.line(...at(k, r), ...at(k + 1, r), '#ffd8d0', 0.45); }
+      },
+      over(T, t) {
+        const [mx, my] = T.tip('mount') || [16, -20];
+        if (t < 11) for (let k = 0; k < 6; k++) { const a = (k * TAU) / 6 + t * 0.2, r = 22 * (1 - part(t, 1, 11)); T.dot(mx + Math.cos(a) * r, my + Math.sin(a) * r, 2, T.look.hot); } // light gathers on the point
+        for (const from of [11, 39]) {
+          const u = t - from;
+          if (u < 0 || u > 34) continue;
+          const x = 26 + u * 13, y = -22;
+          if (u < 9) { T.ball(24, y, 11 * (1 - u / 9), T.look.magic, 0.8); T.ball(24, y, 7 * (1 - u / 9), '#ffffff', 1); }
+          T.line(Math.max(20, x - 90), y, x, y, T.look.magic, 0.6); T.line(Math.max(20, x - 60), y - 1, x, y - 1, T.look.hot, 0.8); T.bolt(x, y);
+          T.ring(24, y, u, 26, T.look.hot); T.bump(x, 4); if (!u) T.jolt(5);
+        }
+      },
+    },
+
+    // Throws the shield across the screen, catches it, and howls at the moon
+    wiggles: {
+      len: 128, moves: [[0, 'fetch'], [26, ''], [58, 'howl'], [102, '']],
+      sounds: [[8, 'shield-throw', 0.7], [44, 'catch', 0.7], [72, 'howl', 0.6]],
+      bare: (t) => t >= 9 && t < 44,
+      caught: (t) => (t >= 44 && t < 58 ? 58 - t : 0),
+      under(T, t, all) {
+        const rise = out(part(all, 40, 72)), y = -34 + (1 - rise) * 40;
+        if (rise > 0) { T.ball(0, y, 25 * rise, T.look.light, 0.3); T.ball(0, y, 21 * rise, '#ffe9a8', 1); for (const [a, b, r] of [[-8, -6, 4], [7, 3, 5], [3, -11, 2.6]]) T.ball(a, y + b, r * rise, '#e8c878', 1); }
+        for (let k = 0; k < 3; k++) T.ring(4, -34, t - 72 - k * 8, 66, k % 2 ? T.look.light : T.look.hot, 0.86);
+        if (t === 73) T.jolt(4);
+      },
+      over(T, t) {
+        if (t >= 9 && t < 44) {
+          const u = (t - 9) / 35, x = 20 + Math.sin(Math.PI * Math.pow(u, 0.85)) * 150, y = -20 - Math.sin(TAU * u) * 13;
+          for (let k = 5; k > 0; k--) { const w = Math.max(0, u - k * 0.022); T.ball(20 + Math.sin(Math.PI * Math.pow(w, 0.85)) * 150, -20 - Math.sin(TAU * w) * 13, 5 - k * 0.7, T.look.hot, 0.16 * (6 - k)); }
+          T.shield(x, y, 0.45 + 0.25 * Math.sin(t * 0.9), Math.sin(t * 0.4) * 0.5); T.bump(x, 3);
+        }
+        T.ring(16, -20, t - 44, 24, '#ffffff');
+      },
+    },
+
+    // Snaps a firefly out of the air with his tongue, and the flood comes with him
+    bogwick: {
+      len: 110, moves: [[2, 'tongue'], [20, 'tongue', 1], [44, 'spit'], [72, '']],
+      sounds: [[9, 'tongue', 0.7], [20, 'slurp', 0.6], [30, 'gulp', 0.6], [51, 'spit', 0.6], [53, 'splash', 0.6]],
+      under(T, t, all) {
+        for (let k = 0; k < 6; k++) { const u = (all * 0.008 + wave(k, 4)) % 1; T.ngon(-30 + k * 12 + Math.sin(all * 0.05 + k * 2) * 2, -4 - u * 46, 2.4, 8, 0, T.look.hot, 0.8 * (1 - u)); } // bubbles
+      },
+      over(T, t, all) {
+        const [mx, my] = T.tip('mouth') || [14, -22], fx = 74, fy = my - 5, reach = t < 9 ? 0 : t < 13 ? (t - 9) / 4 : t < 20 ? 1 : t < 27 ? (1 - part(t, 20, 27)) ** 2 : 0;
+        const x = mx + (fx - mx) * reach, y = my + (fy - my) * reach;
+        if (t < 13) { const a = t * 0.7; T.ball(fx + Math.cos(a) * 3 * (1 - reach), fy + Math.sin(a * 1.4) * 3 * (1 - reach), 4, '#ffe96a', 0.4); T.dot(fx + Math.cos(a) * 3, fy + Math.sin(a * 1.4) * 3, 2, '#fffbd0'); }
+        if (reach > 0) { T.tongue(mx, my, x, y, t < 13 ? Math.sin(t * 1.4) * 5 : t < 20 ? 0 : Math.sin(t * 1.9) * 6); if (t >= 13) { T.ball(x, y, 4, '#ffe96a', 0.5); T.dot(x, y, 2, '#fffbd0'); } T.bump(x, 1.5); }
+        T.ring(fx, fy, t - 13, 14, '#ffb0be');
+        if (t >= 52 && t < 90) { const u = t - 52, bx = 22 + u * 9, by = -22 - u * 0.9 + u * u * 0.055; T.ball(bx, by, 6.5, T.look.night, 1); T.ball(bx, by, 5.4, T.look.magic, 1); T.ball(bx - 1.5, by - 1.5, 2, T.look.hot, 1); for (let k = 1; k < 5; k++) T.dot(bx - k * 6, by + Math.sin(t + k * 2) * 3, 2, T.look.magic); T.bump(bx, 2); }
+        T.water(out(part(all, 24, 60)) * 9, all);
+        for (let k = 0; k < 12; k++) { const u = (t - 30 - k) / 26, a = -Math.PI * (0.15 + 0.7 * wave(k, 5)); if (u > 0 && u < 1) T.dot(Math.cos(a) * 44 * u, -6 + Math.sin(a) * 52 * u + 50 * u * u, 2, k % 2 ? T.look.magic : T.look.hot); }
+      },
+    },
+  };
+  root.Entrances = ENTRANCES;
+})(self);

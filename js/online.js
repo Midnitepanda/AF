@@ -100,7 +100,7 @@
         $('roomCode').textContent = code; $('roomLink').value = to.href; $('copy').textContent = 'Copy link';
       }
       $('watchBar').hidden = where !== 'fight' || !watching;
-      if (where === 'room') draw(); else if (where !== 'fight') game.about(me.kind, '');
+      if (where === 'room') draw(); else if (where !== 'fight') { game.about(me.kind, ''); game.picking(null); }
       net();
     }
     const make = (tag, text, name) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (name) e.className = name; return e; };
@@ -115,9 +115,9 @@
         row.append(make('b', called(p) + (p.id === link.me ? ' (you)' : '')), ` ${Sim.FIGHTERS[p.kind].name}${does ? ', ' + does : ''}`);
         return row;
       }));
-      $('onCoat').replaceChildren(); game.choices($('onCoat'), Skins.SKINS[me.kind].map((s, n) => [n, s.name, s.look.base]), game.skin(me.kind), (n) => { game.wear(me.kind, n); if (link) tell(); });
+      $('onMe').textContent = `${Sim.FIGHTERS[me.kind].name}, ${Skins.SKINS[me.kind][game.skin(me.kind)].name.toLowerCase()}`;
       $('ready').hidden = !next || busy;
-      $('ready').textContent = my && my.ready ? `Waiting for ${foe ? called(foe) : 'your opponent'} (press to change)` : 'Ready';
+      $('ready').textContent = my && my.ready ? `Waiting for ${foe ? called(foe) : 'your opponent'} (press to change)` : 'Choose your fighter';
       const canRule = host && (!cup || over);
       $('onRules').hidden = !canRule; $('onTold').hidden = canRule;
       const rules = (cup && !over && cup.rules) || room.rules || game.rules;
@@ -133,8 +133,11 @@
       }));
       $('cup').hidden = !cup; if (cup) bracket(cup);
       if (where === 'fight') return;
+      game.picking(next && !busy ? chooser() : null, me.ready);
       game.about(me.kind, foe && !cup ? foe.kind : '');
     }
+    // Who you're about to fight, for the fighter screen
+    function chooser() { const foe = person(other(myFight())); return { name: foe ? called(foe) : 'Your opponent', ready: !!foe && foe.ready }; }
     // One sentence about where you are in the tournament
     function standing(cup, next, foe) {
       const n = cup.seats.length, now = Bracket.plan(n, cup.results, cup.gone), seat = cup.seats.findIndex((s) => s.id === link.me);
@@ -439,7 +442,7 @@
     $('copy').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText($('roomLink').value); $('copy').textContent = 'Copied!'; } catch (e) { $('roomLink').select(); $('copy').textContent = 'Press Ctrl+C to copy'; }
     });
-    $('ready').addEventListener('click', () => { if (!me.ready) game.full(); ready(!me.ready); });
+    $('ready').addEventListener('click', () => { if (me.ready) ready(false); else if (link && myFight()) game.pick(me.kind, chooser()); });
     $('cupGo').addEventListener('click', cup);
     $('cupEnd').addEventListener('click', () => {
       if (!host || !all || !all.cup) return;
@@ -448,7 +451,6 @@
       all.cup = null; all.live.clear(); unready(all.people.map((p) => p.id)); publish();
     });
     $('watchStop').addEventListener('click', () => back());
-    game.choices($('onPick'), game.FIGHTER_LIST, me.kind, (kind) => { me.kind = kind; me.ready = false; if (link) tell(); draw(); });
     $('name').addEventListener('change', () => { if (link) tell(); });
     let beats = 0;
     setInterval(() => {
@@ -471,6 +473,7 @@
       leave() { if (link) toHost({ quit: 1 }); shut(); store('law-room', ''); store('law-cup', ''); setAddress(''); where = 'start'; },
       rules() { if (host && link && all) { if (!all.cup) unready(all.people.map((p) => p.id)); publish(); } },
       ready, post,
+      choose(kind) { me.kind = kind; ready(true); },
       over() {
         fight.over = true;
         if (!watching) { report(); toHost({ won: { id: fight.id, winner: fight.sure.winner } }); }

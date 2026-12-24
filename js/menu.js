@@ -14,10 +14,10 @@
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',
     skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
-    setup: 'Choose your fighters and the rules, then start.',
+    setup: 'Choose the rules, then start. After that you pick your fighters.',
     bye: '',
   };
-  const TITLES = { home: 'Main menu', setup: 'Local', online: 'Online', options: 'Options', bye: 'Goodbye' };
+  const TITLES = { home: 'Main menu', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', bye: 'Goodbye' };
   const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* not allowed here */ } };
   const load = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
   // A name is only ever shown as text. This keeps it short and on one line.
@@ -73,7 +73,7 @@
     };
   }
 
-  // game: go(name) opens something, worn(kind, skin) hears about a new skin.
+  // game: go(name) opens something, back() is Esc, worn(kind, skin) hears about a new skin.
   function create(game) {
     const css = document.documentElement.style, forest = Forest.create($('forest'));
     let P = 0, where = 'home', still = false;
@@ -162,7 +162,7 @@
       $('home').hidden = !name; $('arena').hidden = !!name;
       if (!name) return;
       $('where').textContent = TITLES[name];
-      for (const id of ['mainMenu', 'setup', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
+      for (const id of ['mainMenu', 'setup', 'select', 'online', 'options', 'bye']) $(id).hidden = id !== (name === 'home' ? 'mainMenu' : name);
       $('toHome').hidden = name === 'home'; hint(name);
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
@@ -175,7 +175,7 @@
     const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'before', KeyE: 'after', Enter: 'yes' };
     addEventListener('keydown', (e) => {
       if (!where || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
-      if (e.code === 'Escape' && where !== 'home') { game.go('home'); return; }
+      if (e.code === 'Escape' && where !== 'home') { game.back(); return; }
       if (where !== 'home') return;
       if (!KEYS[e.code] || (e.code === 'Enter' && e.target.closest('button'))) return;
       e.preventDefault(); DOES[KEYS[e.code]]();
