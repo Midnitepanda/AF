@@ -53,6 +53,13 @@
       rollSpeed: px(4.6), rollFrames: 22, rollSafe: 13, rollRest: 10, glide: 0,
       dash: px(6.8), dashFrames: 9,
     },
+    bogwick: {
+      name: 'Bogwick', speed: 94, power: 104, reach: 5, health: 1100,
+      w: 22, h: 27, run: px(2.6), groundAccel: px(0.4), airAccel: px(0.3),
+      gravity: px(0.3), jump: px(7.4), airJump: px(6.2), airJumps: 1, maxFall: px(5.8),
+      rollSpeed: px(4.8), rollFrames: 20, rollSafe: 11, rollRest: 11, glide: 0,
+      dash: px(6.9), dashFrames: 9,
+    },
   };
 
   // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
@@ -75,6 +82,7 @@
     defeater: { name: 'Horn charge', armor: 1 },
     narendra: { name: 'Leg lance', reach: 14 },
     wiggles: { name: 'Shield charge', fast: 1 },
+    bogwick: { name: 'Leap frog', rise: px(3.6), fast: 1 },
   };
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
@@ -165,6 +173,7 @@
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
       bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
+      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, // Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -223,7 +232,7 @@
     for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0; p.flying = 0;
-    if (p.kind === 'wiggles') tend(s, i, say, (type, x, y, more) => addThing(s, i, type, x, y, more));
+    if (tend[p.kind]) tend[p.kind](s, i, say, (type, x, y, more) => addThing(s, i, type, x, y, more));
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
     if (hit & (IN.LEFT | IN.RIGHT)) {
       const way = hit & IN.RIGHT ? 1 : -1;
@@ -381,7 +390,8 @@
   }
   const part = (v, percent) => div(v * percent, 100);
   // A chilled fighter is slower. Mr. Wiggles is faster without his shield, and faster still as a wolf.
-  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : v, p.chill ? SLOW : 100);
+  // In the flood Bogwick swims, and everyone else wades.
+  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : p.swim ? part(v, 130) : v, p.chill ? SLOW : p.wade && !p.swim ? 62 : 100);
 
   function startDash(s, i, f, say) {
     const p = s.players[i];

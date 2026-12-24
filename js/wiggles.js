@@ -283,7 +283,7 @@
 
     // Once per step: whether he has his shield, turning back into a dog, and what his cards do on their own.
     function tend(s, i, say, spawn) {
-      const p = s.players[i], out = s.things.some((o) => o.maker === i && (o.type === 'shield' || o.type === 'dropped')) ? 1 : 0;
+      const p = s.players[i], out = s.things.some((o) => o.maker === i && (o.type === 'shield' || o.type === 'dropped' || o.type === 'glob' && o.stuck)) || s.players[1 - i].ate ? 1 : 0;
       if (p.caught) p.caught--;
       if (p.bare && !out && !p.wolf) {
         p.caught = 14;

@@ -223,7 +223,7 @@
     const L1 = '#17321f', L2 = '#2d6636', L3 = '#5ea348', L4 = '#b9e070', W1 = '#3f2418', W2 = '#8a5a34', W3 = '#c79358', Q1 = '#1f86c8', Q2 = '#5ce8ff', Q3 = '#e4fdff', Y = '#ffe14a';
     const hx = 54, hy = -46, tx = hx + 8, ty = hy - 62;
     return {
-      unit: 0.27, wide: 1, ground: 1, mid: [2, -46],
+      unit: 0.27, wide: 1, ground: 1, mid: [2, -46], swells: ['body', 'throat'], // these grow all around instead of getting longer
       limbs: ['armF', 'foreF', 'armB', 'foreB', 'staff', 'cloak1', 'cloak2'], feet: { FF: ['legF', 'footF'], FB: ['legB', 'footB'] }, cloth: { cloak1: 0.5, cloak2: 0.9, hat2: 0.6, hat3: 0.8 },
       bones: {
         body: ['', -4, -28], head: ['body', 10, -66], jaw: ['head', 6, -74], throat: ['head', 22, -68], hat: ['head', 4, -92], hat2: ['hat', -4, -118, -22, -136], hat3: ['hat2', -22, -136, -46, -134],

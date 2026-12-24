@@ -1,11 +1,12 @@
-// The yard: a place to try one new fighter before he goes in the game. It runs the real rules and the real drawing.
+// The yard: a place to try a new fighter before he goes in the game. It runs the real rules and the real drawing.
 (function () {
   'use strict';
   const { IN, FIGHTERS, ONE } = Sim, { LEFT: L, RIGHT: R, DOWN: D, JUMP: J, ROLL, LIGHT, HEAVY, BLOCK, SPECIAL: S } = IN;
   const KEYS = { KeyA: L, ArrowLeft: L, KeyD: R, ArrowRight: R, KeyW: J, ArrowUp: J, Space: J, KeyS: D, ArrowDown: D, KeyG: LIGHT, KeyH: HEAVY, KeyT: S, KeyR: BLOCK, KeyF: ROLL };
   // Every move, and the buttons that show it: [from step, to step, buttons]. gap: how far away the other fighter stands. them: what the other one presses.
   const tap = (at, bits, long = 4) => [at, at + long, bits], throwIt = [tap(0, S)];
-  const SHOW = [
+  const LISTS = {};
+  LISTS.wiggles = [
     ['Specials', [
       ['T', 'Fetch', 'Throws the shield. It hangs there, turning. Tap again and it flies back, bringing them along.', { gap: 74, keys: [...throwIt, tap(75, S, 3)], len: 150 }],
       ['T, then hold T', 'Go get it', 'He leaps to the shield himself, sword in his teeth, through whoever is in between.', { gap: 74, keys: [...throwIt, tap(75, S, 20)], len: 150 }],
@@ -48,6 +49,53 @@
       ['', 'Block, parry, move', 'Just his stances.', { gap: 110, keys: [[0, 40, BLOCK], [50, 90, R], tap(92, ROLL), [120, 150, L], tap(152, L, 3), tap(158, L, 3)], len: 190 }],
     ]],
   ];
+  const hold = (at, long, bits = S) => [at, at + long, bits];
+  LISTS.bogwick = [
+    ['Specials', [
+      ['T', 'Tongue', 'Yanks them to him. Hold W or S to aim up or down.', { gap: 100, keys: [tap(0, S), tap(27, J | LIGHT)], len: 90 }],
+      ['Hold T', 'Special delivery', 'Hold it and he goes to them, feet first.', { gap: 110, keys: [hold(0, 24)], len: 90 }],
+      ['T, then W', 'Swing', 'Grab a platform and hold on. Let go to fly off, or jump, or attack.', { at: 150, gap: 96, keys: [hold(0, 76), [3, 20, J], [22, 46, R], [46, 76, L]], len: 120 }],
+      ['T on a shot', 'Tongue snack', 'The tongue eats shots and traps too.', { foe: 'narendra', gap: 150, keys: [tap(8, S), tap(60, BLOCK | S)], them: [tap(0, S)], len: 120 }],
+      ['D + T', 'Belly slide', 'Leaves slime behind. Run on it and you slip.', { gap: 70, keys: [tap(0, R | S)], them: [[70, 190, L]], len: 200 }],
+      ['D + T, then W', 'Slide and leap', 'Jump keeps all that speed.', { gap: 170, keys: [tap(0, R | S), tap(24, J), [28, 50, R], tap(40, R | LIGHT)], len: 90 }],
+      ['W + T', 'Cannonball', 'Up, puff, drop.', { gap: 20, keys: [tap(0, J | S)], len: 90 }],
+      ['Hold W + T', 'Big cannonball', 'The longer, the bigger. Steer with left and right.', { gap: 60, keys: [hold(0, 80, J | S), [10, 40, R]], len: 130 }],
+      ['S + T', 'Lily pad', 'He bounces on it. It sinks under everyone else.', { gap: 130, keys: [tap(0, D | S), [22, 34, J], [22, 36, R]], len: 130 }],
+      ['S + T in the air', 'Step in the air', 'Opens right under his feet.', { gap: 90, keys: [[0, 12, J], tap(26, D | S)], len: 100 }],
+      ['S + T, then W + T', 'Double cannonball', 'Land on the pad and he goes back up, for a bigger one.', { gap: 40, keys: [tap(0, D | S), [16, 40, R], tap(42, J | S)], len: 160 }],
+      ['R + T', 'Gulp', 'Swallows the shot. Again: spits it back, bigger.', { foe: 'narendra', gap: 170, keys: [hold(12, 18, BLOCK | S), tap(62, BLOCK | S)], them: [tap(0, S)], len: 120 }],
+      ['Hold R + T', 'Mouthful of water', 'Nothing to eat? Then he drinks.', { gap: 110, keys: [hold(0, 40, BLOCK | S), tap(62, BLOCK | S)], len: 110 }],
+      ['H + T', 'The flood', 'His super. He swims (hold W to go up), everyone else wades.', { gap: 90, keys: [tap(0, HEAVY | S), [80, 130, J | R], [130, 170, R], tap(180, S), [230, 300, L | J], tap(320, J | S)], them: [[100, 420, L]], len: 470 }],
+    ]],
+    ['Attacks on the ground', [
+      ['G G G', 'Lights', 'Staff down, staff up, then a palm full of water.', { gap: 34, keys: [tap(0, LIGHT), tap(11, LIGHT), tap(23, LIGHT)], len: 75 }],
+      ['D + G', 'Tongue whip', 'Leans back, and there it is.', { gap: 62, keys: [tap(0, R | LIGHT)], len: 60 }],
+      ['W + G', 'Hook', 'Under the chin. Starts a juggle.', { gap: 18, keys: [tap(0, J | LIGHT)], len: 70 }],
+      ['S + G', 'Long leg', 'All the way around, low.', { gap: 32, keys: [tap(0, D | LIGHT)], len: 70 }],
+      ['H', 'Frog punch', 'From a deep squat. Hold it to charge.', { gap: 32, keys: [tap(0, HEAVY)], len: 80 }],
+      ['D + H', 'Double kick', 'Hangs on his staff and swings both legs through.', { gap: 54, keys: [tap(0, R | HEAVY)], len: 90 }],
+      ['W + H', 'Spout', 'Water straight up.', { gap: 18, keys: [tap(0, J | HEAVY)], len: 90 }],
+      ['S + H', 'Plant the staff', 'Hits on both sides.', { gap: 30, keys: [tap(0, D | HEAVY)], len: 90 }],
+      ['S, D + H', 'Leap frog', 'His big move: all legs.', { gap: 64, keys: [[0, 3, D], [3, 10, R], tap(6, R | HEAVY)], len: 90 }],
+      ['R + G', 'Swing and spit', 'Tongue around them, around he goes, and off they fly.', { gap: 26, keys: [tap(0, BLOCK | LIGHT)], len: 90 }],
+    ]],
+    ['Attacks in the air', [
+      ['G', 'Whirl', '', { gap: 22, keys: [[0, 5, J], tap(8, LIGHT)], len: 70 }],
+      ['D + G', 'Long kick', '', { gap: 60, keys: [[0, 8, J], [6, 24, R], tap(16, R | LIGHT)], len: 80 }],
+      ['Back + G', 'Kick off', 'Both legs, straight back.', { gap: -40, keys: [[0, 5, J], tap(10, L | LIGHT)], len: 80 }],
+      ['W + G', 'Staff twirl', 'Over his hat.', { gap: 14, them: [[0, 12, J]], keys: [[4, 9, J], tap(12, J | LIGHT)], len: 70 }],
+      ['S + G', 'Hop on their head', 'And off again.', { gap: 60, keys: [[0, 12, J | R], [12, 26, R], tap(30, D | LIGHT, 8)], len: 100 }],
+      ['H', 'Water wheel', '', { gap: 26, keys: [[0, 5, J], tap(8, HEAVY)], len: 80 }],
+      ['D + H', 'Dropkick', 'Sticks them to a wall.', { gap: 46, keys: [[0, 6, J], [6, 20, R], tap(8, R | HEAVY)], len: 90 }],
+      ['W + H', 'Backflip', 'Heels first.', { gap: 14, them: [[0, 12, J]], keys: [[4, 9, J], tap(12, J | HEAVY)], len: 80 }],
+      ['S + H', 'Stake', 'Down on the end of his staff. Plants them in the floor.', { gap: 50, keys: [[0, 12, J | R], [12, 24, R], tap(24, D | HEAVY)], len: 110 }],
+    ]],
+    ['Combos', [
+      ['', 'Tongue, hook, juggle, dropkick', '', { gap: 100, keys: [tap(0, S), tap(27, J | LIGHT), tap(38, J), tap(43, LIGHT), tap(56, R | HEAVY)], len: 130 }],
+      ['', 'Knock them onto a pad', 'They bounce, and he is waiting.', { gap: 20, keys: [tap(0, D | S), tap(25, HEAVY), tap(74, J | LIGHT)], len: 150 }],
+      ['', 'Block, roll, hop about', 'Just how he moves.', { gap: 150, keys: [[0, 40, BLOCK], [50, 100, R], tap(102, ROLL), [130, 160, L], tap(162, L, 3), tap(168, L, 3), [190, 210, J], tap(222, J)], len: 280 }],
+    ]],
+  ];
   const DUMMY = [
     ['stand', 'Stand still', () => 0],
     ['block', 'Block', (s, to) => BLOCK | to],
@@ -58,18 +106,19 @@
 
   const $ = (id) => document.getElementById(id), make = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
   const held = new Set(), tapped = new Set();
+  let me = LISTS[location.hash.slice(1).split('-')[0]] ? location.hash.slice(1).split('-')[0] : 'bogwick', SHOW = LISTS[me];
   let state, prev, view, pace = 1, foe = 'victor', dummy = 0, skin = 0, show = null, at = 0, free = false;
 
-  function reset(gap) {
-    state = Sim.create(['wiggles', foe], { practice: true, seed: 1 });
+  function reset(demo) {
+    state = Sim.create([me, demo && demo.foe || foe], { practice: true, seed: 1 });
     const [a, b] = state.players;
     a.energy = b.energy = Sim.ENERGY;
-    if (gap !== undefined) { a.x = 235 * ONE; b.x = (235 + gap) * ONE; b.face = gap < 0 ? 1 : -1; }
+    if (demo) { const { gap, at: from = 235 } = demo; a.x = from * ONE; b.x = (from + gap) * ONE; b.face = gap < 0 ? 1 : -1; }
     prev = structuredClone(state);
     if (view) { view.clear(); view.wear([skin, 0], ['', '']); }
   }
   function watch(demo, button) {
-    show = demo; at = -14; held.clear(); reset(demo.gap);
+    show = demo; at = -14; held.clear(); reset(demo);
     document.querySelectorAll('#moves button').forEach((b) => b.setAttribute('aria-pressed', b === button));
     $('told').hidden = false; $('told').textContent = [button.dataset.name, button.dataset.keys].filter(Boolean).join(': ');
   }
@@ -96,20 +145,26 @@
     });
   }
 
-  for (const [title, list] of SHOW) {
-    $('moves').append(make('h2', title));
-    for (const [keys, name, text, demo] of list) {
-      const b = make('button'); b.type = 'button'; b.dataset.name = name; b.dataset.keys = keys; b.setAttribute('aria-pressed', false);
-      b.append(make('i', keys), make('b', name), make('span', text));
-      b.addEventListener('click', () => { b.blur(); watch(demo, b); });
-      $('moves').append(b);
+  // Everything on the page that belongs to one fighter
+  function meet() {
+    stop(); $('moves').textContent = ''; $('skin').textContent = ''; skin = 0;
+    for (const [title, list] of SHOW) {
+      $('moves').append(make('h2', title));
+      for (const [keys, name, text, demo] of list) {
+        const b = make('button'); b.type = 'button'; b.dataset.name = name; b.dataset.keys = keys; b.setAttribute('aria-pressed', false);
+        b.append(make('i', keys), make('b', name), make('span', text));
+        b.addEventListener('click', () => { b.blur(); watch(demo, b); });
+        $('moves').append(b);
+      }
     }
+    choices($('skin'), Skins.SKINS[me].map((s, n) => [n, s.name]), 0, (n) => { skin = n; if (view) view.wear([skin, 0], ['', '']); });
   }
+  meet();
+  choices($('who'), Object.keys(LISTS).reverse().map((id) => [id, FIGHTERS[id].name]), me, (id) => { me = id; SHOW = LISTS[id]; meet(); reset(); });
   $('keys').append(...[['A D', 'run (twice: dash)'], ['W', 'jump'], ['S', 'down'], ['G', 'light'], ['H', 'heavy'], ['T', 'special'], ['R', 'block'], ['F', 'roll']].map(([k, what]) => { const s = make('span'); s.append(make('kbd', k), ' ' + what); return s; }));
   choices($('pace'), [[1, 'Normal'], [0.5, 'Half'], [0.2, 'Very slow']], 1, (v) => { pace = v; });
   choices($('foe'), Object.entries(FIGHTERS).map(([id, f]) => [id, f.name]), foe, (id) => { foe = id; stop(); reset(); });
   choices($('dummy'), DUMMY.map((d, n) => [n, d[1]]), 0, (n) => { dummy = n; });
-  choices($('skin'), Skins.SKINS.wiggles.map((s, n) => [n, s.name]), 0, (n) => { skin = n; if (view) view.wear([skin, 0], ['', '']); });
   const toggle = (id, does) => $(id).addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.blur(); does(on); });
   toggle('boxes', (on) => { if (view) view.show.boxes = on ? 1 : 0; });
   toggle('rest', (on) => { free = on; });
@@ -144,6 +199,6 @@
       if (!still) requestAnimationFrame(frame);
     }
     if (!still) requestAnimationFrame(frame);
-    window.yard = { step, watch, SHOW, get state() { return state; }, draw: () => view.draw(prev, state, 1) }; // for tests
+    window.yard = { step, watch, get SHOW() { return SHOW; }, get state() { return state; }, draw: () => view.draw(prev, state, 1) }; // for tests
   }).catch((e) => { console.error(e); $('told').hidden = false; $('told').textContent = 'The pictures did not load. Refresh to try again.'; });
 })();

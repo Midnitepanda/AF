@@ -97,6 +97,19 @@
       airdown: { on: 10, damage: 36 },
       airheavydown: { damage: 90, box: [0, 9, -40, 0] },
     },
+    // All legs and tongue: the longest light on the ground, kicks that carry far, a short staff
+    bogwick: {
+      light1: { damage: 27 }, light2: { damage: 27 },
+      side: { damage: 38, start: 9, end: 16, push: [2.2, 0], box: [-4, 58, 6, -2] },
+      up: { push: [0.3, 5.7] },
+      heavyside: { damage: 88, box: [-6, 58, 2, 2] },
+      heavyup: { box: [0, 16, 8, 60] },
+      airside: { damage: 44, box: [-8, 42, -6, 0] },
+      airback: { damage: 56, box: [-8, 38, 0, -2] },
+      airup: { box: [0, 14, 8, 40] },
+      airdown: { hop: 6 },
+      airheavydown: { damage: 82, box: [0, 11, -36, 0] },
+    },
   };
 
   const ID = Object.fromEntries(LIST.map((m, i) => (m ? [m.id, i] : ['none', 0])));

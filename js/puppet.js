@@ -6,7 +6,7 @@
 //   a limb (arms, wings, sword): the direction it points, 0 forward, 90 down, -90 up. Or [direction, stretch].
 //   any other bone (body, head): degrees, positive leans forward. Or [degrees, forward, down, stretch].
 //   FF and FB, the front and back foot: [forward, down, degrees] from where they stand. L0 to L5: Narendra's feet.
-//   single values: wings, bladeF, bladeB, fanF, fanB, loaded, pull, plant, aim, disc, held, grip, mouth, knight, wolf.
+//   single values: wings, bladeF, bladeB, fanF, fanB, loaded, pull, plant, aim, disc, held, grip, mouth, knight, wolf, orb.
 (function (root) {
   'use strict';
   const Rigs = typeof module !== 'undefined' ? require('./rigs.js') : root.Rigs, Skins = typeof module !== 'undefined' ? require('./skins.js') : root.Skins;
@@ -35,7 +35,7 @@
       add(name, [0, 0, 0, 1]);
       rig.turns.push(rig.slot[name]);
       const jx = x * w, len = ex === undefined ? 0 : Math.hypot(ex * w - jx, ey - y);
-      return { name, parent, x: jx, y, len, ax: len ? (ex * w - jx) / len : 0, ay: len ? (ey - y) / len : 0, points: (src.limbs || []).includes(name), dir: Math.atan2(ey - y, ex * w - jx) / RAD };
+      return { name, parent, x: jx, y, len, ax: len ? (ex * w - jx) / len : 0, ay: len ? (ey - y) / len : 0, points: (src.limbs || []).includes(name), swells: (src.swells || []).includes(name), dir: Math.atan2(ey - y, ex * w - jx) / RAD };
     });
     const at = Object.fromEntries(rig.bones.map((b, i) => [b.name, i]));
     for (const b of rig.bones) b.parent = b.parent ? at[b.parent] : -1;
@@ -103,7 +103,7 @@
     const local = (i, x, y) => {
       const b = rig.bones[i];
       let dx = x - b.x, dy = y - b.y;
-      if (K[i] !== 1) { const along = (dx * b.ax + dy * b.ay) * (K[i] - 1); dx += b.ax * along; dy += b.ay * along; }
+      if (b.swells) { dx *= K[i]; dy *= K[i]; } else if (K[i] !== 1) { const along = (dx * b.ax + dy * b.ay) * (K[i] - 1); dx += b.ax * along; dy += b.ay * along; }
       return [X[i] + dx * C[i] - dy * S[i], Y[i] + dx * S[i] + dy * C[i]];
     };
     rig.bones.forEach((b, i) => {

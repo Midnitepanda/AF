@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting, Icons, Skins, WigglesArt } = root;
+  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const UP = 54, FULL = H + UP + 32, LEAST = 250; // the picture has 54 more rows at the top and 32 at the bottom, for taller screens
   const INK = '#0e0f0a', EMPTY = '#2b1b10';
@@ -164,7 +164,7 @@
     }
     function effect(e, x, y, look, s) {
       const me = s.players[e.player], feet = y + FIGHTERS[me.kind].h / 2;
-      if (me.kind === 'wiggles' && dog.effect(e, x, y, look, me)) return;
+      if (own[me.kind] && own[me.kind].effect(e, x, y, look, me)) return;
       switch (e.fx) {
         case 'smoke':
           burst(x, y, 26, ['#2a1846', '#4a2a78', '#7a32d0'], { speed: 2.6, glow: 0, size: 5, grav: -0.03, life: 30, drag: 0.88 });
@@ -249,7 +249,8 @@
       if (p.flying && s.frame % 3 === 0) burst(x - p.face * 8, y - 16, 2, ['#bff6dc', c.light], { speed: 1.8, angle: Math.PI / 2, spread: 1.2, life: 14, glow: 0 });
       if (p.energy >= ENERGY && s.frame % 5 === 0) bits.push({ x: x + rnd(-14, 14), y: y - rnd(0, 8), vx: 0, vy: -rnd(0.6, 1.4), life: 26, color: pick([c.hot, c.magic]), grav: 0, drag: 1, glow: 1, size: 2 });
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
-      if (p.kind === 'wiggles') { if (p.wolf && speed > 2 && s.frame % 3 === 0) ghost(dolls[i], x, y, '#5ab4ff', 12, 0.3); dog.follow(p, x, y, c, m, s); }
+      if (p.kind === 'wiggles') { if (p.wolf && speed > 2 && s.frame % 3 === 0) ghost(dolls[i], x, y, '#5ab4ff', 12, 0.3); }
+      if (own[p.kind]) own[p.kind].follow(p, x, y, c, m, s);
       if (!m) return;
       if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move), p.quick).start) strike(p, c); return; }
       if (p.hidden) return;
@@ -296,7 +297,7 @@
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = lookOf(s, o.maker);
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
-      if (dog.trail(o, x, y, c)) return;
+      if (dog.trail(o, x, y, c) || frog.trail(o, x, y)) return;
       switch (o.type) {
         case 'boom': if (firstSeen(o, s)) explosion(o, c); break;
         case 'clone': {
@@ -422,6 +423,10 @@
       put(g, doll.canvas, x, y);
       if (doll.glows) { lit.globalAlpha = 0.75; put(lit, doll.glow, x, y); lit.globalAlpha = 1; }
       if (holds) { const [u, w] = Puppet.tip(p.kind, solved, 'claw'); rock(g, x + u, Math.min(y - r, y + w - (id === 'crash' ? r : 0)), r, 0); }
+      if (p.kind === 'bogwick') {
+        const [u, w] = Puppet.tip(p.kind, solved, 'mouth'), basic = m && m.box ? Object.assign(timing(p.kind, moveOf(p.kind, p.move), p.quick), { far: Math.abs((p.face > 0 ? areaOf(p, p.move).x1 : areaOf(p, p.move).x0) - p.x / ONE) }) : null;
+        frog.over(p, x, y, [x + u, y + w], s, basic);
+      }
       if (p.cocoon) cocoon(p, i, x, y);
       if (p.chill) { // frost on their feet, and a cold shine
         const a = Math.min(1, p.chill / 20);
@@ -477,8 +482,9 @@
     const hexagon = (x, y, r, a) => Array.from({ length: 6 }, (_, k) => [x + Math.cos(a + (k * TAU) / 6) * r, y + Math.sin(a + (k * TAU) / 6) * r]);
     const ngon = (x, y, r, n, a) => Array.from({ length: n }, (_, k) => [x + Math.cos(a + (k * TAU) / n) * r, y + Math.sin(a + (k * TAU) / n) * r]);
     const ball2 = (x, y, r, color) => poly(lit, ngon(x, y, r, 10, 0), color);
-    // Everything only Mr. Wiggles draws is in wiggles-art.js.
-    const dog = WigglesArt.create({ g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame });
+    // Everything only Mr. Wiggles or Bogwick draws is in wiggles-art.js and bogwick-art.js.
+    const kit = { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame };
+    const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), own = { wiggles: dog, bogwick: frog };
     function strand(x0, y0, x1, y1, color, w) {
       lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); lit.moveTo(x0, y0);
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
@@ -486,7 +492,7 @@
     }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = lookOf(s, o.maker), left = o.life - o.age;
-      if (dog.thing(o, x, y, c, me, left)) return;
+      if (dog.thing(o, x, y, c, me, left) || frog.thing(o, x, y, c, me, left)) return;
       switch (o.type) {
         case 'clone': {
           const { v, front } = clones[o.maker].pose(shadow(o, s), 1), doll = dolls[2], a = left < 90 && frame % 8 < 4 ? 0.35 : 0.9;
@@ -652,7 +658,7 @@
       for (const q of ghosts) { const k = q.life / q.max; g.globalAlpha = k * q.strength; put(g, q.pic, q.x, q.y); }
       g.globalAlpha = 1;
       lit.globalAlpha = g.globalAlpha = 1;
-      const spots = s.things.map((o) => (o.ride ? [o, at[o.maker][0] - s.players[o.maker].face * 9, at[o.maker][1] - FIGHTERS[s.players[o.maker].kind].h - 13] : [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE])), behind = { clone: 1, night: 1, fullmoon: 1, web: 1, rune: 1, nest: 1, grove: 1, ice: 1 };
+      const spots = s.things.map((o) => (o.ride ? [o, at[o.maker][0] - s.players[o.maker].face * 9, at[o.maker][1] - FIGHTERS[s.players[o.maker].kind].h - 13] : [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE])), behind = { clone: 1, night: 1, fullmoon: 1, web: 1, rune: 1, nest: 1, grove: 1, ice: 1, slime: 1, pad: 1 };
       // Tripwire: the line between mines
       s.players.forEach((p, i) => {
         if (!p.c_wire) return;
@@ -737,8 +743,8 @@
       out.globalAlpha = 1; out.imageSmoothingEnabled = false;
       const n = 13, px = (cut.side ? canvas.width - 520 : 520) + dir * k * 120;
       const act = Acting.acts[cut.kind].specials[SUPERS[cut.kind]];
-      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2, wiggles: 2 }[cut.kind]][1], 1, act.front, cut.skin);
-      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18, wiggles: 22 }[cut.kind]); out.restore();
+      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2, wiggles: 2, bogwick: 2 }[cut.kind]][1], 1, act.front, cut.skin);
+      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18, wiggles: 22, bogwick: 24 }[cut.kind]); out.restore();
       text(cut.name, canvas.width / 2 + dir * 190 - dir * k * 60, y + 36, 120, c.hot);
     }
     function text(t, x, y, size, color, align) {
