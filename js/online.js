@@ -195,7 +195,7 @@
     }
 
     // ---- The host's part ----
-    const isKind = (k) => typeof k === 'string' && Object.hasOwn(Sim.FIGHTERS, k);
+    const isKind = (k) => typeof k === 'string' && Object.prototype.propertyIsEnumerable.call(Sim.FIGHTERS, k); // not the bosses
     const whole = (n) => Number.isInteger(n) && n >= 0;
     // Tells everyone how things are now.
     function publish() {

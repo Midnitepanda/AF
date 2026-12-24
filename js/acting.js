@@ -10,7 +10,7 @@
   'use strict';
   const node = typeof module !== 'undefined';
   const Puppet = node ? require('./puppet.js') : root.Puppet, Sim = node ? require('./sim.js') : root.Sim;
-  const Poses = node ? Object.assign({}, require('./poses-victor.js'), require('./poses-evenfall.js'), require('./poses-defeater.js'), require('./poses-narendra.js'), require('./poses-wiggles.js'), require('./poses-bogwick.js'), require('./poses-tribbles.js'), require('./poses-fox.js'), require('./poses-crow.js')) : root.Poses;
+  const Poses = node ? Object.assign({}, require('./poses-victor.js'), require('./poses-evenfall.js'), require('./poses-defeater.js'), require('./poses-narendra.js'), require('./poses-wiggles.js'), require('./poses-bogwick.js'), require('./poses-tribbles.js'), require('./poses-fox.js'), require('./poses-crow.js'), require('./poses-boss.js')) : root.Poses;
   const { ONE, IN, AIM, FIGHTERS, MOVES, moveOf, timing } = Sim;
 
   const EASE = { out: (u) => 1 - (1 - u) * (1 - u), in: (u) => u * u * u, both: (u) => u * u * (3 - 2 * u), line: (u) => u, hold: (u) => (u < 1 ? 0 : 1) };

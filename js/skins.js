@@ -108,11 +108,19 @@
         },
       },
     ],
+    hollow: [{ name: 'The Hollow King', look: { base: '#5a2cc0', light: '#b98aff', dark: '#1c1038', magic: '#7a3cf0', hot: '#efe2ff', night: '#0a0618' } }],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;
+  // Someone who was taken over: what's left of a color once the magic is drained out of it.
+  function haunt(hex) {
+    if (['#3a2c44', '#5c4668', '#d9b8ff'].includes(hex)) return hex; // the mark: antlers and eyes, see rigs.js
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), l = (c[0] * 3 + c[1] * 6 + c[2]) / 2550, to = [22 + 208 * l, 12 + 200 * l, 44 + 211 * l];
+    return '#' + c.map((v, i) => Math.round(v * 0.34 + to[i] * 0.66).toString(16).padStart(2, '0')).join('');
+  }
   // The color a body part has in this skin.
   function color(kind, n, part, hex) {
+    if (has(kind, n) && SKINS[kind][n].haunts) return haunt(hex);
     const swap = has(kind, n) && SKINS[kind][n].swap;
     return swap ? swap[`${part} ${hex}`] || swap[hex] || hex : hex;
   }

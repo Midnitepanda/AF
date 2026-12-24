@@ -11,8 +11,8 @@
   'use strict';
   const Skins = typeof module !== 'undefined' ? require('./skins.js') : root.Skins;
   const KEY = 'law-profile', MOST = 999999;
-  // Fighters stay open to everyone until the campaign that unlocks them is in the game: then set LOCKS to true.
-  const LOCKS = false;
+  // The campaign unlocks fighters. Set this to false to open all of them to everyone.
+  const LOCKS = true;
   // How to unlock each fighter that isn't there from the start
   const LOCKED = { wiggles: 'Beat the boss of chapter 1', bogwick: 'Beat the boss of chapter 2', tribbles: 'Beat the boss of chapter 3', fox: 'Beat the boss of chapter 3', crow: 'Beat the boss of chapter 4' };
   // Coins for [losing, winning]. Bots: easy, medium, hard.
