@@ -295,7 +295,7 @@
         if (f < 92) for (let k = 0; k < 4; k++) drawn.push(() => T.crowArt.bird(x + Math.cos(f * 0.06 + k * 1.6) * 74, y - 96 + Math.sin(f * 0.1 + k) * 12, Math.sin(f * 0.06 + k * 1.6) > 0 ? -1 : 1, f + k * 5, 1.2));
         for (let k = 0; k < 6; k++) cue(56 + k * 5, () => { play('bap', 0.7, 1.1 + k * 0.08); jolt(2); burst(x, y - 16, 8, ['#f2eada', '#ffffff', '#e8485a'], { speed: 3.4, life: 30, grav: 0.08, glow: 0, size: 3 }); });
         const fall = part(f, 92, 100) ** 2, gone = 1 - part(f, 140, 160);
-        if (f >= 92 && gone > 0) drawn.push(() => T.crowArt.pen(x, y - 330 * (1 - fall), 2, c, gone));
+        if (f >= 92 && gone > 0) drawn.push(() => T.crowArt.pen(x, y - 330 * (1 - fall), 1.6, c, gone));
         if (f >= 86 && f < 100) drawn.push(() => ring(x, y, 40, 8, 6, '#e8485a', 0.2, 2));
         cue(4, () => play('feathers', 0.8, 0.8)); cue(86, () => play('bell', 0.9, 0.7));
         cue(100, () => { flash(x, y - 24, 210, c.magic, 20); ring(x, y, 6, 150, 24, c.hot, 0.24, 5); crater(x, y, c, 1); burst(x, y - 8, 80, ['#f2eada', '#ffffff', '#b8ac98', '#e8485a'], { speed: 8, angle: -Math.PI / 2, spread: 2.4, life: 54, grav: 0.12, glow: 0, size: 3 }); jolt(20); punch(0.08); play('crater-big', 1); play('spike', 1, 0.7); });

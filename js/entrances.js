@@ -185,8 +185,10 @@
       shift: (t) => (t < 37 ? 0 : t < 50 ? 18 * out(part(t, 37, 45)) : 18 * (1 - out(part(t, 50, 68)))),
       under(T, t, all) {
         const rise = out(part(all, 0, 24)); T.ball(0, -34, 26 * rise, T.look.dark, 1); T.ball(0, -34, 23 * rise, T.look.base, 0.5); T.ngon(0, -34, 26 * rise, 24, 0, T.look.light, 0.8);
+      },
+      behind(T, t, all) {
         for (const [side, from, red] of [[-1, 6, 1], [1, 14, 0]]) { // the masks she isn't wearing
-          const u = out(part(all, from, from + 14)), x = side * 27 * u, y = -48 + Math.sin(all * 0.06 + side) * 3, at = (list, color) => T.poly(list.map(([a, b]) => [x + a * u, y + b * u]), color, 1);
+          const u = out(part(all, from, from + 14)), x = side * 34 * u, y = -52 + Math.sin(all * 0.06 + side) * 3, at = (list, color) => T.poly(list.map(([a, b]) => [x + a * u, y + b * u]), color, 1);
           if (u <= 0) continue;
           at(red ? [[-8, -6], [-6, -16], [-2, -9], [2, -9], [6, -16], [8, -6], [8, 4], [4, 9], [-4, 9], [-8, 4]] : [[-7, -8], [0, -11], [7, -8], [7, 2], [0, 11], [-7, 2]], red ? '#e02c48' : '#d8f4ff');
           for (const q of [-1, 1]) at([[q * 1.4, -2], [q * 5, -4], [q * 4, 1]], '#0c0a18');

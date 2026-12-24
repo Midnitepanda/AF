@@ -444,7 +444,7 @@
       lifts[i] = v[at.up];
       const solved = doll.draw(p.kind, v, p.face, front, skins[i]);
       if (p.kind === 'wiggles') dog.under(p, x, y, c);
-      if (p.hidden) return;
+      if (p.hidden) { if (p.kind === 'crow') own.crow.flock(p, x, y); return; } // his birds are all there is of him
       if (p.trapped) { lifts[i] = 0; stuckInBall(p, i, s, doll); return; }
       // A thread holds her to the wall while she attacks from it.
       if (p.cling && m) strand(x, mid, x + p.wall * (f.w / 2 + 4), mid - 10, '#ffffff', 1);

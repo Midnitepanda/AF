@@ -16,11 +16,18 @@
       const w = Math.sin(f * 0.8) * 7, P = (pts, color, ctx = g) => poly(ctx, pts.map(([u, v]) => [x + u * d * k, y + v * k]), color);
       P([[-9, 0], [-13, -3], [-12, 2], [-3, 3], [5, 2], [8, 0], [13, 1], [8, -3], [4, -4], [-2, -2]], INK); P([[-1, -2], [-9, -4 - w], [-3, -3 - w * 1.4], [4, -2]], '#20283e'); P([[-7, 0], [-2, -1], [4, -3], [6, -1], [2, 1]], '#3c4866'); P([[4, -3], [6, -3], [6, -1.6], [4, -1.6]], '#ffffff', lit);
     }
-    // The quill that keeps appointments, point down
+    // The quill that keeps appointments, point down: a gold nib, a pale shaft, and a crow feather with splits in it
+    const VANE = [[-3, -30], [-13, -42], [-9, -44], [-17, -56], [-12, -58], [-20, -74], [-18, -90], [-10, -110], [6, -130], [14, -140], [15, -122], [18, -104], [12, -102], [17, -88], [15, -72], [9, -70], [13, -58], [9, -44], [3, -30]];
+    const SHAFT = [[-1, 0], [-3, -28], [-3, -62], [1, -98], [12, -136], [4, -98], [1, -62], [3, -28], [1, 0]];
     function pen(x, y, k, c, a) {
       const was = g.globalAlpha; g.globalAlpha = was * a;
-      const S = (pts, color, ctx = g) => poly(ctx, pts.map(([u, v]) => [x + u * k, y + v * k]), color);
-      S([[-1, 0], [-5, -26], [-15, -52], [-18, -92], [-8, -118], [6, -126], [16, -98], [16, -60], [6, -28], [2, 0]], INK); S([[-3, -28], [-13, -53], [-15, -91], [-6, -115], [3, -121], [2, -28]], '#3c4866'); S([[2, -28], [3, -121], [13, -97], [13, -61], [5, -30]], '#20283e'); S([[0, 0], [-2, -28], [2, -112], [3, -28]], '#d0d6e6'); S([[0, 0], [-1, -20], [2, -20]], c.magic, lit);
+      const S = (pts, color, ctx = g, more = 1) => poly(ctx, pts.map(([u, v]) => [x + u * k * more, y + v * k]), color);
+      S(VANE, INK, g, 1.16); S(VANE, '#3c4866', g, 0.94);
+      S([[0, -30], [2, -62], [5, -98], [13, -134], [14, -120], [15, -104], [10, -102], [14, -88], [12, -72], [7, -70], [10, -58], [7, -44], [3, -30]], '#20283e'); // the dark half
+      for (const v of [-40, -52, -66, -80, -94, -108]) { S([[-1, v], [-14 - (v + 74) * (v < -74 ? -0.1 : 0.1), v - 9], [-1, v - 3]], '#7484a8'); S([[2, v], [12, v - 10], [2, v - 3]], '#3c4866'); }
+      S(SHAFT, '#f2eada');
+      S([[0, 2], [-6, -16], [-4, -30], [4, -30], [6, -16]], INK); S([[0, 0], [-4.4, -16], [-3, -28], [3, -28], [4.4, -16]], '#e8b040'); S([[0, 0], [-4.4, -16], [-3, -28], [-1, -28], [-1, -10]], '#fff0b0'); S([[-0.6, -4], [-0.6, -18], [0.8, -18], [0.8, -4]], INK);
+      lit.globalAlpha = 0.35 * a; S(SHAFT, c.magic, lit); lit.globalAlpha = 1;
       g.globalAlpha = was;
     }
     const paper = (x, y, n, more) => burst(x, y, n, [PAPER, '#ffffff', EDGE], Object.assign({ speed: 3.4, life: 34, grav: 0.07, glow: 0, size: 3 }, more));
@@ -48,9 +55,12 @@
     }
     const MINE = { letter: 1, date: 1, bill: 1, bird: 1, storm: 1, post: 1, verdict: 1 };
     const trail = (o, x, y) => { if (!MINE[o.type]) return 0; if (o.type === 'letter' && !o.act) burst(x, y, 1, ['#ffffff', look(o.maker).magic], { speed: 0.4, life: 14 }); return 1; };
+    function flock(p, x, y) {
+      const f = now();
+      for (let k = 0; k < 9; k++) { const a = k * 0.9 + f * 0.13; bird(x + Math.cos(a) * 20, y - 20 + Math.sin(a * 1.3) * 17, p.vx < 0 ? -1 : p.vx > 0 ? 1 : p.face, f + k * 3, 1); }
+    }
     function over(p, x, y, hat, s) {
       const id = p.move && root.Sim.MOVES[p.move].id, f = now();
-      if (p.hidden && id === 'murder') for (let k = 0; k < 7; k++) { const a = k * 0.9 + f * 0.13; bird(x + Math.cos(a) * 18, y - 18 + Math.sin(a * 1.3) * 15, p.vx < 0 ? -1 : 1, f + k * 3, 0.9); }
       if (id === 'airmail' && !p.stage) for (const q of [-1, 1]) bird(x + q * 11, y - 46 + Math.sin(f * 0.3 + q) * 2, p.face, f + q * 4, 1.1);
       if (p.debt && !p.hidden) { letter(x, y - 58 + Math.sin(f * 0.1) * 1.5, 0, 0.8, s.players.indexOf(p)); const u = p.debtFor / BILL; g.fillStyle = INK; g.fillRect(Math.round(x) - 9, Math.round(y) - 51, 18, 3); g.fillStyle = u < 0.3 && f % 8 < 4 ? '#ffffff' : '#e8485a'; g.fillRect(Math.round(x) - 8, Math.round(y) - 50, Math.round(16 * u), 1); } // what is still owed
     }
@@ -66,18 +76,18 @@
         case 'date': {
           const base = y + 58, u = Math.min(1, o.age / DUE), fall = Math.max(0, Math.min(1, (o.age - DUE + 7) / 7)), gone = Math.min(1, left / 10);
           if (o.age < DUE) { lit.globalAlpha = 0.5 + 0.4 * Math.sin(f * (0.1 + u * 0.5)); outline(lit, ngon(x, 0, 18, 14, 0).map(([a, b]) => [a, base - 1 + b * 0.2]), wax(i), 1); outline(lit, ngon(x, 0, 18 + 26 * (1 - u), 14, 0).map(([a, b]) => [a, base - 1 + b * 0.2]), c.hot, 1); lit.globalAlpha = 1; for (const q of [-1, 1]) poly(g, put(x, base - 2, q * 0.5, 1, [[-6, -1], [6, -1], [6, 1], [-6, 1]]), seal(i)); }
-          if (o.age > DUE - 8) pen(x, base - 220 * (1 - fall), 1, c, gone);
+          if (o.age > DUE - 8) pen(x, base - 220 * (1 - fall), 0.8, c, gone);
           break;
         }
         case 'bill': letter(x, y - 34 + o.age * 4, 0, 1.4, i); break;
         case 'bird': bird(x, y, o.vx ? (o.vx < 0 ? -1 : 1) : me.face, f + o.age); break;
         case 'storm': for (let k = 0; k < 10; k++) bird(((f * 3 + k * 61) % (MAP.width + 60)) - 30, 18 + (k * 23) % 40 + Math.sin(f * 0.1 + k) * 4, 1, f + k * 5, 1.1); break;
         case 'post': letter(x, y, Math.PI / 2 + Math.sin(o.age * 0.3 + o.slot) * 0.5, 0.95, i); break;
-        case 'verdict': { const base = MAP.ground, fall = Math.min(1, o.age / 16) ** 3; if (o.age < 16) { lit.globalAlpha = 0.7; outline(lit, ngon(x, 0, 34, 16, 0).map(([a, b]) => [a, base - 1 + b * 0.18]), wax(i), 2); lit.globalAlpha = 1; } pen(x, base - 330 * (1 - fall), 2, c, Math.min(1, left / 12)); break; }
+        case 'verdict': { const base = MAP.ground, fall = Math.min(1, o.age / 16) ** 3; if (o.age < 16) { lit.globalAlpha = 0.7; outline(lit, ngon(x, 0, 34, 16, 0).map(([a, b]) => [a, base - 1 + b * 0.18]), wax(i), 2); lit.globalAlpha = 1; } pen(x, base - 330 * (1 - fall), 1.6, c, Math.min(1, left / 12)); break; }
       }
       return 1;
     }
-    return { effect, follow, trail, over, thing, letter, bird, pen };
+    return { effect, follow, trail, over, flock, thing, letter, bird, pen };
   }
   root.CrowArt = { create };
 })(self);
