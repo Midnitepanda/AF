@@ -32,6 +32,7 @@ h1,h2,h3,p,dl,dd{margin:0}
 #overText{font-size:calc(9*var(--p));color:#f3f1e2}
 #wait{position:absolute;left:50%;top:38%;transform:translateX(-50%);padding:14px 26px;background:#3a2718;border:4px solid var(--ink2);font-size:clamp(22px,2.2vw,34px);text-align:center}
 #pause{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;line-height:1;background:#0e0f0a9c}
+#pauseList{gap:calc(2*var(--p))}
 #pauseWho,#net{font-size:calc(9*var(--p));color:#f0c987;white-space:nowrap}
 #net{font-size:calc(7*var(--p))}
 #pauseHint{color:#e9dfc4;flex:1}
@@ -67,7 +68,8 @@ td{color:#e9dfc4;text-transform:none}
 #home{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:var(--big);text-transform:uppercase;line-height:1;overflow:clip}
 #forest{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #home>*{position:relative}
-#home>#forest{position:fixed}
+#home>#forest,#home>#show{position:fixed}
+#show{left:0;top:0;image-rendering:pixelated;pointer-events:none}
 .bar{display:flex;align-items:center;gap:calc(8*var(--p));padding:0 calc(8*var(--p));background:#3a2718}
 .top{height:calc(21*var(--p));justify-content:space-between;border-bottom:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 calc(-1*var(--p)) #6f5030}
 .foot{min-height:calc(15*var(--p));border-top:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #6f5030;font-size:calc(8*var(--p));justify-content:space-between}
@@ -115,18 +117,13 @@ td{color:#e9dfc4;text-transform:none}
 #buttons button.on{background-image:var(--slab-on);color:#0e0f0a}
 .slim button.on{background-image:var(--slim-on);color:#0e0f0a}
 #buttons button:focus-visible,.slim button:focus-visible{outline:0}
-#skins{width:calc(118*var(--p));height:calc(122*var(--p));flex:none;padding:calc(5*var(--p)) calc(8*var(--p));background:var(--crate) 0 0/100% 100%;image-rendering:pixelated;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#menuStage{flex:none;width:calc(124*var(--p));height:calc(118*var(--p))}
 .turn{display:flex;align-items:center;justify-content:space-between;width:calc(94*var(--p));height:calc(14*var(--p));text-align:center}
 .turn span{flex:1;color:#f3f1e2;font-size:calc(11*var(--p));white-space:nowrap}
-.turn #skinName{color:#f0c987;font-size:calc(10*var(--p))}
 .turn button{width:calc(13*var(--p));height:calc(13*var(--p));min-height:0;padding:0;border:0;background:var(--arrow) center/calc(7*var(--p)) calc(9*var(--p)) no-repeat;image-rendering:pixelated}
 .turn button:first-child{transform:scaleX(-1)}
 .turn button:hover{background-image:var(--arrow-on)}
 .turn button:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:calc(-1*var(--p))}
-#skinView{width:calc(102*var(--p));height:calc(76*var(--p));border:var(--p) solid var(--ink2);image-rendering:pixelated}
-#skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
-#skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
-#skinDots i.on{background:#f0c987}
 /* The campaign (js/journey.js) fills everything between the bars. --q is one of its big pixels. */
 .mid:has(#campaign:not([hidden])){padding:0;min-height:calc(130*var(--p))}
 #campaign{position:absolute;inset:0;overflow:hidden;--q:4px}
@@ -258,6 +255,32 @@ td{color:#e9dfc4;text-transform:none}
 .slide input:focus-visible{outline:3px solid #df8a2c}
 #devShow{position:absolute;right:0;top:30%;border-right:0;font-size:22px}
 #devNormal{width:calc(100% - 32px)}
+/* The showcase (js/showcase.js): every move in a list, next to the fight that shows it */
+#showPanel{width:min(392px,46vw);flex:none;height:100%;display:flex;flex-direction:column;background:#4a3220;border-left:8px solid var(--ink2);font-size:21px;line-height:1.05}
+#showPanel header{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#3a2718;border-bottom:6px solid var(--ink2)}
+#showPanel h2{flex:1;font-weight:400;font-size:30px;line-height:1;text-align:center}
+#showPanel button{line-height:1;text-transform:uppercase;background:#214629;color:#f3f1e2;border:3px solid var(--ink2);box-shadow:inset 0 3px #4c8052;padding:4px 10px}
+#showPanel button:hover{background:#2f6039}
+#showPanel button[aria-pressed=true]{background:#f5f3e6;color:#0e0f0a;box-shadow:inset 0 -4px #df8a2c}
+.showTurn{display:flex;align-items:center;gap:6px}
+#showPanel .showTurn button{width:44px;padding:0;background:#214629 var(--arrow) center/14px 18px no-repeat;image-rendering:pixelated}
+#showPanel #showBefore{transform:scaleX(-1)}
+#showList{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#f0c987 #2b1b10;padding:0 0 12px}
+#showList h3{margin:0;padding:14px 16px 6px;font-size:24px;line-height:1;font-weight:400;color:#f0c987}
+#showPanel #showList button{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 12px;width:100%;min-height:42px;padding:6px 16px 7px;border:0;border-top:3px solid #2b1b10;background:none;box-shadow:none;text-align:left}
+#showPanel #showList button:hover{background:#5f4229}
+#showPanel #showList button[aria-pressed=true]{background:#f5f3e6;box-shadow:inset 7px 0 #df8a2c}
+#showPanel strong,#showTold strong{font-weight:400}
+.keysOf{color:#cdbf9c;text-transform:none}
+.keysOf b,.showTurn b,#showFoot b{display:inline-block;margin:0 1px;padding:0 6px 1px;font-weight:400;text-transform:uppercase;background:#1c130b;color:#f3f1e2;border:2px solid var(--ink2)}
+[aria-pressed=true] .keysOf{color:#4a3220}
+#showFoot{padding:10px 12px;background:#3a2718;border-top:6px solid var(--ink2)}
+#showFoot .tools{gap:6px}
+#showFoot .tools button{flex:1 1 auto;padding:4px 6px;white-space:nowrap}
+#showTold{position:absolute;left:0;right:0;top:calc(5*var(--p));margin:auto;width:fit-content;max-width:min(94%,900px);padding:8px 20px 11px;background:#3a2718;border:4px solid var(--ink2);box-shadow:inset 0 3px #6f5030;font-size:clamp(19px,1.7vw,32px);line-height:1.1;text-align:center;pointer-events:none}
+#showTold div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 16px;font-size:1.2em}
+#showTold strong{color:var(--sun)}
+#showTold p{margin-top:4px;text-transform:none;color:#f3f1e2;text-wrap:balance}
 /* Online: the people in the room, the tournament and watching */
 .panel>#onRoom>p{margin:0 0 16px;font-size:26px;color:#f3f1e2;max-width:70ch}
 #onRoom>*{margin-bottom:20px}
@@ -287,6 +310,7 @@ td{color:#e9dfc4;text-transform:none}
 #watchBar{position:absolute;left:50%;top:19%;transform:translateX(-50%);z-index:2;white-space:nowrap;display:flex;gap:14px;align-items:center;padding:6px 8px 6px 16px;background:#3a2718;border:3px solid var(--ink2);font:22px/1.1 var(--big);color:#f3f1e2}
 #watchBar button{font:inherit;min-height:38px;padding:4px 12px;background:#214629;border-color:var(--ink2)}
 @media(max-width:699px){
+.showTurn b{display:none}
 .bar{padding:0 calc(5*var(--p))}
 .foot{flex-wrap:wrap;gap:calc(3*var(--p));padding:calc(4*var(--p)) calc(5*var(--p));font-size:max(18px,calc(8*var(--p)))}
 #hint{flex:1 0 100%;min-height:2em}
@@ -312,6 +336,7 @@ td{color:#e9dfc4;text-transform:none}
 <body>
 <div id="home">
   <canvas id="forest" aria-hidden="true"></canvas>
+  <canvas id="show" aria-hidden="true"></canvas>
   <header class="bar top">
     <h1 id="where">Main menu</h1>
     <span id="coins" aria-label="Coins"></span>
@@ -328,20 +353,7 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" data-go="shop">Shop</button>
       <button type="button" data-go="locker">Locker</button>
     </nav>
-    <section id="skins" aria-label="Skins">
-      <div class="turn">
-        <button type="button" data-turn="fighter" data-d="-1" aria-label="Fighter before this one"></button>
-        <span id="skinWho" aria-live="polite"></span>
-        <button type="button" data-turn="fighter" data-d="1" aria-label="Next fighter"></button>
-      </div>
-      <canvas id="skinView" aria-hidden="true"></canvas>
-      <div class="turn">
-        <button type="button" data-turn="skin" data-d="-1" aria-label="Skin before this one"></button>
-        <span id="skinName" aria-live="polite"></span>
-        <button type="button" data-turn="skin" data-d="1" aria-label="Next skin"></button>
-      </div>
-      <div id="skinDots" role="img"></div>
-    </section>
+    <div id="menuStage" aria-hidden="true"></div>
   </div>
   <section id="campaign" hidden>
     <canvas id="journeyView" aria-hidden="true"></canvas>
@@ -365,6 +377,7 @@ td{color:#e9dfc4;text-transform:none}
     <div class="tools">
       <button type="button" id="go" class="go">Start match</button>
       <button type="button" id="alone">Practice alone</button>
+      <button type="button" id="watch">Watch every move</button>
       <button type="button" id="normal">Back to normal settings</button>
     </div>
   </section>
@@ -446,6 +459,7 @@ td{color:#e9dfc4;text-transform:none}
     <div id="wait" hidden>Waiting for your friend...</div>
     <div id="cards" hidden><div class="side"></div><div class="side"></div></div>
     <button type="button" id="devShow" hidden>Dev menu</button>
+    <div id="showTold" aria-live="polite" hidden></div>
   </div>
   <section id="devPanel" hidden>
     <header><h2>Dev mode</h2><button type="button" id="devHide">Hide</button></header>
@@ -457,12 +471,20 @@ td{color:#e9dfc4;text-transform:none}
     <div id="devGrid"></div>
     <button type="button" id="devNormal">Everything back to normal</button>
   </section>
+  <section id="showPanel" aria-label="Every move" hidden>
+    <header><div class="showTurn"><button type="button" id="showBefore" aria-label="Fighter before this one"></button><b id="showLeft"></b></div><h2 id="showWho"></h2><div class="showTurn"><b id="showRight"></b><button type="button" id="showAfter" aria-label="Next fighter"></button></div></header>
+    <div id="showList"></div>
+    <div id="showFoot">
+      <div class="tools"><button type="button" id="showSlow" aria-pressed="false">Slow</button><button type="button" id="showTry">Practice</button><button type="button" id="showBack">Back</button></div>
+    </div>
+  </section>
   <div id="pause" hidden>
     <header class="bar top"><h1>Paused</h1><span id="pauseWho"></span></header>
     <div class="pauseMid">
       <nav id="pauseList" class="slim" aria-label="Pause menu">
         <button type="button" data-do="on">Continue</button>
         <button type="button" data-do="practice" id="toPractice">Practice</button>
+        <button type="button" data-do="watch" id="toWatch">Watch moves</button>
         <button type="button" data-do="moves">Moves</button>
         <button type="button" data-do="cards">Cards</button>
         <button type="button" data-do="options">Options</button>
@@ -547,7 +569,7 @@ td{color:#e9dfc4;text-transform:none}
 // "?v=" makes the browser get fresh files after an update (see js/online.js). Without one, it is the time this page was put online,
 // so a browser that was here a few minutes ago never mixes its old files with new ones.
 const v = new URLSearchParams(location.search).get('v') || document.lastModified.replace(/\D/g, '');
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'fox', 'crow', 'specials', 'skins', 'boss', 'sim', 'bot', 'rollback', 'bracket', 'link', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-fox', 'poses-crow', 'poses-boss', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'fox-art', 'crow-art', 'boss-art', 'showtime', 'render', 'menu', 'shop', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'fox', 'crow', 'specials', 'skins', 'boss', 'sim', 'bot', 'rollback', 'bracket', 'link', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-fox', 'poses-crow', 'poses-boss', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'fox-art', 'crow-art', 'boss-art', 'showtime', 'render', 'entrances', 'stage', 'menu', 'shop', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'moves', 'showcase', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
   const script = document.createElement('script');
   script.src = `js/${name}.js?v=${encodeURIComponent(v)}`; script.async = false; // in this order
   document.body.append(script);

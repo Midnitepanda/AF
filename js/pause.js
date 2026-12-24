@@ -6,6 +6,7 @@
   const HINTS = {
     on: 'Go back to the fight.', wait: 'Whoever paused goes on. You can look around until then.',
     practice: 'Fighters, skins, what the dummy does, and cards to try. YES to change them.',
+    watch: 'See every move of a fighter, one by one.',
     moves: 'Left and right change the page. YES, then up and down to scroll.', cards: 'What both of you have, and every card there is. YES, then up and down to scroll.', options: 'Music, sounds, keys, controllers, screen shake, light and full screen. YES to change them.',
     again: 'Start over from the beginning.', out: 'Leave this fight and go back to the main menu.', back: 'Stop watching and go back to the room.',
     reading: 'Up and down scroll. NO goes back.', choosing: 'YES presses a button. NO goes back.',
@@ -47,7 +48,7 @@
     $('pauseList').addEventListener('click', (e) => {
       const b = e.target.closest('button'), name = b && b.dataset.do;
       if (!b) return;
-      if (['on', 'again', 'out'].includes(name)) { if (name !== 'on' || boss) { b.blur(); game.go(name); } } else if (e.detail === 0) read(!reading); // 0: pressed with a key
+      if (['on', 'watch', 'again', 'out'].includes(name)) { if (name !== 'on' || boss) { b.blur(); game.go(name); } } else if (e.detail === 0) read(!reading); // 0: pressed with a key
     });
     return {
       get open() { return open; }, hint,
