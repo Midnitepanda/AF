@@ -463,6 +463,7 @@
       // Rolling through attacks and shrugging them off show as a colored edge, so the body stays easy to see.
       const tough = m && within(m.armor, p.time) && !p.stage, edge = isSafe(p) ? c.hot : tough ? '#22e08c' : null;
       if (edge) { const e = tinted(doll, edge); for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) put(g, e, x + dx, y + dy); }
+      if (!p.cocoon && !p.wrapped) Skins.drawMotes(g, p.kind, skins[i], frame, x, y - v[at.up]);
       put(g, doll.canvas, x, y);
       if (doll.glows) { lit.globalAlpha = 0.75; put(lit, doll.glow, x, y); lit.globalAlpha = 1; }
       if (holds) { const [u, w] = Puppet.tip(p.kind, solved, 'claw'); rock(g, x + u, Math.min(y - r, y + w - (id === 'crash' ? r : 0)), r, 0); }

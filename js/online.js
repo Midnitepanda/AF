@@ -263,7 +263,7 @@
         if (fighting(key) || !both.every((p) => p && p.ready)) continue;
         if (!both.every((p) => p.ping !== null) && !both.every((p) => now - p.since > 5000)) continue;
         const kinds = both.map((p) => p.kind), looks = both.map((p) => p.skin);
-        if (kinds[0] === kinds[1] && looks[0] === looks[1]) looks[1] = (looks[1] + 1) % Skins.SKINS[kinds[1]].length;
+        if (kinds[0] === kinds[1] && looks[0] === looks[1]) looks[1] = looks[0] ? 0 : 1; // one that everyone has
         const start = {
           key, who, kinds, looks, names: both.map((p) => called(p)), rules: { ...(all.cup ? all.cup.rules : game.rules) },
           id: Math.floor(Math.random() * 2 ** 31), seed: Math.floor(Math.random() * 2 ** 31), delay: Rollback.delayFor(Math.max(...both.map((p) => (p.ping === null ? 150 : p.ping)))),
