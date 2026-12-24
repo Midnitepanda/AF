@@ -318,7 +318,7 @@
     endedAt = performance.now(); playing = false; held.clear(); $('cards').hidden = $('wait').hidden = true;
     $('overTitle').textContent = title; $('over').hidden = false; $('overText').hidden = true;
     $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to room' : 'Settings';
-    ending.first();
+    ending.first(); Effects.play('victory');
   }
   function home() {
     if (fight) stop();
@@ -366,8 +366,8 @@
     const { events, moved } = fight.tick(inputs()[0]);
     online.post();
     [prev, state] = fight.pictures;
-    view.react(events, state);
-    if (moved && !state.paused && !state.back) view.tick(state);
+    view.react(events, state); Effects.react(events, state);
+    if (moved && !state.paused && !state.back) { view.tick(state); Effects.tick(state); }
     stuck = moved ? 0 : stuck + 1;
     if (moved && peek && !watching()) peek = false; // your friend is back
     $('wait').hidden = stuck < 40;
@@ -551,7 +551,7 @@
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
         if (state.paused || state.back) continue;
-        view.react(events, state); view.tick(state);
+        view.react(events, state); view.tick(state); Effects.react(events, state); Effects.tick(state);
         if (state.phase === 3) over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
       }
       pauses(); dealt();
