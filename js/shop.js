@@ -76,16 +76,16 @@
       }
     }
     function paint(c) {
-      const g = c.view.getContext('2d'), W = c.view.width, H = c.view.height, look = Skins.look(kind, c.n), x = W >> 1, y = H - 8, { v, front } = c.actor.pose(c.p, 1);
+      const g = c.view.getContext('2d'), W = c.view.width, H = c.view.height, shut = !Profile.has(kind), look = shut ? { light: '#8a9088', dark: '#1d211c' } : Skins.look(kind, c.n), x = W >> 1, y = H - 8, { v, front } = c.actor.pose(c.p, 1);
       g.globalAlpha = 1; g.fillStyle = '#17251a'; g.fillRect(0, 0, W, H);
       const light = g.createRadialGradient(x, 32, 0, x, 32, W * 0.6); light.addColorStop(0, look.light); light.addColorStop(1, 'rgba(0,0,0,0)');
       g.globalAlpha = c.hot ? 0.75 : 0.45; g.fillStyle = light; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
       g.fillStyle = INK; g.fillRect(0, y, W, 8); g.fillStyle = look.dark; g.fillRect(0, y + 1, W, 2);
-      Skins.drawMotes(g, kind, c.n, clock, x, y);
-      c.doll.draw(kind, v, 1, front, c.n);
+      if (!shut) Skins.drawMotes(g, kind, c.n, clock, x, y);
+      c.doll.draw(kind, v, 1, front, c.n); if (shut) Puppet.shade(c.doll);
       if (kind === 'defeater' && at === 'shop' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - 38, y - 19, 20, 20);
       g.drawImage(c.doll.canvas, x - Puppet.OX, y - Puppet.OY + 1);
-      if (c.doll.glows) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(c.doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      if (c.doll.glows && !shut) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(c.doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
       if (c.white) { g.globalAlpha = c.white / 12; g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     }
     // The arrow keys move the same cursor a controller does

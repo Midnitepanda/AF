@@ -49,7 +49,7 @@
         for (let k = 0; k < 7; k++) {
           const a = -Math.PI * (0.02 + 0.16 * k), go = out(part(t, 12, 20)), wait = 34 + k * 2, dart = t - wait;
           if (t < 12 || dart > 26) continue;
-          const x = Math.cos(a) * 34 * go, y = -20 + Math.sin(a) * 30 * go;
+          const [x, y] = T.keep(Math.cos(a) * 34 * go, -20 + Math.sin(a) * 30 * go, 11, 11);
           if (dart < 0) T.feather(x, y, t < 20 ? a : a * (1 - part(t, 20, 32)), t < 20 ? T.look.hot : T.look.light);
           else { T.line(x + dart * 11 - 26, y, x + dart * 11, y, T.look.light, 0.6); T.feather(x + dart * 11, y, 0, T.look.hot); T.bump(x + dart * 11, 1.5); }
         }
@@ -130,7 +130,7 @@
         for (let k = 0; k < 6; k++) { const u = (all * 0.008 + wave(k, 4)) % 1; T.ngon(-30 + k * 12 + Math.sin(all * 0.05 + k * 2) * 2, -4 - u * 46, 2.4, 8, 0, T.look.hot, 0.8 * (1 - u)); } // bubbles
       },
       over(T, t, all) {
-        const [mx, my] = T.tip('mouth') || [14, -22], fx = 74, fy = my - 5, reach = t < 9 ? 0 : t < 13 ? (t - 9) / 4 : t < 20 ? 1 : t < 27 ? (1 - part(t, 20, 27)) ** 2 : 0;
+        const [mx, my] = T.tip('mouth') || [14, -22], [fx, fy] = T.keep(74, my - 5, 8, 8), reach = t < 9 ? 0 : t < 13 ? (t - 9) / 4 : t < 20 ? 1 : t < 27 ? (1 - part(t, 20, 27)) ** 2 : 0;
         const x = mx + (fx - mx) * reach, y = my + (fy - my) * reach;
         if (t < 13) { const a = t * 0.7; T.ball(fx + Math.cos(a) * 3 * (1 - reach), fy + Math.sin(a * 1.4) * 3 * (1 - reach), 4, '#ffe96a', 0.4); T.dot(fx + Math.cos(a) * 3, fy + Math.sin(a * 1.4) * 3, 2, '#fffbd0'); }
         if (reach > 0) { T.tongue(mx, my, x, y, t < 13 ? Math.sin(t * 1.4) * 5 : t < 20 ? 0 : Math.sin(t * 1.9) * 6); if (t >= 13) { T.ball(x, y, 4, '#ffe96a', 0.5); T.dot(x, y, 2, '#fffbd0'); } T.bump(x, 1.5); }
@@ -158,7 +158,7 @@
       over(T, t, all) {
         const turn = (x, y, a, list) => list.map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]);
         [[-54, 0], [-34, 1], [-14, 3]].forEach(([h, kind], k) => { // vase, cactus, anvil
-          const u = t - 48 - k * 2, size = out(part(t, 8 + k * 6, 16 + k * 6)), a = u > 0 ? u * (0.2 + k * 0.05) : Math.sin(all * 0.06 + k) * 0.1, x = 32 + Math.max(0, u) * (11 - k), y = h + (u > 0 ? -u * 0.9 + u * u * 0.05 : Math.sin(all * 0.08 + k * 2) * 1.5);
+          const u = t - 48 - k * 2, size = out(part(t, 8 + k * 6, 16 + k * 6)), a = u > 0 ? u * (0.2 + k * 0.05) : Math.sin(all * 0.06 + k) * 0.1, [edge] = T.keep(32, h, 12, 12), x = edge + Math.max(0, u) * (11 - k), y = h + (u > 0 ? -u * 0.9 + u * u * 0.05 : Math.sin(all * 0.08 + k * 2) * 1.5);
           if (size <= 0 || u > 44) return;
           const put = (list, color) => T.poly(turn(x, y, a, list.map(([p, q]) => [p * size, q * size])), color);
           if (u <= 0) T.ngon(x, y, 11 * size, 6, all * 0.03, T.look.magic, 0.6); else { T.line(x - 22, y, x - 6, y, T.look.hot, 0.6); T.bump(x, 3); }
@@ -188,7 +188,7 @@
       },
       behind(T, t, all) {
         for (const [side, from, red] of [[-1, 6, 1], [1, 14, 0]]) { // the masks she isn't wearing
-          const u = out(part(all, from, from + 14)), x = side * 34 * u, y = -52 + Math.sin(all * 0.06 + side) * 3, at = (list, color) => T.poly(list.map(([a, b]) => [x + a * u, y + b * u]), color, 1);
+          const u = out(part(all, from, from + 14)), [x, y] = T.keep(side * 34 * u, -52 + Math.sin(all * 0.06 + side) * 3, 8, 16), at = (list, color) => T.poly(list.map(([a, b]) => [x + a * u, y + b * u]), color, 1);
           if (u <= 0) continue;
           at(red ? [[-8, -6], [-6, -16], [-2, -9], [2, -9], [6, -16], [8, -6], [8, 4], [4, 9], [-4, 9], [-8, 4]] : [[-7, -8], [0, -11], [7, -8], [7, 2], [0, 11], [-7, 2]], red ? '#e02c48' : '#d8f4ff');
           for (const q of [-1, 1]) at([[q * 1.4, -2], [q * 5, -4], [q * 4, 1]], '#0c0a18');
@@ -196,7 +196,8 @@
         }
       },
       over(T, t, all) {
-        [[-26, -8], [27, -14], [2, -64]].forEach(([x, y], k) => { // three foxfires
+        [[-26, -8], [27, -14], [2, -64]].forEach(([a, b], k) => { // three foxfires
+          const [x, y] = T.keep(a, b, 7, 18);
           const u = out(part(all, 68 + k * 8, 78 + k * 8)); if (u <= 0) return;
           const h = (9 + Math.sin(all * 0.3 + k * 2) * 1.5) * u, w = 4.6 * u, sway = Math.sin(all * 0.2 + k) * 2;
           T.poly([[x - w, y], [x - w * 0.8, y - h * 0.6], [x + sway, y - h * 1.7], [x + w, y - h * 0.6], [x + w * 0.8, y], [x, y + w]], T.look.magic, 0.9); T.poly([[x - w * 0.5, y], [x + sway * 0.5, y - h], [x + w * 0.5, y], [x, y + w * 0.6]], T.look.hot, 1);
@@ -220,7 +221,7 @@
       over(T, t, all) {
         for (let k = 0; k < 5; k++) { // the letters
           const u = part(all, 12 + k * 3, 34 + k * 3); if (u <= 0 || (u >= 1 && k > 2)) continue;
-          const x = u < 1 ? 14 + u * (20 + k * 12) : [30, -30, 24][k], y = u < 1 ? -30 - Math.sin(u * Math.PI) * 26 : -58 + k * 12 + Math.sin(all * 0.06 + k * 2) * 2, a = u < 1 ? u * 6 : 0.2 - k * 0.2;
+          const [x, y] = T.keep(u < 1 ? 14 + u * (20 + k * 12) : [30, -30, 24][k], u < 1 ? -30 - Math.sin(u * Math.PI) * 26 : -58 + k * 12 + Math.sin(all * 0.06 + k * 2) * 2, 9, 9), a = u < 1 ? u * 6 : 0.2 - k * 0.2;
           const put = (list, color) => T.poly(list.map(([p, q]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a)]), color, 1);
           put([[-7, -5], [7, -5], [7, 5], [-7, 5]], '#06070d'); put([[-6, -4], [6, -4], [6, 4], [-6, 4]], '#f2eada'); put([[-6, -4], [6, -4], [0, 1]], '#b8ac98'); put([[-1.6, -1], [1.6, -1], [1.6, 2], [-1.6, 2]], '#e8485a');
         }

@@ -236,6 +236,13 @@
     return api;
   }
 
-  const api = { W, H, OX, OY, rigs, pose, mix, blend, solve, tip, create };
+  // Nothing but a dark shape: a fighter you haven't freed yet. Use it right after draw.
+  const SHADOW = '#070a08';
+  function shade(doll, color) {
+    const c = doll.canvas.getContext('2d');
+    c.globalCompositeOperation = 'source-in'; c.fillStyle = color || SHADOW; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  }
+
+  const api = { W, H, OX, OY, shade, rigs, pose, mix, blend, solve, tip, create };
   if (typeof module !== 'undefined') module.exports = api; else root.Puppet = api;
 })(typeof self !== 'undefined' ? self : this);

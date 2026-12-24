@@ -67,7 +67,8 @@ td{color:#e9dfc4;text-transform:none}
 #home{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:var(--big);text-transform:uppercase;line-height:1;overflow:clip}
 #forest{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #home>*{position:relative}
-#home>#forest{position:fixed}
+#home>#forest,#home>#show{position:fixed}
+#show{left:0;top:0;image-rendering:pixelated;pointer-events:none}
 .bar{display:flex;align-items:center;gap:calc(8*var(--p));padding:0 calc(8*var(--p));background:#3a2718}
 .top{height:calc(21*var(--p));justify-content:space-between;border-bottom:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 calc(-1*var(--p)) #6f5030}
 .foot{min-height:calc(15*var(--p));border-top:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #6f5030;font-size:calc(8*var(--p));justify-content:space-between}
@@ -115,18 +116,13 @@ td{color:#e9dfc4;text-transform:none}
 #buttons button.on{background-image:var(--slab-on);color:#0e0f0a}
 .slim button.on{background-image:var(--slim-on);color:#0e0f0a}
 #buttons button:focus-visible,.slim button:focus-visible{outline:0}
-#skins{width:calc(118*var(--p));height:calc(122*var(--p));flex:none;padding:calc(5*var(--p)) calc(8*var(--p));background:var(--crate) 0 0/100% 100%;image-rendering:pixelated;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#stage{flex:none;width:calc(124*var(--p));height:calc(118*var(--p))}
 .turn{display:flex;align-items:center;justify-content:space-between;width:calc(94*var(--p));height:calc(14*var(--p));text-align:center}
 .turn span{flex:1;color:#f3f1e2;font-size:calc(11*var(--p));white-space:nowrap}
-.turn #skinName{color:#f0c987;font-size:calc(10*var(--p))}
 .turn button{width:calc(13*var(--p));height:calc(13*var(--p));min-height:0;padding:0;border:0;background:var(--arrow) center/calc(7*var(--p)) calc(9*var(--p)) no-repeat;image-rendering:pixelated}
 .turn button:first-child{transform:scaleX(-1)}
 .turn button:hover{background-image:var(--arrow-on)}
 .turn button:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:calc(-1*var(--p))}
-#skinView{width:calc(102*var(--p));height:calc(76*var(--p));border:var(--p) solid var(--ink2);image-rendering:pixelated}
-#skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
-#skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
-#skinDots i.on{background:#f0c987}
 /* The campaign (js/journey.js) fills everything between the bars. --q is one of its big pixels. */
 .mid:has(#campaign:not([hidden])){padding:0;min-height:calc(130*var(--p))}
 #campaign{position:absolute;inset:0;overflow:hidden;--q:4px}
@@ -312,6 +308,7 @@ td{color:#e9dfc4;text-transform:none}
 <body>
 <div id="home">
   <canvas id="forest" aria-hidden="true"></canvas>
+  <canvas id="show" aria-hidden="true"></canvas>
   <header class="bar top">
     <h1 id="where">Main menu</h1>
     <span id="coins" aria-label="Coins"></span>
@@ -328,20 +325,7 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" data-go="shop">Shop</button>
       <button type="button" data-go="locker">Locker</button>
     </nav>
-    <section id="skins" aria-label="Skins">
-      <div class="turn">
-        <button type="button" data-turn="fighter" data-d="-1" aria-label="Fighter before this one"></button>
-        <span id="skinWho" aria-live="polite"></span>
-        <button type="button" data-turn="fighter" data-d="1" aria-label="Next fighter"></button>
-      </div>
-      <canvas id="skinView" aria-hidden="true"></canvas>
-      <div class="turn">
-        <button type="button" data-turn="skin" data-d="-1" aria-label="Skin before this one"></button>
-        <span id="skinName" aria-live="polite"></span>
-        <button type="button" data-turn="skin" data-d="1" aria-label="Next skin"></button>
-      </div>
-      <div id="skinDots" role="img"></div>
-    </section>
+    <div id="stage" aria-hidden="true"></div>
   </div>
   <section id="campaign" hidden>
     <canvas id="journeyView" aria-hidden="true"></canvas>
@@ -547,7 +531,7 @@ td{color:#e9dfc4;text-transform:none}
 // "?v=" makes the browser get fresh files after an update (see js/online.js). Without one, it is the time this page was put online,
 // so a browser that was here a few minutes ago never mixes its old files with new ones.
 const v = new URLSearchParams(location.search).get('v') || document.lastModified.replace(/\D/g, '');
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'fox', 'crow', 'specials', 'skins', 'boss', 'sim', 'bot', 'rollback', 'bracket', 'link', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-fox', 'poses-crow', 'poses-boss', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'fox-art', 'crow-art', 'boss-art', 'showtime', 'render', 'menu', 'shop', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'fox', 'crow', 'specials', 'skins', 'boss', 'sim', 'bot', 'rollback', 'bracket', 'link', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'poses-fox', 'poses-crow', 'poses-boss', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'fox-art', 'crow-art', 'boss-art', 'showtime', 'render', 'entrances', 'stage', 'menu', 'shop', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
   const script = document.createElement('script');
   script.src = `js/${name}.js?v=${encodeURIComponent(v)}`; script.async = false; // in this order
   document.body.append(script);
