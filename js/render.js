@@ -223,6 +223,7 @@
         case 'crater': crater(x, me.ground === 2 || me.ground === 3 ? me.y / ONE : MAP.ground, look, e.big); break;
         case 'cast': burst(x + e.dir * 16, y, e.big ? 26 : 10, [look.hot, look.magic], { speed: e.big ? 6 : 3, angle: e.dir > 0 ? 0 : Math.PI, spread: 1.2 }); ring(x + e.dir * 16, y, 3, e.big ? 34 : 15, 10, look.light); if (e.big) jolt(9); break;
         case 'feathers': burst(x, y, 24, ['#d8f2ff', '#7cb8ff', '#dba066'], { speed: 3.4, size: 3, grav: 0.03, life: 34 }); ring(x, y, 34, 3, 12, look.hot); ring(x, y, 3, 34, 16, look.magic); break;
+        case 'woke': ring(x, y, 6, 30, 14, look.hot, 1, 3); burst(x, y, 12, [look.hot, look.magic, '#ffffff'], { speed: 3, life: 20 }); break; // a spell touched a mine
         case 'grow': burst(x, feet - 6, 18, dirt, { speed: 3, glow: 0, size: 3 }); ring(x, feet - 8, 26, 8, 10, look.hot); jolt(3); break;
         case 'kick': ring(x + e.dir * 18, y, 4, 40, 12, look.hot, 1.4, 3); line(x + e.dir * 50, y, 0, 120, 9, '#ffffff', 5); jolt(e.big ? 16 : 8); break;
         case 'geyser': for (let k = 0; k < 6; k++) line(x + e.dir * rnd(4, 26), y - 18, -Math.PI / 2 + rnd(-0.12, 0.12), rnd(70, 130), rnd(9, 16), pick([look.hot, look.magic, '#ffffff']), rnd(3, 7)); crater(x + e.dir * 12, feet, look); break;
@@ -356,7 +357,7 @@
         case 'moon': dots(3, [c.hot, c.magic, '#ffffff'], { life: 26 }); if (o.age % 8 === 0) ring(x, y, 4, 15, 14, c.magic); break;
         case 'feather': if (Math.abs(o.vx) + Math.abs(o.vy) > 5 * ONE) { dots(2, [c.hot, c.magic], { speed: 0.4, life: 14 }); } break;
         case 'tornado': for (let k = 0; k < 2; k++) bits.push({ x: x + rnd(-o.w - 1, o.w + 1), y: y + rnd(4 - o.h, o.h - 2), vx: rnd(-2, 2), vy: -rnd(1.4, 3.4), life: 20, color: pick(['#d8f2ff', '#7cb8ff', '#dba066']), grav: 0, drag: 1, glow: 1, size: 2 }); break;
-        case 'rune': if (o.age === 30) { ring(x, y, 24, 8, 12, c.hot); } if (s.frame % 14 === 0) dots(1, [c.light], { grav: -0.04 }); break;
+        case 'rune': if (o.age === 30) { ring(x, y, 24, 8, 12, c.hot); } if (o.held || o.vy) dots(2, [c.hot, c.magic], { life: 18 }); if (s.frame % 14 === 0) dots(1, [c.light], { grav: -0.04 }); break;
         case 'beam': if (o.age === 17) { jolt(8); flash(x, MAP.ground, 80, c.magic, 12); ring(x, MAP.ground, 4, 46, 16, c.hot, 0.3, 3); } if (o.age >= 17 && o.age < 26) { burst(x, MAP.ground - 2, 6, ['#ffffff', c.hot, c.magic], { speed: 5, angle: -Math.PI / 2, spread: 2.4 }); } break;
         case 'dung': if (o.hot && o.size === BALL_MAX) dots(4, ['#ffe08a', '#ff8a3a', '#e2ffb8', '#22e08c'], { size: 4, speed: 1.6, grav: -0.06 }); else if (o.hot) dots(1, dirt, { glow: 0 }); break;
         case 'spear': dots(4, ['#ffffff', c.hot, c.magic], { life: 22 }); if (o.age % 3 === 0) ring(x, y, 3, 18, 12, c.hot, 2.2); break;

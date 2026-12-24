@@ -290,6 +290,18 @@ test('Evenfall: the orb goes where you steer it and blows up when you let go', (
   const o = special('evenfall', { gap: 220, frames: 40, one: press([0, S, 45], [12, IN.JUMP, 30]) }).s.things.find((q) => q.type === 'moon');
   assert.ok(o.y < 190 * ONE); assert.strictEqual(things(r, 'moon'), 0);
 });
+test('Evenfall: her spells change the mines they touch', () => {
+  const up = IN.JUMP | S, high = (r) => { const o = r.s.things.find((q) => q.type === 'rune'); return MAP.ground * ONE - o.y; };
+  const plain = special('evenfall', { gap: 200, frames: 110, one: press([0, down]) }), thrown = special('evenfall', { gap: 200, frames: 110, one: press([0, down], [40, up]) });
+  assert.ok(high(thrown) > high(plain) + 60 * ONE, 'Updraft throws it up'); assert.strictEqual(thrown.s.things.find((q) => q.type === 'rune').vy, 0);
+  const drag = special('evenfall', { gap: 240, frames: 100, one: press([0, down], [40, S, 40], [52, S | IN.RIGHT, 28]) }).s.things.filter((q) => q.type === 'rune');
+  const still = plain.s.things.find((q) => q.type === 'rune');
+  assert.strictEqual(drag.length, 1); assert.ok(drag[0].x > still.x + 60 * ONE, 'Moon orb takes it along');
+  const hit = (keys) => hitsBy(special('evenfall', { gap: 110, frames: 130, one: press(...keys, [40, S, 60], [52, S | IN.RIGHT, 48]) }), 'boom');
+  assert.deepStrictEqual([hit([]), hit([[0, down]])], [1, 2], 'and the mine goes off when the orb hits');
+  const most = (keys) => { let n = 0; special('evenfall', { gap: 200, frames: 140, one: (i, s) => { n = Math.max(n, s.things.filter((q) => q.type === 'feather').length); return press(...keys)(i, s); } }); return n; };
+  assert.strictEqual(most([[40, fwd]]), 5); assert.ok(most([[0, down], [40, fwd]]) > 5, 'feathers split');
+});
 test('Evenfall: feathers wait, then find the enemy; a mine launches them; warp goes to the mine', () => {
   assert.ok(hitsBy(special('evenfall', { gap: 100, one: press([0, fwd]) }), 'feather') >= 3);
   assert.strictEqual(hitsBy(special('evenfall', { gap: 90, frames: 160, one: press([0, down]), two: (i) => (i > 45 ? IN.LEFT : 0) }), 'boom'), 1);

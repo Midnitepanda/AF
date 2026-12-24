@@ -48,8 +48,8 @@
     snap: { when: (c) => (mine(c, 'kunai').some((o) => o.stuck === 2 || close(o, c.foe, 26)) ? 9 : 0) },
 
     moon: { when: (c) => (c.gap > 80 ? 4 : 0), run(c, t) { const o = mine(c, 'moon')[0]; return t < 12 ? SPECIAL : !o || c.p.stage || close(o, c.foe, 20) ? 0 : SPECIAL | point(c, o.x, o.y); } },
-    feathers: { when: (c) => (c.gap > 40 ? 4 : 0) },
-    gale: { when: (c) => (c.gap < 24 && c.dy > -10 && c.dy < 80 ? 3 : 0) },
+    feathers: { when: (c) => (c.gap > 40 ? (mine(c, 'rune').some((o) => o.age > 25 && (o.x - c.p.x) * c.p.face > 0 && close(o, c.p, 50)) ? 6 : 4) : 0) },
+    gale: { when: (c) => (c.gap < 24 && c.dy > -10 && c.dy < 80 ? 3 : c.dy > 40 && c.across < 60 && mine(c, 'rune').some((o) => close(o, c.p, 26)) ? 4 : 0) },
     rune: { when: (c) => (c.gap > 40 && mine(c, 'rune').length < 3 ? 2.5 : 0) },
     warp: { when: (c) => (mine(c, 'rune').some((o) => o.age > 35 && close(o, c.foe, 46)) ? 6 : c.danger ? 1.5 : 0) },
 
