@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt } = root;
+  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt, Showtime } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const UP = 54, FULL = H + UP + 32, LEAST = 250; // the picture has 54 more rows at the top and 32 at the bottom, for taller screens
   const INK = '#0e0f0a', EMPTY = '#2b1b10';
@@ -34,15 +34,17 @@
     let where = [[0, 0], [0, 0]], shades = new Map(), booms = []; // where the fighters are drawn, the ghosts that repeat their attacks, and the latest explosions
     let you = -1; // online: which fighter is yours
     let skins = [0, 0], names = ['', '']; // what each player wears, and calls themselves
-    const show = { shake: 1, light: 1, boxes: 0, bars: 1 }; // from the options and dev mode. bars: 0 while the pause menu covers them
+    const show = { shake: 1, light: 1, boxes: 0, bars: 1, skip: '' }; // skip: the button that skips the intro. from the options and dev mode. bars: 0 while the pause menu covers them
     const lookOf = (s, i) => Skins.look(s.players[i].kind, skins[i]);
     let bits, ghosts, words, sparks, rings, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, rests, denied, wobble, actors, clones, frame = 0;
+    let stage = null; // intros and finishers, see js/showtime.js
     function clear() {
+      if (stage) stage.clear();
       bits = []; ghosts = []; words = []; sparks = []; rings = []; lines = []; flashes = []; cracks = [];
       combo = [null, null]; shown = [1, 1]; said = [null, null]; white = [0, 0]; wobble = [0, 0]; denied = [null, null]; shake = 0;
       rests = [0, 1].map(() => [0, 1, 2, 3, 4].map(() => ({ full: 1, was: 0, flash: 0 }))); // how long each special rests
       actors = [Acting.create(), Acting.create()]; clones = [Acting.create(), Acting.create()]; dark = 0; night = '#000'; cut = null;
-      cam = { x: W / 2, y: first + rows / 2, z: 1, punch: 0 }; shades = new Map(); booms = [];
+      cam = { x: W / 2, y: first + rows / 2, z: 1, punch: 0, low: 0 }; shades = new Map(); booms = [];
     }
     clear();
 
@@ -139,7 +141,12 @@
           case 'crumble': burst(x, y, 22, e.thing === 'dung' ? dirt : e.thing === 'ice' ? ['#dffaff', '#8fe4ff', '#ffffff'] : [by.light, look.light, '#ffffff'], { speed: 3.2, glow: e.thing === 'dung' ? 0 : 1, size: 3 }); break;
           case 'knock': burst(x, y, 14, ['#ffe9a8', '#ffffff'], { dir: e.dir * 2 }); ring(x, y, 3, 24, 10, '#ffe9a8'); jolt(4); break;
           case 'pickup': burst(x, y, 8, dirt, { speed: 1.6, glow: 0 }); break;
-          case 'ko': jolt(22); punch(0.1); flash(x, y, 200, '#ffffff', 16); break;
+          case 'ko': {
+            const down = e.player < 0 ? [0, 1] : [1 - e.player];
+            jolt(24); punch(0.1);
+            for (const i of down) { const q = s.players[i], u = q.x / ONE, v = q.y / ONE - 16, c = e.player < 0 ? lookOf(s, i) : lookOf(s, e.player); flash(u, v, 200, '#ffffff', 12); flash(u, v, 260, c.magic, 24); ring(u, v, 6, 150, 26, '#ffffff', 1, 6); ring(u, v, 4, 100, 34, c.magic, 1, 5); burst(u, v, 60, ['#ffffff', c.hot, c.magic], { speed: 9, life: 40, size: 3 }); for (const a of [-0.5, 0.35]) { line(u, v, a, 420, 18, c.hot, 9); line(u, v, a, 380, 13, '#ffffff', 4); } }
+            break;
+          }
           case 'break': say(x, y - 28, 'Guard broken!', '#ffd27a', 52); ring(x, y, 4, 50, 16, '#ffd27a', 1, 4); burst(x, y, 26, ['#a8f0ff', '#ffffff'], { speed: 5, size: 3 }); break;
           case 'throw': say(x, y - 28, 'Thrown!', '#ffd27a'); break;
         }
@@ -204,6 +211,7 @@
     // ---- Things that move on their own, once per step ----
     function tick(s) {
       frame++;
+      s = (stage && stage.step(s)) || s;
       const age = (list) => list.filter((q) => --q.life > 0);
       words = words.filter((w) => { w.y -= 0.35; return --w.life > 0; });
       sparks = age(sparks); rings = age(rings); lines = age(lines); flashes = age(flashes); cracks = age(cracks);
@@ -226,10 +234,13 @@
       if (pitch && !star && !sky) night = lookOf(s, owl).night;
       const moon = s.things.find((o) => o.type === 'fullmoon');
       if (moon && !star) night = lookOf(s, moon.maker).night;
-      const want = sky ? 0.78 : star ? 0.7 : moon ? 0.42 : pitch ? 0.6 : ball ? 0.45 : 0;
+      const want = sky ? 0.78 : star ? 0.7 : moon ? 0.42 : pitch ? 0.6 : ball ? 0.45 : stage ? stage.dark : 0;
+      if (stage && stage.dark) night = stage.night;
       dark += (want - dark) * 0.12;
-      const tz = star ? 1.1 : 1, tx = star ? (s.players[0].x + s.players[1].x) / 2 / ONE : W / 2, ty = star ? star.y / ONE - 30 : first + rows / 2;
+      const cue = stage && stage.cam;
+      const tz = cue ? cue.z : star ? 1.1 : 1, tx = cue ? cue.x : star ? (s.players[0].x + s.players[1].x) / 2 / ONE : W / 2, ty = cue ? cue.y : star ? star.y / ONE - 30 : first + rows / 2;
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
+      cam.low += ((cue ? H + 32 - first - rows : 0) - cam.low) * 0.1; // an intro may look a little further down, because of the bar with the words
 
       s.players.forEach((p, i) => {
         actors[i].step(p, s);
@@ -401,6 +412,7 @@
       const { v, front } = actors[i].pose(p, t), at = Puppet.rigs[p.kind].slot, r = ballSize(p.ball), carries = p.kind === 'defeater' && p.ball;
       const rides = carries && ((id === 'roller' && p.time > 7 && p.time < 50) || (id === 'crash' && !p.stage && p.time > 7)), holds = carries && !rides && !p.stun && ((id === 'ball' && p.time < 8) || (id === 'crash' && !p.stage));
       if (rides) v[at.up] += r * 2 - 2;
+      if (p.squash) { v[at.wide] *= p.squash[0]; v[at.tall] *= p.squash[1]; }
       lifts[i] = v[at.up];
       const solved = doll.draw(p.kind, v, p.face, front, skins[i]);
       if (p.kind === 'wiggles') dog.under(p, x, y, c);
@@ -427,7 +439,7 @@
         const [u, w] = Puppet.tip(p.kind, solved, p.kind === 'bogwick' ? 'mouth' : 'hatTip'), basic = m && m.box ? Object.assign(timing(p.kind, moveOf(p.kind, p.move), p.quick), { far: Math.abs((p.face > 0 ? areaOf(p, p.move).x1 : areaOf(p, p.move).x0) - p.x / ONE) }) : null;
         own[p.kind].over(p, x, y, [x + u, y + w], s, basic);
       }
-      if (p.cocoon) cocoon(p, i, x, y);
+      if (p.cocoon || p.wrapped) cocoon(p.wrapped ? { ...p, cocoon: COCOON } : p, i, x, y);
       if (p.chill) { // frost on their feet, and a cold shine
         const a = Math.min(1, p.chill / 20);
         for (let k = -2; k <= 2; k++) { const u = x + k * (f.w / 5), tall = 7 - Math.abs(k) + (k & 1) * 3; poly(g, [[u - 3, y + 1], [u + k, y - tall], [u + 3, y + 1]], '#5ac4f0', 0.8 * a); poly(g, [[u - 2, y + 1], [u + k, y - tall + 1], [u, y + 1]], '#dffaff', 0.9 * a); }
@@ -485,6 +497,7 @@
     // Everything only Mr. Wiggles, Bogwick or Tribbles draws is in wiggles-art.js, bogwick-art.js and tribbles-art.js.
     const kit = { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame };
     const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), cat = TribblesArt.create(kit), own = { wiggles: dog, bogwick: frog, tribbles: cat };
+    if (Showtime) stage = Showtime.create({ ...kit, rock, strand, paw: cat.paw, lookOf });
     function strand(x0, y0, x1, y1, color, w) {
       lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); lit.moveTo(x0, y0);
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
@@ -643,6 +656,8 @@
 
     // ---- One picture ----
     function draw(prev, s, t) {
+      const real = s, acting = stage && stage.now && s.phase > 1 && s.phase !== 4 && !s.practice;
+      if (acting) { prev = stage.before; s = stage.now; }
       const mix = (a, b) => (a + (b - a) * t) / ONE;
       for (const ctx of [g, lit]) { ctx.setTransform(1, 0, 0, 1, 0, UP); ctx.globalAlpha = 1; ctx.clearRect(0, -UP, W, FULL); }
       for (const c of cracks) { lit.strokeStyle = c.color; lit.globalAlpha = Math.min(1, c.life / 40) * 0.9; lit.lineWidth = 1; lit.beginPath(); for (const r of c.rays) { r.forEach(([u, v], k) => (k ? lit.lineTo(c.x + u, c.y + v) : lit.moveTo(c.x + u, c.y + v))); } lit.stroke(); lit.globalAlpha = 1; }
@@ -679,7 +694,13 @@
       s.players.forEach((p, i) => { if (!p.tied) return; const q = 1 - i; lit.globalAlpha = p.tied < 60 && frame % 8 < 4 ? 0.3 : 0.85; strand(at[q][0], at[q][1] - FIGHTERS[s.players[q].kind].h * 0.6, at[i][0], at[i][1] - FIGHTERS[p.kind].h * 0.6, '#ffffff', 1); lit.globalAlpha = 1; });
       // Whoever is attacking is drawn in front.
       const order = s.players[0].move && !s.players[1].move ? [1, 0] : [0, 1];
-      for (const i of order) fighter(s.players[i], i, at[i][0], at[i][1], t, s);
+      for (const i of order) {
+        const deep = s.players[i].under; // being buried: nothing shows below here
+        if (deep) for (const ctx of [g, lit]) { ctx.save(); ctx.beginPath(); ctx.rect(0, -UP, W, deep + UP); ctx.clip(); }
+        fighter(s.players[i], i, at[i][0], at[i][1], t, s);
+        if (deep) for (const ctx of [g, lit]) ctx.restore();
+      }
+      if (acting) stage.front();
       for (const [o, x, y] of spots) if (!behind[o.type]) thing(o, x, y, s);
       for (const q of rings) { const k = 1 - q.life / q.max, r = q.from + (q.to - q.from) * (1 - (1 - k) * (1 - k)); lit.globalAlpha = 1 - k * k; lit.strokeStyle = q.color; lit.lineWidth = Math.max(1, q.w * (1 - k)); lit.beginPath(); lit.ellipse(q.x, q.y, Math.max(0.5, r), Math.max(0.5, r * q.flat), 0, 0, TAU); lit.stroke(); }
       for (const q of lines) { const k = q.life / q.max, L = (q.len / 2) * (1.1 - k * 0.2), w = (q.w / 2) * k, cx = Math.cos(q.angle), sy = Math.sin(q.angle); poly(lit, [[q.x - cx * L, q.y - sy * L], [q.x - sy * w, q.y + cx * w], [q.x + cx * L, q.y + sy * L], [q.x + sy * w, q.y - cx * w]], q.color, Math.min(1, k * 1.6)); }
@@ -694,12 +715,13 @@
 
       // Put it together, through a camera that leans in on big moments
       const z = cam.z + cam.punch, vw = W / z, vh = rows / z;
-      const left = clampNum(cam.x - vw / 2, 0, W - vw) + (Math.random() - 0.5) * shake * 0.5 * show.shake, top = clampNum(cam.y - vh / 2, first, first + rows - vh) + (Math.random() - 0.5) * shake * 0.5 * show.shake;
+      const left = clampNum(cam.x - vw / 2, 0, W - vw) + (Math.random() - 0.5) * shake * 0.5 * show.shake, top = clampNum(cam.y - vh / 2, first, first + rows - vh + cam.low) + (Math.random() - 0.5) * shake * 0.5 * show.shake;
       out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
       out.fillStyle = INK; out.fillRect(0, 0, canvas.width, canvas.height);
       out.setTransform(z, 0, 0, z, -left * Z * z, -top * Z * z);
       out.imageSmoothingEnabled = true; out.drawImage(art['first-map-tall'], 0, -UP * Z, W * Z, FULL * Z);
       if (dark > 0.01) { out.globalAlpha = dark; out.fillStyle = night; out.fillRect(-20, -UP * Z - 20, W * Z + 40, FULL * Z + 40); out.globalAlpha = 1; }
+      if (acting) stage.rays(out, real, at, Z);
       out.imageSmoothingEnabled = false; out.drawImage(small, 0, -UP * Z, W * Z, FULL * Z);
       out.globalCompositeOperation = 'lighter';
       out.drawImage(litCanvas, 0, -UP * Z, W * Z, FULL * Z);
@@ -710,7 +732,8 @@
       }
       for (const q of flashes) glow(q.x, q.y, q.r, q.color, (q.life / q.max) * 0.7);
       out.globalCompositeOperation = 'source-over';
-      s.players.forEach((p, i) => {
+      const quiet = acting && stage.quiet(real);
+      if (!quiet) s.players.forEach((p, i) => {
         if (p.hidden) return;
         const up = Math.max(0, lifts[i]) + (s.things.some((o) => o.ride && o.maker === i) ? 24 : 0);
         if (p.cocoon) {
@@ -725,7 +748,8 @@
       for (const w of words) text(w.text, w.x * Z, w.y * Z, w.size, w.color);
       out.setTransform(1, 0, 0, 1, 0, 0);
       if (cut) banner();
-      if (show.bars) hud(s);
+      if (show.bars && !quiet) hud(real);
+      if (show.bars && acting) stage.screen(out, real, canvas.width, canvas.height, text, show.skip);
     }
     // Dev mode: bodies in blue, attacks in red, everything else that can hurt in orange.
     function boxes(s) {
@@ -816,7 +840,6 @@
       const mid = canvas.width / 2, high = Math.round(canvas.height * 0.44);
       text(s.practice ? 'Practice' : s.phase === 4 ? 'Choose cards' : 'Round ' + s.round, mid, 76, 46, '#ffffff');
       if (s.phase === 0) text(s.timer > 30 ? 'Round ' + s.round : 'Fight!', mid, high, 170, '#ffd27a');
-      if (s.phase === 2) text(s.winner < 0 ? 'Double knockout!' : FIGHTERS[s.players[s.winner].kind].name + ' wins the round', mid, high, 120, '#ffd27a');
       if (s.back && !s.paused) text(s.back > 20 ? 'Ready?' : 'Go!', mid, high, 170, '#ffd27a');
     }
     function glow(x, y, r, color, a) {

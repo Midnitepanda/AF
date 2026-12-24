@@ -444,3 +444,18 @@ test('pausing again while everyone gets ready works, practice goes on at once, a
   end.phase = 3; tap(end, [Sim.PAUSE, 0]);
   assert.strictEqual(end.paused, 0);
 });
+
+// The intro before round 1, and the longer end of a match
+test('the intro comes before round 1 only, holds both fighters still, and needs both players to skip it', () => {
+  const s = Sim.create(['evenfall', 'bogwick'], { rules: { cards: 0 } }), at = s.players.map((p) => p.x), go = (n, keys) => { for (let i = 0; i < n; i++) Sim.step(s, keys); };
+  go(5, [IN.LIGHT, IN.LIGHT]); // still held from the menu
+  assert.deepStrictEqual([s.phase, s.skip], [5, [0, 0]]);
+  go(1, [0, 0]); go(30, [IN.LIGHT | IN.RIGHT, 0]);
+  assert.deepStrictEqual([s.phase, s.skip, s.players.map((p) => p.x)], [5, [1, 0], at]);
+  go(1, [0, IN.LIGHT]);
+  assert.strictEqual(s.phase, 0);
+  const t = Sim.create(['evenfall', 'bogwick'], { rules: { cards: 0, wins: 2 } }), seen = [];
+  for (let i = 0; i < 4000 && t.phase !== 3; i++) { if (t.phase === 1) t.players[1].health = 0; Sim.step(t, [0, 0]); if (seen[seen.length - 1] !== t.phase) seen.push(t.phase); }
+  assert.deepStrictEqual(seen, [5, 0, 1, 2, 0, 1, 2, 3]);
+  assert.strictEqual(Sim.create(['victor', 'victor'], { practice: true }).phase, 1);
+});
