@@ -54,6 +54,7 @@
     const all = [...nav.querySelectorAll('button')], seen = () => all.filter((b) => !b.hidden);
     let now = all[0];
     function choose(b, focus) {
+      if (b !== now && root.Effects) root.Effects.play('menu-move', 0.8);
       now = b;
       for (const q of all) q.classList.toggle('on', q === b);
       chosen(b);
