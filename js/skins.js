@@ -1,0 +1,63 @@
+// The looks of each fighter. The first one is how they were drawn; the others only change colors, never the fight.
+//
+// look: the colors of their magic and of everything they leave in the arena. base, light and dark are the main ones.
+// swap: old color: new color, for the body parts in rigs.js. 'head #cdd6f2' changes that color only on the head.
+// To add a skin, add an entry to a fighter's list. The menu, both ways to play and online all use these lists.
+(function (root) {
+  'use strict';
+  const SKINS = {
+    victor: [
+      { name: 'Shadow ninja', look: { base: '#7a32d0', light: '#b678ff', dark: '#431a80', magic: '#a24bff', hot: '#f0c8ff', night: '#1a0636' } },
+      {
+        name: 'Red panda', look: { base: '#c4501a', light: '#ff9a4a', dark: '#5e1f10', magic: '#ff7a2a', hot: '#ffe6b0', night: '#2a0e04' },
+        swap: {
+          '#12132a': '#1a0c0e', '#22264a': '#35171a', '#3a4070': '#5a2a22', '#5c66a0': '#8a4632', // dark fur
+          '#8a93c4': '#a23e16', '#cdd6f2': '#dc6a26', '#ffffff': '#ffa657', // the rest of the fur
+          'head #8a93c4': '#d8a878', 'head #cdd6f2': '#f6e0c0', 'head #ffffff': '#fffaf0',
+          '#431a80': '#173a2a', '#7a32d0': '#2c6e48', '#b678ff': '#74c47e', '#ecd6ff': '#ffe9b0', // cloth and eyes
+        },
+      },
+    ],
+    evenfall: [
+      { name: 'Night owl', look: { base: '#2c62d8', light: '#7cb8ff', dark: '#162e78', magic: '#3f8cff', hot: '#d8f2ff', night: '#040a2c' } },
+      {
+        name: 'Snowy owl', look: { base: '#1f8a96', light: '#8ff0ea', dark: '#0d4650', magic: '#38d4d0', hot: '#eaffff', night: '#04222a' },
+        swap: {
+          '#3a1f40': '#55637f', '#6e3c4a': '#8c9dbb', '#a4654e': '#cbd8ea', '#dba066': '#ffffff', '#d6b898': '#b4c2d8', '#fff0d4': '#ffffff', // feathers
+          '#162e78': '#0d4650', '#2c62d8': '#1f8a96', '#7cb8ff': '#8ff0ea', '#a8f0ff': '#ffe9a8', // robe
+          '#3f8cff': '#38d4d0', '#d8f2ff': '#eaffff', '#ffb63d': '#6a7690',
+        },
+      },
+    ],
+    defeater: [
+      { name: 'Jade beetle', look: { base: '#0f6b58', light: '#2fb58c', dark: '#052a26', magic: '#22e08c', hot: '#e2ffb8', night: '#04201c' } },
+      {
+        name: 'Golden scarab', look: { base: '#a86c10', light: '#ffce4a', dark: '#43270a', magic: '#ffb41e', hot: '#fff4c0', night: '#241602' },
+        swap: {
+          '#052a26': '#3a2008', '#0a463c': '#74450e', '#0f6b58': '#b87a16', '#2fb58c': '#ffcf48', // shell
+          '#c98a34': '#1f5f9a', '#ffd878': '#6cc0f0', '#17262e': '#251a30', '#2e4650': '#4a3658', '#ffe14a': '#8ff0ff', // horn, claws, belly
+          '#6fd8a8': '#ffdc80', '#c8f8dc': '#fff4c8', '#4fb890': '#e6b44a',
+        },
+      },
+    ],
+    narendra: [
+      { name: 'Royal red', look: { base: '#ab2744', light: '#f0585c', dark: '#4a1030', magic: '#ff4a3a', hot: '#ffe09a', night: '#2c0614' } },
+      {
+        name: 'Black widow', look: { base: '#5a1a2c', light: '#ff5468', dark: '#16101e', magic: '#ff2448', hot: '#ffd4da', night: '#14020a' },
+        swap: {
+          '#2c0c2a': '#07070d', '#6a1638': '#191922', '#ab2744': '#2e2e40', '#f0585c': '#62627e', // body
+          '#ffcf6a': '#ff2a40', '#b87838': '#8e1626', '#6e3a28': '#2a2430', '#fff27a': '#ff5a5a', '#ffd23a': '#ffb0b0', // marks, ballista, eyes
+        },
+      },
+    ],
+  };
+  const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
+  const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;
+  // The color a body part has in this skin.
+  function color(kind, n, part, hex) {
+    const swap = has(kind, n) && SKINS[kind][n].swap;
+    return swap ? swap[`${part} ${hex}`] || swap[hex] || hex : hex;
+  }
+  const api = { SKINS, has, look, color };
+  if (typeof module !== 'undefined') module.exports = api; else root.Skins = api;
+})(typeof self !== 'undefined' ? self : this);

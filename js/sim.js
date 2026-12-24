@@ -169,6 +169,14 @@
     p.leap = d.jump; p.fall = d.gravity; p.shove = d.knockback; p.jumps += d.extra;
     p.quick = Math.max(5, div(p.quick * 100, d.attack)); p.rests = part(p.rests, d.cooldown); p.charm = part(p.charm, d.energy);
   }
+  // Gives both players dev mode's new numbers in the middle of a fight.
+  function retune(s) {
+    s.players.forEach((p, i) => {
+      const n = makePlayer(p.kind, 0, 1, s.cards[i], s.rules, s.dev[i]);
+      p.health = Math.max(1, div(p.health * n.maxHealth, p.maxHealth));
+      for (const k of ['maxHealth', 'power', 'run', 'dashSpeed', 'grip', 'leap', 'fall', 'shove', 'jumps', 'quick', 'rests', 'charm']) p[k] = n[k];
+    });
+  }
   // options.dev: dev mode's numbers for each player, only for playing on one computer.
   // options.practice: no rounds, and health comes back. options.ball: the practice ball.
   // options.rules: see Cards.RULES. options.seed: decides which cards come up. options.cards: cards to start with, for each player.
@@ -1089,6 +1097,6 @@
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -9,7 +9,7 @@
 //   single values: wings, bladeF, bladeB, fanF, fanB, loaded, pull, plant, aim, disc.
 (function (root) {
   'use strict';
-  const Rigs = typeof module !== 'undefined' ? require('./rigs.js') : root.Rigs;
+  const Rigs = typeof module !== 'undefined' ? require('./rigs.js') : root.Rigs, Skins = typeof module !== 'undefined' ? require('./skins.js') : root.Skins;
 
   const W = 260, H = 190, OX = 130, OY = 126; // the little picture, and where the feet are in it
   // plant: 1 when Narendra's feet hold on to the ground as he walks. aim: 1 when he turns to point the ballista.
@@ -23,6 +23,8 @@
   // Get each rig ready: mirror or widen the drawing, and give every number in a pose its place.
   const rigs = {};
   for (const [kind, src] of Object.entries(Rigs)) {
+    // One color for each skin
+    const paints = (part, hex) => Skins.SKINS[kind].map((_, n) => pack(rgb(Skins.color(kind, n, part, hex))));
     const w = src.wide, wide = (p) => p.map((v, k) => (k % 2 ? v : v * w));
     const rig = { unit: src.unit, ground: src.ground, mid: src.mid, slot: {}, base: [], names: [], tips: {}, legs: [], feet: [], turns: [], fans: src.fans || {}, cloth: src.cloth || {} };
     const add = (name, values) => { rig.slot[name] = rig.base.length; rig.base.push(...values); };
@@ -45,12 +47,12 @@
       add('L' + i, [0, 0]);
       const hip = [g * hx, hy], knee = [g * kx, ky], foot = [g * fx, fy];
       const turn = Math.sign((foot[0] - hip[0]) * (knee[1] - hip[1]) - (foot[1] - hip[1]) * (knee[0] - hip[0]));
-      rig.legs.push({ hip, foot, l1: Math.hypot(knee[0] - hip[0], knee[1] - hip[1]), l2: Math.hypot(foot[0] - knee[0], foot[1] - knee[1]), turn, g, colors: colors.map((c) => pack(rgb(c))), thick });
+      rig.legs.push({ hip, foot, l1: Math.hypot(knee[0] - hip[0], knee[1] - hip[1]), l2: Math.hypot(foot[0] - knee[0], foot[1] - knee[1]), turn, g, colors: Skins.SKINS[kind].map((_, n) => colors.map((c) => paints('leg', c)[n])), thick });
     });
     for (const [name, v] of Object.entries(PARAMS)) add(name, [v]);
     rig.parts = src.parts.map(([bone, color, points, o]) => {
       const p = points ? wide(points) : [];
-      return { bone: at[bone], string: bone === 'string', name: bone, color: pack(rgb(color)), points: p, line: o && o.line ? Math.max(1, Math.round(o.line * src.unit)) : 0, when: o && o.when, glow: o && o.glow ? 1 : 0, len: p.length };
+      return { bone: at[bone], string: bone === 'string', name: bone, colors: paints(bone, color), points: p, line: o && o.line ? Math.max(1, Math.round(o.line * src.unit)) : 0, when: o && o.when, glow: o && o.glow ? 1 : 0, len: p.length };
     });
     if (src.nock) { rig.nock = src.nock; rig.bowTips = src.bowTips.map(([b, x, y]) => [at[b], x, y]); }
     for (const [name, tip] of Object.entries(src.tips)) rig.tips[name] = typeof tip === 'number' ? { leg: tip } : { bone: at[tip[0]], p: [tip[1] * w, tip[2], tip[3] * w, tip[4]] };
@@ -137,7 +139,8 @@
   }
 
   // A place to draw one fighter: a picture of it, and a second one with only the parts that glow.
-  function create() {
+  // zoom: how much bigger than in the arena, with the same size of pixels.
+  function create(zoom = 1) {
     const make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
     const canvas = make(), glow = make(), ctx = canvas.getContext('2d'), gtx = glow.getContext('2d');
     const image = ctx.createImageData(W, H), out = new Uint32Array(image.data.buffer), shine = gtx.createImageData(W, H), lit = new Uint32Array(shine.data.buffer);
@@ -174,11 +177,11 @@
       }
     }
 
-    // front: names of bones to draw over everything else.
-    function draw(kind, v, face, front) {
+    // front: names of bones to draw over everything else. skin: which colors, see skins.js.
+    function draw(kind, v, face, front, skin) {
       const solved = solve(kind, v, face), { rig, local, place, legs } = solved;
-      front = front || [];
-      const px = (p) => { const q = place(p); return [q[0] + OX - 0.5, q[1] + OY - 0.5]; };
+      front = front || []; skin = Skins.has(kind, skin) ? skin : 0;
+      const px = (p) => { const q = place(p); return [q[0] * zoom + OX - 0.5, q[1] * zoom + OY - 0.5]; };
       buf.fill(0); lit.fill(0); x0 = W; x1 = 0; y0 = H; y1 = 0; glows = 0;
 
       const seg = (a, b, w0, w1, dark, light) => {
@@ -187,8 +190,9 @@
         polygon([...q(a, w0), ...q(b, w1), ...q(b, -w1), ...q(a, -w0)], dark); polygon([...q(a, w0 * s), ...q(b, w1 * s), ...q(b, 0), ...q(a, 0)], light);
       };
       const drawLeg = ({ hip, knee, foot, leg }) => {
-        seg(hip, knee, 4, leg.thick, leg.colors[0], leg.colors[1]); seg(knee, foot, leg.thick, 1, leg.colors[0], leg.colors[1]);
-        if (leg.colors[2]) polygon([...px([knee[0] - leg.g * 5, knee[1] + 2]), ...px([knee[0], knee[1] - 9]), ...px([knee[0] + leg.g * 6, knee[1] + 3])], leg.colors[2]);
+        const [dark, light, joint] = leg.colors[skin];
+        seg(hip, knee, 4, leg.thick, dark, light); seg(knee, foot, leg.thick, 1, dark, light);
+        if (joint) polygon([...px([knee[0] - leg.g * 5, knee[1] + 2]), ...px([knee[0], knee[1] - 9]), ...px([knee[0] + leg.g * 6, knee[1] + 3])], joint);
       };
       const pull = v[rig.slot.pull];
       const part = (q) => {
@@ -196,7 +200,7 @@
         if (size < 0.12) return;
         if (q.string) {
           const nock = px(local(rig.at.ballista, 0, -76 + 16 * pull));
-          for (const [b, x, y] of rig.bowTips) stroke([...px(local(b, x, y)), ...nock], q.color, 1);
+          for (const [b, x, y] of rig.bowTips) stroke([...px(local(b, x, y)), ...nock], q.colors[skin], 1);
           return;
         }
         const b = rig.bones[q.bone], p = new Array(q.len), slide = q.name === 'bolt' ? 16 * (pull - 1) : 0;
@@ -206,7 +210,7 @@
           const at = px(local(q.bone, x, y));
           p[i] = at[0]; p[i + 1] = at[1];
         }
-        if (q.line) stroke(p, q.color, q.line); else polygon(p, q.color, q.glow);
+        if (q.line) stroke(p, q.colors[skin], Math.round(q.line * zoom)); else polygon(p, q.colors[skin], q.glow);
       };
       legs.slice(0, 4).forEach(drawLeg);
       for (const q of rig.parts) if (!front.includes(q.name)) part(q);
