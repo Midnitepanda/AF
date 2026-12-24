@@ -111,21 +111,22 @@
       airheavydown: { damage: 82, box: [0, 11, -36, 0] },
     },
     // Quick little paws up close, and giant dreamed-up ones for everything heavy.
+    // A giant paw hits where you see it (tribbles-art.js draws them), so change both together.
     tribbles: {
       light1: { start: 3, on: 3, end: 7, damage: 20, stun: 16, box: [-6, 44, 2, 0] }, light2: { start: 3, on: 3, end: 7, damage: 20, stun: 16, box: [-6, 44, 2, 0] },
       light3: { start: 6, damage: 44, box: [-6, 45, 0, 4] },
       side: { damage: 40, box: [-4, 58, 2, 2] },
       up: { box: [0, 14, 4, 30] },
-      heavy: { start: 14, damage: 84, box: [-4, 46, -2, 26], push: [0.7, 6.8] },
-      heavyside: { start: 17, damage: 96, box: [0, 74, -2, 14] },
-      heavyup: { start: 13, box: [0, 20, 8, 66] },
-      heavydown: { start: 14, box: [0, 42, -2, 0], flat: 20 },
+      heavy: { start: 14, damage: 76, box: [-4, 38, -2, 22], push: [0.7, 6.8] },
+      heavyside: { start: 17, damage: 87, box: [0, 60, 0, 6] },
+      heavyup: { start: 13, damage: 76, box: [0, 9, 8, 54] },
+      heavydown: { start: 14, damage: 68, both: 0, box: [-26, 36, -2, 0], flat: 20 },
       airback: { damage: 52, box: [-8, 44, -4, 0] },
       airdown: { hop: 5.4, box: [0, 12, -20, -8] },
       airheavy: { box: [0, 30, -12, 12] },
-      airheavyside: { start: 14, box: [-4, 62, -10, 10] },
-      airheavyup: { start: 11, box: [0, 20, 8, 62] },
-      airheavydown: { start: 14, damage: 84, box: [0, 15, -48, 0] },
+      airheavyside: { start: 14, damage: 79, box: [-4, 50, -4, 6] },
+      airheavyup: { start: 11, damage: 66, box: [0, 9, 8, 50] },
+      airheavydown: { start: 14, damage: 79, box: [0, 9, -42, 0] },
     },
     // Two iron fans: quick, wide, never far. The masks do the rest
     fox: {
