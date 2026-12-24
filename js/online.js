@@ -368,7 +368,7 @@
     function ended() {
       if (!fight || !fight.over) return;
       const duel = !watching && !room.cup && room.people.length === 2, foe = duel && person(other(myFight()));
-      $('again').hidden = !duel; $('settings').textContent = room.cup ? 'Back to the bracket' : 'Back to the room';
+      $('again').hidden = !duel; $('settings').textContent = room.cup ? 'See bracket' : 'Back to room';
       if (duel) { game.waiting(me.ready, !!foe && foe.ready); return; }
       $('overText').hidden = false;
       $('overText').textContent = room.cup ? standing(room.cup, myFight(), person(other(myFight()))) : watching ? '' : fight.sure.winner === fight.me ? 'You won!' : `${playing.names[1 - fight.me]} won.`;
