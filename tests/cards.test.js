@@ -112,7 +112,7 @@ test('skipping a card gives one hand with no commons and something rare after th
   assert.deepStrictEqual([s.lucky, s.pick[0].left, s.pick[0].lucky, s.cards[0]], [[1, 0], 1, 0, []]);
   Sim.step(s, [0, 0]); Sim.step(s, [1 << Sim.PICK_BIT, 1 << (Sim.PICK_BIT + 3)]);
   Sim.step(s, [0, 0]); Sim.step(s, [0, 1 << (Sim.PICK_BIT + 3)]); // player 2 skips both with the mouse
-  assert.deepStrictEqual([s.phase, s.lucky, s.cards.map((c) => c.length)], [0, [1, 2], [1, 0]]);
+  assert.deepStrictEqual([s.phase, s.lucky, s.cards.map((c) => c.length)], [5, [1, 2], [1, 0]]);
   for (let i = 0; i < 800 && s.phase !== 4; i++) { if (s.phase === 1) s.players[1].health = 0; Sim.step(s, [0, 0]); }
   assert.deepStrictEqual([s.pick.map((q) => q.lucky), s.lucky], [[1, 1], [0, 0]]);
   for (const q of s.pick) { const tiers = q.offers.map((id) => Cards.CARDS[id].tier); assert.ok(Math.min(...tiers) > 0 && Math.max(...tiers) > 1, `${tiers}`); }
@@ -125,7 +125,7 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [1 << (Sim.PICK_BIT + 1), 1 << Sim.PICK_BIT]);
   assert.deepStrictEqual([s.pick[0].asking, s.pick[1].left, s.phase], ['store', 0, 4]);
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
-  assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
+  assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [5, 1, [['store', 1, 3]], 3]);
 });
 test('every card is complete, and 68 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];

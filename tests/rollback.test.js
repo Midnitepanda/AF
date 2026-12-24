@@ -83,7 +83,7 @@ for (const [name, how] of Object.entries({
   });
 }
 test('nearly everything that happens is shown once, not twice', () => {
-  const { shown, said } = duel({ ping: 60, jitter: 20, loss: 0.05 });
+  const { shown, said } = duel({ ping: 60, jitter: 20, loss: 0.05, seconds: 45 });
   const kinds = new Set(['hit', 'throw', 'break', 'block', 'jump', 'land', 'roll', 'dash', 'special']), count = (list) => list.filter((e) => kinds.has(e.type)).length;
   const real = count(said);
   assert.ok(real > 60, `${real} things happened`);

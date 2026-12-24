@@ -55,6 +55,7 @@
 
   // What is this fighter doing? Gives a name (a new name starts a new animation), and how fast to change to it.
   function doing(p, s) {
+    if (p.show) return [p.show, 6]; // intros and finishers, see showtime.js
     if (p.cocoon) return ['cocoon', 4];
     if (p.roll) return ['roll', 2];
     if (p.stun || (p.health <= 0 && s.phase > 1)) {

@@ -17,6 +17,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Controllers:** press any button on one and it's there. One controller goes to player 2, two controllers to one player each; the Local screen can change that. Alone or online, it's always yours. Controllers work in every menu too: A chooses, B goes back.
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.
 - **Tournaments:** up to 8 people can join one room. With three or more, the host starts a tournament. Fights are always one against one: winners play winners, losers play losers, and two losses put you out. Whoever waits can watch.
+- **Intros and finishers:** before round 1 both fighters come in and have a word, and predators and their prey have a bit more to say. If both players press light, the fight starts right away. The last hit of a match ends in the winner's own finisher.
 - **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round. In practice you can try every card.
 - **Attacks:** light and heavy change with the direction you hold: none, left/right, up (jump) or down, on the ground and in the air. Long attacks push the enemy away; up and down start juggles but are shorter.
 - **Specials:** the special button alone, or with left/right, jump, down or block. Many do something else when pressed again or held. Each one rests after use; the boxes at the bottom of the screen show when it's ready.
@@ -40,6 +41,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/puppet.js`: draws a fighter in a pose, as pixels.
 - `js/acting.js`: picks which animation plays and blends between them.
 - `js/render.js`: the map, effects, health bars and everything else on screen.
+- `js/showtime.js`: the intros, the K.O. and the finishers. What fighters say to each other is in `LINES` at the top.
 - `js/skins.js`: the colors of every skin. Add a skin here and it shows up everywhere.
 - `js/menu.js`: the main menu. `js/forest.js`: the forest behind it.
 - `js/select.js`: the fighter screen. `js/entrances.js`: how each fighter shows off there. A fighter without an entrance only lights up.

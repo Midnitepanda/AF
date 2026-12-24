@@ -191,7 +191,7 @@
       }
       return 1;
     }
-    return { effect, follow, trail, over, thing };
+    return { effect, follow, trail, over, thing, paw };
   }
   root.TribblesArt = { create };
 })(self);

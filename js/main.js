@@ -134,7 +134,9 @@
     const one = menu.worn[a], two = second[b] || 0;
     return [one, a === b && one === two ? (two + 1) % SKINS[b].length : two];
   }
-  function dress() { if (view && !fight) view.wear(coats(), [menu.name, '']); }
+  // The button that skips the intro: yours online, both players' on one computer
+  function skipping() { if (view) view.show.skip = watching() ? '' : fight ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
+  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, '']); }
   function wardrobe() {
     document.querySelectorAll('.coat').forEach((box) => {
       const i = Number(box.dataset.player); box.replaceChildren();
@@ -246,6 +248,7 @@
     if (state.paused) peek = false;
     const who = !playing ? 0 : peek ? 3 : state.paused; // 3: only you, while the fight goes on
     if (view) view.show.bars = who ? 0 : 1;
+    $('hold').style.visibility = playing && state.phase === 5 ? 'hidden' : ''; // the words of the intro are there. The key still pauses
     if (who === stopped) return;
     stopped = who; held.clear();
     if (!who) { pause.hide(); if (playing) battle(true); return; }
@@ -293,7 +296,7 @@
   function signs() {
     if (fight) { const me = Math.max(0, fight.me); about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
     for (const i of [0, 1]) keyText(i);
-    apply(); shown = ''; if (pause.open) pause.hint();
+    apply(); skipping(); shown = ''; if (pause.open) pause.hint();
     if (select && menu.where === 'select') select.tell();
   }
   // Once per picture: what the controllers do, in the fight or in a menu
@@ -376,7 +379,7 @@
     screen(''); $('over').hidden = $('wait').hidden = true;
     worn = [looks, names];
     const mine = Math.max(0, fight.me); about(both[mine], both[1 - mine]);
-    if (view) { view.clear(); view.you = fight.me; view.wear(looks, names); }
+    if (view) { view.clear(); view.you = fight.me; view.wear(looks, names); skipping(); }
     [prev, state] = fight.pictures;
     labels(); battle(true);
   }
