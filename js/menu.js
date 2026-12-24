@@ -3,7 +3,7 @@
 // Everything is measured in big pixels, --p in the page's styles, so the menu looks the same on every screen.
 (function (root) {
   'use strict';
-  const { ONE, IN, FIGHTERS, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest, Profile } = root;
+  const { ONE, FIGHTERS } = root.Sim, { Puppet, Acting, Skins, Forest, Profile, Stage, Entrances } = root;
   const $ = (id) => document.getElementById(id);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
@@ -66,8 +66,7 @@
   // game: go(name) opens something, back() is Esc, worn(kind, skin) hears about a new skin.
   function create(game) {
     const css = document.documentElement.style, forest = Forest.create($('forest'));
-    const HIGH = 126;
-    let P = 0, wide = 130, where = 'home', still = false;
+    let P = 0, where = 'home', still = false;
     const green = { fill: '#214629', top: '#4c8052', low: '#183520' }, bright = { fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' };
     css.setProperty('--slab', bar(168, 15, 28, green)); css.setProperty('--slab-on', bar(168, 15, 28, bright));
     css.setProperty('--slim', bar(104, 15, 22, green)); css.setProperty('--slim-on', bar(104, 15, 22, bright));
@@ -81,8 +80,7 @@
       P = Math.max(2, Math.floor(narrow ? w / 180 : Math.min(w / 314, h / 168)));
       css.setProperty('--p', P + 'px');
       forest.size(w, h, Math.max(3, P));
-      // The crowd gets the room beside the buttons, or the whole width below them
-      const c = $('crowd'); wide = Math.max(130, Math.min(200, Math.floor(w / P) - (narrow ? 8 : 16 + 168 + 6))); c.width = wide; c.height = HIGH; c.style.width = wide * P + 'px'; c.style.height = HIGH * P + 'px';
+      W = canvas.width = Math.ceil(w / P); H = canvas.height = Math.ceil(h / P); canvas.style.width = W * P + 'px'; canvas.style.height = H * P + 'px'; g.imageSmoothingEnabled = false;
     }
 
     // ---- The big buttons ----
@@ -95,70 +93,59 @@
     try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Profile.owns(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
     function wear(k, n) { worn[k] = n; save('law-skins', JSON.stringify(worn)); game.worn(k, n); }
 
-    // ---- Everyone in one big brawl, in the skin they wear. Whoever is still locked is only a dark shape ----
-    // From the back to the front: how far across (0 to 1), how high up, which way they look, how far they lean, and how they hang in the air (0: they stand).
-    const PLACES = {
-      crow: [0.12, 50, 1, -14, 'fall'], tribbles: [0.85, 56, -1, 16, 'fall'], bogwick: [0.37, 30, 1, 20, 'rise'], fox: [0.64, 60, -1, -18, 'rise'], wiggles: [0.75, 27, -1, 12, 'rise'],
-      evenfall: [0.35, 54, 1, 10, 'glide'], narendra: [0.15, 6, 1, 0, 0], defeater: [0.85, 3, -1, 0, 0], victor: [0.5, 0, 1, 0, 0],
-    };
-    const ids = (...names) => names.map((name) => MOVES.findIndex((m) => m && m.id === name));
-    const HITS = { ground: ids('light1', 'light2', 'light3', 'side', 'up', 'heavyside'), air: ids('air', 'airside', 'airup', 'airdown', 'airheavy') };
-    const boulder = new Image(); boulder.src = 'assets/boulder.png';
-    const crowd = [...Object.keys(PLACES).filter((k) => KINDS.includes(k)), ...KINDS.filter((k) => !PLACES[k])].map((kind, n) => {
-      const [across, up, dir, lean, air] = PLACES[kind] || [0.5, 40, 1, 0, 'fall'], p = root.Sim.makePlayer(kind, 0, dir);
-      if (air) { p.ground = 0; p.vy = air === 'rise' ? -3 * ONE : ONE; if (air === 'glide') p.prev = IN.JUMP; }
-      return { kind, n, across, up, dir, lean, air, p, doll: Puppet.create(1.1), actor: Acting.create(), hop: 0, rest: 50 + n * 31, drawn: false };
+    // ---- One fighter after the other: they leap in, show off (js/entrances.js) and leap out again ----
+    // Whoever is still locked comes by too, but only as a dark shape that doesn't show anything.
+    const LEAP = 26, WAIT = 16, REST = 60, STAND = 80, first = ['victor', 'wiggles', 'evenfall', 'bogwick', 'defeater', 'tribbles', 'narendra', 'fox', 'crow'];
+    const line = [...first.filter((k) => KINDS.includes(k)), ...KINDS.filter((k) => !first.includes(k))], canvas = $('show'), g = canvas.getContext('2d');
+    let clock = 0, turn = -1, star = null, jolt = 0, W = 0, H = 0, roof = 0;
+    const stage = Stage.create(g, {
+      get W() { return W; }, top: 0, get end() { return H; }, get roof() { return roof; },
+      pool: (s) => ({ left: s.x - 50, across: 100, lean: 0, up: 0 }), jolt(n) { if (!still) jolt = Math.max(jolt, n); }, bump() {},
     });
-    const HOP = 22;
-    let clock = 0;
-    function act() {
-      clock++;
-      for (const f of crowd) {
-        const { p, actor, kind, n } = f;
-        if (p.move) { const t = timing(kind, moveOf(kind, p.move), 100); if (++p.time >= t.start + t.on + t.end) { p.move = 0; p.time = 0; } }
-        if (f.hop) f.hop--;
-        // Every second or three each of them swings at somebody, or hops
-        else if (!p.move && --f.rest <= 0) {
-          const dice = (clock * 7 + n * 13) % 10, list = f.air ? HITS.air : HITS.ground; f.rest = 70 + dice * 14;
-          if (dice < 7) { p.move = list[(clock + n) % list.length]; p.time = 0; } else if (!f.air) f.hop = HOP;
-        }
-        if (!f.air) { p.ground = f.hop ? 0 : 1; p.vy = f.hop > HOP / 2 ? -3 * ONE : ONE; }
-        actor.step(p, { phase: 1, players: [p, p], frame: clock + n * 17 });
-      }
+    function next() {
+      turn = (turn + 1) % line.length;
+      const kind = line[turn], open = Profile.has(kind), e = open ? Entrances[kind] : null;
+      star = { kind, open, e, p: root.Sim.makePlayer(kind, 0, 1), actor: Acting.create(), doll: star ? star.doll : Puppet.create(1), age: 0, t: 0, shift: 0, stay: LEAP + (e ? WAIT + e.len + REST : STAND), x: 0 };
+      star.p.aim = 3;
     }
-    // Where somebody is right now: they drift and jostle a little around their place
-    function spot(f) {
-      const u = f.hop / HOP, sway = clock / (34 + f.n * 3) + f.n * 2.1;
-      return [Math.round(26 + (wide - 52) * f.across + Math.sin(sway) * (f.air ? 3 : 1.5)), Math.round(HIGH - 9 - f.up - (f.air ? Math.sin(sway * 1.7) * 4 : 36 * u * (1 - u)))];
+    function act() {
+      clock++; jolt = jolt < 0.4 ? 0 : jolt * 0.84;
+      if (!star || star.age >= star.stay + LEAP) next();
+      const s = star, { p, e } = s, away = Math.max(0, 1 - s.age / LEAP, (s.age - s.stay) / LEAP); // 1: out of sight, 0: in their place
+      s.age++; p.ground = away > 0 ? 0 : 1; p.vy = away > 0 ? (s.age < s.stay ? (away > 0.5 ? -3 : 1) : away < 0.5 ? -3 : 1) * ONE : 0;
+      s.t = e ? Math.max(0, s.age - LEAP - WAIT) : 0;
+      if (e && s.t) Stage.play(s, e);
+      s.shift = e && e.shift && s.t ? e.shift(s.t) : 0; s.away = away;
+      s.actor.step(p, { phase: 1, players: [p, p], frame: clock });
     }
     function paint() {
-      const g = $('crowd').getContext('2d'), base = HIGH - 9;
-      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, wide, HIGH);
-      // A trampled bit of grass under them
-      const half = (wide >> 1) - 1;
-      for (let x = -half; x <= half; x++) {
-        const y = base - 5 + Math.round(8 * (Math.abs(x) / half) ** 4 + Math.sin(x * 0.21) * 1.2) - ((x * 7) % 11 === 0 ? 2 : 0), at = (wide >> 1) + x;
-        if (y >= HIGH - 2) continue;
-        g.fillStyle = INK; g.fillRect(at, y - 1, 1, HIGH - y); g.fillStyle = '#6ea862'; g.fillRect(at, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(at, y + 4, 1, Math.max(0, HIGH - 2 - y - 4));
+      const s = star, { e, open, kind, t } = s, at = $('stage').getBoundingClientRect(), look = Stage.colors(kind, worn[kind]), z = innerWidth < 700 ? 1.5 : 1.75;
+      const mid = Math.round((at.left + at.width / 2) / P), feet = Math.round(at.bottom / P) - 12, leaving = s.age > s.stay, far = W - mid + 60 * z;
+      roof = Math.ceil(document.querySelector('#home>.bar').getBoundingClientRect().bottom / P);
+      s.x = mid;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+      if (jolt) g.translate(Math.round(Math.sin(clock * 2.1) * jolt), Math.round(Math.cos(clock * 1.7) * jolt * 0.6));
+      // Their light, and a trampled bit of grass
+      const lit = 1 - s.away, sun = g.createRadialGradient(mid, feet - 30, 4, mid, feet - 30, 70);
+      sun.addColorStop(0, look.light); sun.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = (open ? 0.4 : 0.12) * lit; g.fillStyle = sun; g.fillRect(mid - 70, feet - 100, 140, 100); g.globalAlpha = 1;
+      const show = (draw) => { if (e && e[draw] && t) e[draw](T, t, t); };
+      const q = s.actor.pose(s.p, 1), dir = leaving ? 1 : -1; // they look at the buttons, and turn around to go
+      s.doll.zoom = z; s.p.face = 1; s.solved = s.doll.draw(kind, q.v, dir, q.front, worn[kind]); s.skin = worn[kind];
+      const T = stage.tools(s, mid, feet, z, dir, look, s.solved);
+      g.save(); g.beginPath(); g.rect(0, 0, W, feet); g.clip(); if (leaving) g.translate(0, Math.round(130 * s.away)); show('under'); g.restore(); // a moon comes up from behind the grass, and goes down again when they leave
+      for (let x = -60; x <= 60; x++) {
+        const y = feet - 3 + Math.round(8 * (Math.abs(x) / 60) ** 4 + Math.sin(x * 0.21) * 1.2) - ((x * 7 + 420) % 11 === 0 ? 2 : 0), low = feet + 9;
+        g.fillStyle = INK; g.fillRect(mid + x, y - 1, 1, low + 1 - y); g.fillStyle = '#6ea862'; g.fillRect(mid + x, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(mid + x, y + 4, 1, Math.max(0, low - 1 - y - 4));
       }
-      // Dust they kick up
-      for (let k = 0; k < 9; k++) {
-        const u = ((clock + k * 13) % 80) / 80, x = Math.round(wide * (0.12 + 0.095 * k) + Math.sin(k * 5) * 6 + u * 6 * (k % 2 ? 1 : -1)), r = Math.round(3 + u * 5);
-        g.globalAlpha = 0.5 * (1 - u); g.fillStyle = '#d8d3a8';
-        for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); g.fillRect(x - w, base - 3 - Math.round(u * 12) + y, w * 2, 1); }
+      if (!leaving) show('behind');
+      const x = T.stay(mid + dir * s.shift * z) * (s.away ? 0 : 1) + (s.away ? mid + far * s.away : 0), y = feet - 150 * s.away * (1 - s.away);
+      g.globalAlpha = 0.35 * lit; g.fillStyle = INK; for (let k = -2; k <= 2; k++) { const w = Math.round(17 * z * Math.sqrt(1 - (k * k) / 6.5)); g.fillRect(Math.round(x) - w, feet + k, w * 2, 1); } g.globalAlpha = 1;
+      if (!(e && e.gone && t && e.gone(t))) {
+        if (open) Skins.drawMotes(g, kind, worn[kind], clock, Math.round(x), Math.round(y));
+        stage.fighter(g, kind, s.doll, x, y, { glow: look.hot, z, dir, hop: e && e.ball && t ? e.ball(t) : 0 });
       }
-      g.globalAlpha = 1;
-      for (const f of crowd) {
-        const { kind, doll, n, dir } = f, open = Profile.has(kind), [x, y] = spot(f), left = x - Puppet.OX, top = y - Puppet.OY + 1;
-        // A third of them get a new picture each time, which is plenty
-        if (!f.drawn || clock % 3 === n % 3) { const { v, front } = f.actor.pose(f.p, 1); v[Puppet.rigs[kind].slot.turn] += f.lean + (f.air ? Math.sin(clock / 41 + n) * 5 : 0); doll.draw(kind, v, dir, front, worn[kind]); f.drawn = true; }
-        if (!f.air) { g.globalAlpha = 0.35; g.fillStyle = INK; for (let k = -2; k <= 2; k++) { const w = Math.round(19 * Math.sqrt(1 - (k * k) / 6.5)); g.fillRect(x - w, base - f.up + k, w * 2, 1); } g.globalAlpha = 1; }
-        if (open) Skins.drawMotes(g, kind, worn[kind], clock, x, y);
-        else { Puppet.shade(doll, '#4d6b57'); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(doll.canvas, left + a, top + b); Puppet.shade(doll); } // a thin light edge, so that dark shapes in front of each other stay apart
-        if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - dir * 24 - 9, base - f.up - 18, 19, 19);
-        g.drawImage(doll.canvas, left, top);
-        if (doll.glows && open) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, left, top); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
-      }
+      if (!leaving) show('over');
+      for (const from of [LEAP, s.stay]) T.ring(0, 0, s.age - from, 34, look.hot, 0.25); // where they land, and push off
     }
 
     // ---- Name ----
@@ -173,6 +160,7 @@
       if (!name) return;
       $('where').textContent = TITLES[name];
       for (const id of ['mainMenu', 'campaign', 'setup', 'select', 'online', 'options', 'wares']) $(id).hidden = id !== ({ home: 'mainMenu', shop: 'wares', locker: 'wares' }[name] || name);
+      canvas.hidden = name !== 'home';
       $('toHome').hidden = name === 'home'; hint(name);
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();

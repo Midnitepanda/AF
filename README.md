@@ -49,6 +49,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/acting.js`: picks which animation plays and blends between them.
 - `js/render.js`: the map, effects, health bars and everything else on screen.
 - `js/showtime.js`: the intros, the K.O. and the finishers. What fighters say to each other is in `LINES` at the top.
+- `js/stage.js`: what fighters and their entrances are drawn with. The fighter screen and the main menu, where they come by one after the other, both use it.
 - `js/skins.js`: the colors of every skin. Add a skin here and it shows up everywhere.
 - `js/menu.js`: the main menu. `js/forest.js`: the forest behind it.
 - `js/select.js`: the fighter screen. `js/entrances.js`: how each fighter shows off there. A fighter without an entrance only lights up.
