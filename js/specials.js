@@ -11,6 +11,7 @@
 // out: pushes away from you. bounce: they bounce off the floor. splat: they stick to a wall for a moment.
 (function (root) {
   'use strict';
+  const Wiggles = typeof module !== 'undefined' ? require('./wiggles.js') : root.Wiggles;
 
   function build(K) {
     const { ONE, px, div, clamp, toward, IN, FIGHTERS, MAP } = K;
@@ -753,7 +754,11 @@
         },
       },
     };
-    return { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM };
+    // Mr. Wiggles has a file of his own.
+    const dog = Wiggles.build(Object.assign({ breakable: (type) => !!THINGS[type].clash }, K), { mid, mine, toward2, settle, inside, away });
+    Object.assign(SPECIALS, dog.SPECIALS); Object.assign(THINGS, dog.THINGS);
+    SLOTS.wiggles = dog.slots; SUPERS.wiggles = dog.super;
+    return { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend: dog.tend };
   }
 
   const api = { build };

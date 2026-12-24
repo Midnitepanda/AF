@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting, Icons, Skins } = root;
+  const { Puppet, Acting, Icons, Skins, WigglesArt } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -131,7 +131,8 @@
           case 'cocoon': wobble[e.player] = 14; ring(x, y - 12, 44, 8, 14, '#ffffff', 1, 3); burst(x, y - 12, 30, ['#ffffff', '#dfe6f4', by.light], { speed: 4 }); jolt(9); break;
           case 'mash': wobble[e.player] = 7; burst(x, y - 12, 5, ['#ffffff', '#dfe6f4'], { speed: 2.6, size: 3, life: 20, glow: 0 }); jolt(1.5); break;
           case 'free': ring(x, y - 12, 6, 46, 14, '#ffffff', 1, 3); burst(x, y - 12, 34, ['#ffffff', '#dfe6f4', '#cfd8e8'], { speed: 4.6, size: 4, life: 34, glow: 0 }); jolt(6); break;
-          case 'empty': if (who.kind === 'narendra') say(x, y - 34, 'Out of silk!', '#ffb0a8'); break;
+          case 'calm': dog.calm(x, y, look); break;
+          case 'empty': if (who.kind === 'wiggles') say(x, y - 40, 'Go fetch!', look.hot); if (who.kind === 'narendra') say(x, y - 34, 'Out of silk!', '#ffb0a8'); break;
           case 'crumble': burst(x, y, 22, e.thing === 'dung' ? dirt : e.thing === 'ice' ? ['#dffaff', '#8fe4ff', '#ffffff'] : [by.light, look.light, '#ffffff'], { speed: 3.2, glow: e.thing === 'dung' ? 0 : 1, size: 3 }); break;
           case 'knock': burst(x, y, 14, ['#ffe9a8', '#ffffff'], { dir: e.dir * 2 }); ring(x, y, 3, 24, 10, '#ffe9a8'); jolt(4); break;
           case 'pickup': burst(x, y, 8, dirt, { speed: 1.6, glow: 0 }); break;
@@ -160,6 +161,7 @@
     }
     function effect(e, x, y, look, s) {
       const me = s.players[e.player], feet = y + FIGHTERS[me.kind].h / 2;
+      if (me.kind === 'wiggles' && dog.effect(e, x, y, look, me)) return;
       switch (e.fx) {
         case 'smoke':
           burst(x, y, 26, ['#2a1846', '#4a2a78', '#7a32d0'], { speed: 2.6, glow: 0, size: 5, grav: -0.03, life: 30, drag: 0.88 });
@@ -219,7 +221,9 @@
       if (star) night = lookOf(s, s.players.indexOf(star)).night; else if (sky) night = lookOf(s, sky.maker).night;
       const owl = s.players.findIndex((p) => p.c_dark), pitch = s.phase < 3 && owl >= 0; // Evenfall's Pitch Black
       if (pitch && !star && !sky) night = lookOf(s, owl).night;
-      const want = sky ? 0.78 : star ? 0.7 : pitch ? 0.6 : ball ? 0.45 : 0;
+      const moon = s.things.find((o) => o.type === 'fullmoon');
+      if (moon && !star) night = lookOf(s, moon.maker).night;
+      const want = sky ? 0.78 : star ? 0.7 : moon ? 0.42 : pitch ? 0.6 : ball ? 0.45 : 0;
       dark += (want - dark) * 0.12;
       const tz = star ? 1.1 : 1, tx = star ? (s.players[0].x + s.players[1].x) / 2 / ONE : W / 2, ty = star ? star.y / ONE - 30 : H / 2;
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
@@ -242,6 +246,7 @@
       if (p.flying && s.frame % 3 === 0) burst(x - p.face * 8, y - 16, 2, ['#bff6dc', c.light], { speed: 1.8, angle: Math.PI / 2, spread: 1.2, life: 14, glow: 0 });
       if (p.energy >= ENERGY && s.frame % 5 === 0) bits.push({ x: x + rnd(-14, 14), y: y - rnd(0, 8), vx: 0, vy: -rnd(0.6, 1.4), life: 26, color: pick([c.hot, c.magic]), grav: 0, drag: 1, glow: 1, size: 2 });
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
+      if (p.kind === 'wiggles') { if (p.wolf && speed > 2 && s.frame % 3 === 0) ghost(dolls[i], x, y, '#5ab4ff', 12, 0.3); dog.follow(p, x, y, c, m, s); }
       if (!m) return;
       if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move), p.quick).start) strike(p, c); return; }
       if (p.hidden) return;
@@ -287,6 +292,7 @@
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = lookOf(s, o.maker);
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
+      if (dog.trail(o, x, y, c)) return;
       switch (o.type) {
         case 'boom': if (firstSeen(o, s)) explosion(o, c); break;
         case 'clone': {
@@ -391,6 +397,7 @@
       if (rides) v[at.up] += r * 2 - 2;
       lifts[i] = v[at.up];
       const solved = doll.draw(p.kind, v, p.face, front, skins[i]);
+      if (p.kind === 'wiggles') dog.under(p, x, y, c);
       if (p.hidden) return;
       if (p.trapped) { lifts[i] = 0; stuckInBall(p, i, s, doll); return; }
       // A thread holds her to the wall while she attacks from it.
@@ -465,6 +472,8 @@
     const hexagon = (x, y, r, a) => Array.from({ length: 6 }, (_, k) => [x + Math.cos(a + (k * TAU) / 6) * r, y + Math.sin(a + (k * TAU) / 6) * r]);
     const ngon = (x, y, r, n, a) => Array.from({ length: n }, (_, k) => [x + Math.cos(a + (k * TAU) / n) * r, y + Math.sin(a + (k * TAU) / n) * r]);
     const ball2 = (x, y, r, color) => poly(lit, ngon(x, y, r, 10, 0), color);
+    // Everything only Mr. Wiggles draws is in wiggles-art.js.
+    const dog = WigglesArt.create({ g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame });
     function strand(x0, y0, x1, y1, color, w) {
       lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); lit.moveTo(x0, y0);
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
@@ -472,6 +481,7 @@
     }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = lookOf(s, o.maker), left = o.life - o.age;
+      if (dog.thing(o, x, y, c, me, left)) return;
       switch (o.type) {
         case 'clone': {
           const { v, front } = clones[o.maker].pose(shadow(o, s), 1), doll = dolls[2], a = left < 90 && frame % 8 < 4 ? 0.35 : 0.9;
@@ -636,7 +646,7 @@
       for (const q of ghosts) { const k = q.life / q.max; g.globalAlpha = k * q.strength; put(g, q.pic, q.x, q.y); }
       g.globalAlpha = 1;
       lit.globalAlpha = g.globalAlpha = 1;
-      const spots = s.things.map((o) => (o.ride ? [o, at[o.maker][0] - s.players[o.maker].face * 9, at[o.maker][1] - FIGHTERS[s.players[o.maker].kind].h - 13] : [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE])), behind = { clone: 1, night: 1, web: 1, rune: 1, nest: 1, grove: 1, ice: 1 };
+      const spots = s.things.map((o) => (o.ride ? [o, at[o.maker][0] - s.players[o.maker].face * 9, at[o.maker][1] - FIGHTERS[s.players[o.maker].kind].h - 13] : [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE])), behind = { clone: 1, night: 1, fullmoon: 1, web: 1, rune: 1, nest: 1, grove: 1, ice: 1 };
       // Tripwire: the line between mines
       s.players.forEach((p, i) => {
         if (!p.c_wire) return;
@@ -721,8 +731,8 @@
       out.globalAlpha = 1; out.imageSmoothingEnabled = false;
       const n = 13, px = (cut.side ? canvas.width - 520 : 520) + dir * k * 120;
       const act = Acting.acts[cut.kind].specials[SUPERS[cut.kind]];
-      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2 }[cut.kind]][1], 1, act.front, cut.skin);
-      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18 }[cut.kind]); out.restore();
+      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2, wiggles: 2 }[cut.kind]][1], 1, act.front, cut.skin);
+      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18, wiggles: 22 }[cut.kind]); out.restore();
       text(cut.name, canvas.width / 2 + dir * 190 - dir * k * 60, y + 36, 120, c.hot);
     }
     function text(t, x, y, size, color, align) {

@@ -45,6 +45,13 @@
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
       dash: px(7.2), dashFrames: 8,
     },
+    wiggles: {
+      name: 'Mr. Wiggles', speed: 98, power: 104, reach: 4, health: 1130,
+      w: 22, h: 31, run: px(2.75), groundAccel: px(0.44), airAccel: px(0.26),
+      gravity: px(0.31), jump: px(6.8), airJump: px(6), airJumps: 1, maxFall: px(6.2),
+      rollSpeed: px(4.6), rollFrames: 22, rollSafe: 13, rollRest: 10, glide: 0,
+      dash: px(6.8), dashFrames: 9,
+    },
   };
 
   // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
@@ -66,6 +73,7 @@
     evenfall: { name: 'Night swoop', rise: px(3), fast: 1 },
     defeater: { name: 'Horn charge', armor: 1 },
     narendra: { name: 'Leg lance', reach: 14 },
+    wiggles: { name: 'Shield charge', fast: 1 },
   };
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
@@ -155,6 +163,7 @@
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
+      bare: 0, caught: 0, wolf: 0, tame: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -212,6 +221,7 @@
     for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0; p.flying = 0;
+    if (p.kind === 'wiggles' && tend(s, i)) say('calm');
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
     if (hit & (IN.LEFT | IN.RIGHT)) {
       const way = hit & IN.RIGHT ? 1 : -1;
@@ -368,8 +378,8 @@
     }
   }
   const part = (v, percent) => div(v * percent, 100);
-  // A chilled fighter is slower.
-  const slowed = (p, v) => (p.chill ? part(v, SLOW) : v);
+  // A chilled fighter is slower. Mr. Wiggles is faster without his shield, and faster still as a wolf.
+  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : v, p.chill ? SLOW : 100);
 
   function startDash(s, i, f, say) {
     const p = s.players[i];
@@ -825,7 +835,7 @@
     if (doing && within(doing.absorb, q.time)) { q.stored += m.damage; say('absorb'); return 'absorb'; }
 
     const guarding = q.block && !m.grabs && (m.any || q.face === -face);
-    if (guarding && m.breaks) { q.guard = charged || m.quiet ? 0 : q.guard - 1; q.guardWait = GUARD_WAIT; }
+    if (guarding && m.breaks) { q.guard = charged || m.quiet ? 0 : q.guard - (q.bare || q.wolf ? 2 : 1); q.guardWait = GUARD_WAIT; }
     const broke = guarding && q.guard <= 0;
     if (guarding && !broke) {
       q.lag = m.breaks ? 13 : 9;
@@ -1090,7 +1100,7 @@
   }
 
   const floorBetween = (x, from, to) => to >= from && platformAt(x, 0, from, to);
-  const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM } = Specials.build({
+  const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     leftAt: (y) => (y < 113 ? 0 : wallAt(MAP.leftWall, y)), rightAt: (y) => wallAt(MAP.rightWall, y),
     wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,

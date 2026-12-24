@@ -10,7 +10,7 @@
   'use strict';
   const node = typeof module !== 'undefined';
   const Puppet = node ? require('./puppet.js') : root.Puppet, Sim = node ? require('./sim.js') : root.Sim;
-  const Poses = node ? Object.assign({}, require('./poses-victor.js'), require('./poses-evenfall.js'), require('./poses-defeater.js'), require('./poses-narendra.js')) : root.Poses;
+  const Poses = node ? Object.assign({}, require('./poses-victor.js'), require('./poses-evenfall.js'), require('./poses-defeater.js'), require('./poses-narendra.js'), require('./poses-wiggles.js')) : root.Poses;
   const { ONE, IN, AIM, FIGHTERS, MOVES, moveOf, timing } = Sim;
 
   const EASE = { out: (u) => 1 - (1 - u) * (1 - u), in: (u) => u * u * u, both: (u) => u * u * (3 - 2 * u), line: (u) => u, hold: (u) => (u < 1 ? 0 : 1) };
@@ -23,7 +23,7 @@
     const rest = make(set.idle.keys[0]), out = (acts[kind] = { rest });
     const keys = (list) => list.map(([at, pose, ease]) => [at, pose === 'rest' ? rest : make(pose), EASE[ease || 'out'], ease]);
     for (const [name, a] of Object.entries(set)) {
-      if (name === 'base' || name === 'moves' || name === 'specials') continue;
+      if (name === 'base' || name === 'moves' || name === 'specials' || name === 'always' || name === 'swapTip') continue;
       if (a.keys) out[name] = { len: a.len, once: a.once, spin: a.spin, front: a.front, live: a.live, loop: a.keys.length > 1, keys: a.keys.map(make) };
       else out[name] = { keys: [make(a)] };
     }
@@ -120,6 +120,7 @@
     // Loose cloth, and the feet of a walking spider.
     function loosen(v, p) {
       const rig = Puppet.rigs[p.kind], run = Math.abs(p.vx) / ONE;
+      if (Poses[p.kind].always) Poses[p.kind].always(v, rig.slot, p, clock, name);
       for (const [bone, much] of Object.entries(rig.cloth)) v[rig.slot[bone]] += much * (clamp(lift * 9, -50, 70) + clamp(wind * 4, -30, 30) + Math.sin(clock * (0.09 + run * 0.12) + much * 9) * (4 + run * 3));
       const plant = v[rig.slot.plant];
       if (feet && plant > 0) feet.forEach((f, i) => { const s = rig.slot['L' + i], home = rig.legs[i].foot[0]; v[s] += (clamp((f.x - p.x / ONE) * p.face / rig.unit - home, -34, 34) - v[s]) * plant; v[s + 1] += (-f.up / rig.unit - v[s + 1]) * plant; });
@@ -172,8 +173,8 @@
           if (k === 6) last = v;
           if (!a || !a.trail || u < a.cut[0] || u > a.cut[1]) continue;
           const solved = Puppet.solve(kind, v, p.face), long = Math.round((a.long || 9) * 0.75);
-          for (const tip of a.trail) {
-            const q = Puppet.tip(kind, solved, tip);
+          for (const end of a.trail) {
+            const tip = Poses[kind].swapTip ? Poses[kind].swapTip(p, end) : end, q = Puppet.tip(kind, solved, tip);
             if (!q) continue;
             const x = (p.x - p.vx * (1 - k / 6)) / ONE, y = (p.y - p.vy * (1 - k / 6)) / ONE;
             const floor = p.ground ? y + 1 : 1e9; // on the ground, trails stay above it

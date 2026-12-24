@@ -60,6 +60,14 @@
       'a small ballista that shoots by itself. 2 silk',
       'a beam across the whole field that pins them to the wall',
     ],
+    wiggles: [
+      'throw your shield; hold up or down to aim. Tap again and it flies back, bringing them along. Hold instead and you leap to it, sword first. As a wolf: a pounce',
+      'sprint on all fours. Press the other way to skid around, up to 2 times, or jump to leap off into a bite. In the air: the bite',
+      'spin upward behind your sword. Do it near your shield to kick off it: you go up, it goes down on them',
+      'dig under and steer with left and right. Press special to burst out. In the air: dive nose first into the floor',
+      'a howl that pushes them away and breaks shots and traps. Your shield rings along with it, wherever it is',
+      'the full moon turns you into a wolf for 6 seconds: faster, stronger, and your specials come back twice as fast',
+    ],
   };
   // The settings before a match: [name, what it's called, [value, label] for each choice].
   const SETTINGS = [

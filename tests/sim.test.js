@@ -331,6 +331,7 @@ test('a wild cancel stops any move for one part of energy, and a super needs all
   for (const kind of Object.keys(FIGHTERS)) {
     assert.strictEqual(special(kind, { gap: 60, one: press([0, both]), me: { energy: 299 } }).of('super').length, 0);
     const sup = special(kind, { gap: 60, frames: 230, one: press([0, both]), me: { energy: 300 } });
+    if (kind === 'wiggles') { assert.ok(sup.s.players[0].wolf > 0, 'the full moon turns him into a wolf'); continue; } // his super is what he does next
     assert.ok(sup.of('hit').concat(sup.of('break')).reduce((n, e) => n + e.damage, 0) > 180, `${kind} super hurts`);
   }
 });
@@ -357,7 +358,7 @@ test('no fight gets stuck, and nobody is held in a combo for long', () => {
 });
 
 test('each special rests after use, a second press for its follow-up does not', () => {
-  const follows = { clone: 'swap', cut: 'cut', kunai: 'snap', ball: 'scoop', lift: 'drill' };
+  const follows = { fetch: 'recall', clone: 'swap', cut: 'cut', kunai: 'snap', ball: 'scoop', lift: 'drill' };
   for (const kind of Object.keys(FIGHTERS)) {
     [S, fwd, up, down, block].forEach((bits, slot) => {
       let again = 0;
