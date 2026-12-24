@@ -48,7 +48,14 @@
     'bogwick bogwick': [['Are you my reflection?', 'Then why am I better looking?']],
     'tribbles tribbles': [['Zzz...', 'Zzz...']],
   };
-  const VOICE = { victor: ['growl', 0.5, 1.15], evenfall: ['feathers', 0.8, 0.9], defeater: ['growl', 0.7, 0.72], narendra: ['web', 0.7, 0.9], wiggles: ['growl', 0.6, 1.35], bogwick: ['croak', 0.8, 1], tribbles: ['meow', 0.7, 0.95] };
+  // Bosses always start.
+  const BOSS_LINES = {
+    wiggles: ['The moon called. I answered. I always answer.', "That's not your voice, Wiggles. Hold on."],
+    bogwick: ['Everything sinks. You will too.', "I've come to pull you out."],
+    tribbles: ['Zzz... the dream has teeth now...', 'Wake up, little cat.'],
+    hollow: ['I wrote the Law. I may break it.', 'Then I will hold you to it.'],
+  };
+  const VOICE = { wigglesBoss: ['growl', 1, 0.7], bogwickBoss: ['croak', 1, 0.6], tribblesBoss: ['meow', 1, 0.55], hollow: ['night', 1, 0.8], victor: ['growl', 0.5, 1.15], evenfall: ['feathers', 0.8, 0.9], defeater: ['growl', 0.7, 0.72], narendra: ['web', 0.7, 0.9], wiggles: ['growl', 0.6, 1.35], bogwick: ['croak', 0.8, 1], tribbles: ['meow', 0.7, 0.95] };
   const TITLE = { victor: 'Cut from the shadows', evenfall: 'Lights out', defeater: 'Rolled flat', narendra: 'Gift wrapped', wiggles: 'Buried like a bone', bogwick: 'Swallowed whole', tribbles: 'Off the shelf' };
   const special = (id) => MOVES.findIndex((m) => m && m.id === id && m.special);
   const act = (p, id, time, stage = 0) => { p.move = special(id); p.time = Math.max(1, Math.round(time)); p.stage = stage; };
@@ -284,6 +291,7 @@
     }
     // Who starts, and with which words
     function meet(s) {
+      if (s.boss) { order = [1, 0]; words = BOSS_LINES[s.boss.id]; return; }
       const [a, b] = s.players.map((p) => p.kind), first = LINES[`${a} ${b}`], list = first || LINES[`${b} ${a}`] || [['...', '...']];
       order = first || !LINES[`${b} ${a}`] ? [0, 1] : [1, 0];
       words = list[(s.seed >> 9) % list.length];

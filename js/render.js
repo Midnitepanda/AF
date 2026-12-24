@@ -870,7 +870,7 @@
           slab(px, ey - 2, ew, 36, INK, 20 * way); slab(px + 8, ey + 6, ew - 16, 20, EMPTY, 11 * way);
           slab(i ? px + ew - 8 - w : px + 8, ey + 6, w, 20, full ? (frame % 20 < 10 ? '#ffffff' : c.hot) : fill >= 1 ? c.light : c.base, 11 * way);
         }
-        rests[i].forEach((r, k) => rest(i ? canvas.width - 40 - 656 - 54 - k * 62 : 40 + 656 + k * 62, ey - 11, k, p['cool' + k] / r.full, r.flash, denied[i] && denied[i].slot === k ? denied[i].life : 0, c));
+        if (!s.boss || !i) rests[i].forEach((r, k) => rest(i ? canvas.width - 40 - 656 - 54 - k * 62 : 40 + 656 + k * 62, ey - 11, k, p['cool' + k] / r.full, r.flash, denied[i] && denied[i].slot === k ? denied[i].life : 0, c));
         if (full) text('Super ready', i ? canvas.width - 40 : 40, ey - 14, 36, c.hot, side);
         if (combo[i]) { text(combo[i].n + ' hits', edge, 290, 84 + combo[i].pop * 6, c.hot, side); }
         if (said[i]) { out.globalAlpha = Math.min(1, said[i].life / 14); text(said[i].name, edge, 346, 40, '#ffffff', side); out.globalAlpha = 1; }
