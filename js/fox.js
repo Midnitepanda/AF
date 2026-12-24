@@ -51,13 +51,13 @@
         },
       },
       charge: {
-        name: 'Oni charge', total: 44, armor: [2, 28],
+        name: 'Oni charge', total: 44, cool: 240, armor: [2, 28],
         hits: [{ at: [10, 27], box: [-10, 34, -4, 42], damage: 88, stun: 42, push: [6.6, 3.6], splat: 1, breaks: 1 }],
         run(c) { const { p, t } = c; if (t === 9) c.fx('stamp'); if (t < 9) p.vx = -p.face * px(0.8); else if (t < 28) p.vx = p.face * px(6.2); },
       },
       // Straight through them. They feel it later
       drift: {
-        name: 'Ghost walk', total: 30, safe: [2, 20],
+        name: 'Ghost walk', total: 30, cool: 220, safe: [2, 20],
         run(c) {
           const { p, t, foe } = c;
           c.hang(); p.vy = 0;
@@ -72,12 +72,12 @@
         run(c) { const { p, t } = c; if (t === 4) { lift(p, 7.4); c.fx('fan'); } if (t > 4) p.vx = toward(p.vx, c.dir * px(2.6), px(0.3)); if (t > 28) c.end(); },
       },
       uproot: {
-        name: 'Oni uproot', total: 46, rises: 1, armor: [2, 14],
+        name: 'Oni uproot', total: 46, cool: 260, rises: 1, armor: [2, 14],
         hits: [{ at: [11, 17], box: [-12, 42, -2, 76], damage: 98, stun: 46, push: [0.6, 8.2], breaks: 1 }],
         run(c) { const { p, t } = c; if (t === 11) { c.fx('stamp'); lift(p, 4.2); } if (t < 11) p.vx = 0; },
       },
       waft: {
-        name: 'Ghost rise', total: 40, rises: 1, safe: [3, 24],
+        name: 'Ghost rise', total: 40, cool: 240, rises: 1, safe: [3, 24],
         hits: [{ at: [25, 30], box: [-30, 30, -14, 44], damage: 52, stun: 36, push: [1.6, 5], out: 1 }],
         run(c) {
           const { p, t } = c;
@@ -93,7 +93,7 @@
         run(c) { const { p, t } = c; c.hover(); if (t !== 9) return; const n = p.c_kindling ? 5 : 3; for (let k = 0; k < n; k++) c.spawn('flame', p.x, mid(p), { slot: k, size: n }); c.fx('lit'); },
       },
       stomper: {
-        name: 'Oni stomp', total: 42, armor: [2, 16],
+        name: 'Oni stomp', total: 42, cool: 280, armor: [2, 16],
         run(c) {
           const { p, t } = c;
           if (!p.ground && t < 16) { c.hang(); p.vy = t < 6 ? 0 : px(10); p.vx = 0; if (t === 15) p.time = 14; return; }
@@ -103,7 +103,7 @@
         },
       },
       sink: {
-        name: 'Behind you', total: 46, safe: [6, 26],
+        name: 'Behind you', total: 46, cool: 280, safe: [6, 26],
         hits: [{ at: [28, 33], box: [-12, 36, -4, 46], damage: 60, stun: 38, push: [1, 6], breaks: 1 }],
         run(c) {
           const { p, t, foe } = c;

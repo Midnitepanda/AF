@@ -130,7 +130,7 @@
     // Two iron fans: quick, wide, never far. The masks do the rest
     fox: {
       light1: { start: 3, damage: 24 }, light2: { start: 4, damage: 24 },
-      light3: { damage: 42, both: 1, out: 1, box: [0, 24, 0, 4] },
+      light3: { damage: 42, both: 1, out: 1, box: [0, 26, 0, 4] },
       side: { damage: 38, start: 7, step: 3.6 },
       down: { box: [0, 26, -2, 0], both: 1, out: 1 },
       heavy: { box: [-8, 36, 0, 20] },

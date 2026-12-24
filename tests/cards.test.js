@@ -127,10 +127,10 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [5, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 68 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
+test('every card is complete, and 82 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 12, 28, 21]);
+  assert.deepStrictEqual(tiers, [7, 12, 36, 27]);
   for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
@@ -368,6 +368,37 @@ test('Tribbles: Stray Cats, Moving Day and Wide Awake', () => {
   assert.deepStrictEqual([most([], 'spring', boxes), most(['moving'], 'spring', boxes)], [0, 2]);
   const rest = (health) => duel(['tribbles', 'victor'], { frames: 60, gap: 200, cards: [['awake'], []], one: press([0, IN.JUMP | SPECIAL]), at: (s, p) => { s.practice = 0; s.phase = 1; p.health = health; } }).p.cool2;
   assert.ok(rest(1000) - rest(200) > 40);
+});
+test('Saffron: masks change the specials, and all seven cards', () => {
+  const fox = (cards, o) => duel(['fox', 'victor'], Object.assign({ gap: 60, frames: 90, cards: [cards, []] }, o)), S = SPECIAL, names = (r) => r.events.filter((e) => e.type === 'fx' && e.player === 0).map((e) => e.fx);
+  const wear = (mask) => (s, p) => { p.mask = mask; }, most = (cards, type, o) => { let n = 0; fox(cards, Object.assign({ each: (i, s) => { n = Math.max(n, s.things.filter((q) => q.type === type).length); } }, o)); return n; };
+  assert.deepStrictEqual([0, 1, 2].map((m) => { const r = fox([], { frames: 12, one: press([0, RIGHT | S]), at: wear(m) }); return Sim.MOVES[r.p.move].id; }), ['dance', 'charge', 'drift']);
+  for (const m of [0, 1, 2]) for (const [bits, slot] of [[RIGHT, 1], [JUMP, 2], [DOWN, 3]]) assert.ok(fox([], { frames: 3, one: press([0, bits | S]), at: wear(m) }).p['cool' + slot] > 100, `mask ${m} slot ${slot} rests`);
+  assert.ok(names(fox([], { frames: 120, gap: 30, one: press([0, LIGHT]), at: wear(2) })).includes('chilled') || most([], 'haunt', { gap: 30, one: press([0, LIGHT]), at: wear(2) }) === 1, 'a ghost hit lands again');
+  const steps = fox([], { frames: 110, gap: 300, one: (i) => (i % 6 === 0 ? RIGHT | S : 0) }); assert.strictEqual(names(steps).filter((n) => n === 'dash').length, 3, 'three steps and no more');
+  assert.deepStrictEqual([most([], 'flame', { one: press([0, DOWN | S]) }), most(['kindling'], 'flame', { one: press([0, DOWN | S]) })], [3, 5]);
+  assert.deepStrictEqual([most([], 'mask', { gap: 200, one: press([0, S]) }), most(['sleight'], 'mask', { gap: 200, one: press([0, S]) })], [1, 2]);
+  const oni = { gap: 34, one: press([0, LIGHT]), at: wear(1) }; assert.deepStrictEqual([most([], 'haunt', oni), most(['twofaced'], 'haunt', oni)], [0, 1]);
+  const heavy = { gap: 34, one: press([0, HEAVY]) }; assert.deepStrictEqual([most([], 'flame', heavy), most(['ninetails'], 'flame', heavy)], [0, 1]);
+  const rob = (cards) => { const r = fox(cards, { frames: 40, gap: 30, one: press([0, BLOCK | S]), at: (s, p, q) => { s.practice = 0; s.phase = 1; p.health = 500; p.energy = 0; q.energy = 200; } }); assert.ok(names(r).includes('stole')); return [r.p.health, r.p.energy >= 100]; };
+  assert.deepStrictEqual([rob([]), rob(['pockets'])], [[500, true], [550, true]]);
+  const change = (cards) => fox(cards, { frames: 2, gap: 200, one: press([0, S]) }).p.cool0; assert.ok(change(['quickchange']) < change([]));
+  const again = (cards) => fox(cards, { frames: 40, gap: 60, one: press([0, S]), at: (s, p) => { s.practice = 0; s.phase = 1; p.cool3 = 200; } }).p.cool3; assert.ok(again([]) > 100); assert.strictEqual(again(['encore']), 0);
+});
+test('Omen: letters, appointments, the bill for Postpone, and all seven cards', () => {
+  const crow = (cards, o) => duel(['crow', 'victor'], Object.assign({ gap: 60, frames: 160, cards: [cards, []] }, o)), S = SPECIAL, names = (r) => r.events.filter((e) => e.type === 'fx' && e.player === 0), when = (r, fx) => (names(r).find((e) => e.fx === fx) || { i: -1 }).i;
+  const most = (cards, type, o) => { let n = 0; crow(cards, Object.assign({ each: (i, s) => { n = Math.max(n, s.things.filter((q) => q.type === type).length); } }, o)); return n; };
+  const plain = crow([], { one: press([0, S]) }), fast = crow(['express'], { one: press([0, S]) });
+  assert.ok(when(plain, 'opened') > 100 && when(fast, 'opened') > 0 && when(fast, 'opened') < when(plain, 'opened') - 30);
+  const early = crow([], { one: press([0, S], [50, S]) }); assert.ok(when(early, 'opened') > 0 && when(early, 'opened') < 70, 'read it now');
+  const inside = (cards) => names(crow(cards, { frames: 400, one: press([0, S]) })).filter((e) => e.fx === 'opened').length; assert.ok(inside(['chainmail']) > inside([]));
+  const book = { gap: 200, one: press([0, DOWN | S]) }; assert.deepStrictEqual([most([], 'date', book), most(['booked'], 'date', book)], [1, 2]);
+  const murder = { gap: 200, one: press([0, RIGHT | S]) }; assert.deepStrictEqual([most([], 'bird', murder), most(['straggler'], 'bird', murder)], [0, 1]);
+  const heavy = { gap: 34, one: press([0, HEAVY]) }; assert.deepStrictEqual([most([], 'bird', heavy), most(['flock'], 'bird', heavy)], [0, 1]);
+  const owe = (cards, hit) => crow(cards, { frames: 330, gap: 34, one: press([0, BLOCK | S], ...(hit ? [[60, LIGHT], [90, LIGHT]] : [])), two: press([4, HEAVY]), at: (s) => { s.practice = 0; s.phase = 1; } });
+  const kept = owe([], false), lost = owe(['forgiven'], false), paid = owe([], true), more = owe(['interest'], true);
+  assert.ok(when(kept, 'owed') > 0); assert.ok(kept.p.health < kept.p.maxHealth, 'the bill came'); assert.strictEqual(lost.p.health, lost.p.maxHealth);
+  assert.ok(when(paid, 'paid') > 0); assert.strictEqual(paid.p.health, paid.p.maxHealth); assert.ok(more.q.health < paid.q.health);
 });
 test('fights with every card stay exact, in whole numbers, inside the arena, and never get stuck', () => {
   const play = (kinds, seed) => {
