@@ -9,7 +9,7 @@
   // id, and what the bottom bar says about it
   const HINTS = {
     local: 'Fight a friend on this computer, or practice alone.',
-    online: 'Fight a friend on another computer. Open a room and send them the link.',
+    online: 'Fight friends on other computers. With three or more, play a tournament.',
     options: 'Change your keys, controllers, light and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',
@@ -68,7 +68,7 @@
       first() { choose(seen()[0]); },
       again() { choose(now); },
       move(d) { const s = seen(); choose(s[(s.indexOf(now) + d + s.length) % s.length], true); },
-      press() { now.click(); },
+      press() { if (now.hidden) choose(seen()[0]); else now.click(); },
     };
   }
 

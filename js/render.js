@@ -34,7 +34,7 @@
     let where = [[0, 0], [0, 0]], shades = new Map(), booms = []; // where the fighters are drawn, the ghosts that repeat their attacks, and the latest explosions
     let you = -1; // online: which fighter is yours
     let skins = [0, 0], names = ['', '']; // what each player wears, and calls themselves
-    const show = { shake: 1, light: 1, boxes: 0 }; // from the options and dev mode
+    const show = { shake: 1, light: 1, boxes: 0, bars: 1 }; // from the options and dev mode. bars: 0 while the pause menu covers them
     const lookOf = (s, i) => Skins.look(s.players[i].kind, skins[i]);
     let bits, ghosts, words, sparks, rings, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, rests, denied, wobble, actors, clones, frame = 0;
     function clear() {
@@ -706,7 +706,7 @@
       for (const w of words) text(w.text, w.x * Z, w.y * Z, w.size, w.color);
       out.setTransform(1, 0, 0, 1, 0, 0);
       if (cut) banner();
-      if (!s.paused) hud(s); // the pause menu covers it
+      if (show.bars) hud(s);
     }
     // Dev mode: bodies in blue, attacks in red, everything else that can hurt in orange.
     function boxes(s) {

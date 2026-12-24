@@ -4,14 +4,14 @@
   'use strict';
   const { IN } = root.Sim, $ = (id) => document.getElementById(id);
   const HINTS = {
-    on: 'Go back to the fight.', wait: 'Your friend paused, so your friend goes on. You can look around until then.',
+    on: 'Go back to the fight.', wait: 'Whoever paused goes on. You can look around until then.',
     practice: 'Fighters, skins, what the dummy does, and cards to try. YES to change them.',
     moves: 'Left and right change the page. YES, then up and down to scroll.', cards: 'What both of you have, and every card there is. YES, then up and down to scroll.', options: 'Keys, controllers, screen shake, light and full screen. YES to change them.',
-    again: 'Start over from the beginning.', out: 'Leave this fight.',
+    again: 'Start over from the beginning.', out: 'Leave this fight and go back to the main menu.', back: 'Stop watching and go back to the room.',
     reading: 'Up and down scroll. NO goes back.', choosing: 'YES presses a button. NO goes back.',
   };
 
-  // game: go(name) for the buttons that do something, page(name) just before a page is shown, answers() for the names of the keys for yes and no, and the cursor from js/pad.js.
+  // game: go(name) for the buttons that do something, page(name) just before a page is shown, answers() for the names of the keys for yes and no, watching() for a fight between two others, and the cursor from js/pad.js.
   // Pages with buttons get the cursor, the others scroll.
   function create(game) {
     let open = false, boss = true, reading = false; // reading: the keys are for the page, not for the list next to it
@@ -32,7 +32,8 @@
       hint();
     }
     function hint() {
-      const [yes, no] = game.answers(), text = reading ? HINTS[choosing() ? 'choosing' : 'reading'] : list.now.dataset.do === 'on' && !boss ? HINTS.wait : HINTS[list.now.dataset.do];
+      const name = list.now.dataset.do;
+      const [yes, no] = game.answers(), text = reading ? HINTS[choosing() ? 'choosing' : 'reading'] : HINTS[name === 'on' && !boss ? 'wait' : name === 'out' && game.watching() ? 'back' : name];
       $('pauseHint').textContent = text.replace('YES', yes).replace('NO', no);
     }
     function tab(n) {

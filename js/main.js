@@ -78,8 +78,8 @@
   const pads = Pad.create(), cursor = Pad.cursor(), padHeld = [0, 0], padTapped = [0, 0]; // what the controllers of both players hold, and what they just pressed
   let seat = [-1, -1], chose = false; // the controller of each player in a fight on one computer, by the browser's number. chose: someone chose it by hand
   let state, prev, view, mode = 'alone', dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one keyboard), dev or online
-  let fight = null, online = null, worn = null, stuck = 0; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent
-  const $ = (id) => document.getElementById(id), practice = () => mode !== 'two';
+  let fight = null, online = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
+  const $ = (id) => document.getElementById(id), practice = () => mode !== 'two', watching = () => !!fight && fight.me < 0;
 
   function reset() {
     if (fight) return;
@@ -173,12 +173,12 @@
     if (name) { playing = false; held.clear(); }
   }
   function labels() {
-    const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? fight.me : 0;
+    const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? Math.max(0, fight.me) : 0, name = (i) => worn[1][i] || `Player ${i + 1}`;
     $('toPractice').hidden = !alone; $('reset').hidden = far;
-    $('back').firstChild.data = far ? 'Leave match' : 'Main menu';
+    $('back').firstChild.data = watching() ? 'Stop watching' : far ? 'Leave match' : 'Main menu';
     $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
-    $('who1').textContent = `${far ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
-    $('who2').textContent = `${far ? 'Your friend' : alone ? 'Dummy' : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
+    $('who1').textContent = `${watching() ? name(0) : far ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
+    $('who2').textContent = `${far ? name(1 - mine) : alone ? 'Dummy' : 'Player 2'}: ${FIGHTERS[both[1 - mine]].name}`;
     devPanel(mode === 'dev');
   }
   // The dev menu sits next to the arena. While it's hidden, the arena has the whole window.
@@ -203,14 +203,19 @@
 
   // ---- Pausing. The fight itself knows who paused (js/sim.js), and this shows the menu for it. ----
   let stopped = 0, pausedAt = 0, leftAt = -1000; // leftAt: when the browser left full screen by itself
-  function pressPause(i = 0) { clicks[i] |= Sim.PAUSE; pausedAt = performance.now(); if (!fight) state.pausing[i] = 0; }
+  function pressPause(i = 0) {
+    if (watching()) { peek = !peek && !state.paused; return; }
+    clicks[i] |= Sim.PAUSE; pausedAt = performance.now(); if (!fight) state.pausing[i] = 0;
+  }
   function pauses() {
-    const who = playing ? state.paused : 0;
+    if (state.paused) peek = false;
+    const who = !playing ? 0 : peek ? 3 : state.paused; // 3: only you, while the fight goes on
+    if (view) view.show.bars = who ? 0 : 1;
     if (who === stopped) return;
     stopped = who; held.clear();
     if (!who) { pause.hide(); if (playing) battle(true); return; }
-    const mine = !fight || who - 1 === fight.me;
-    pause.show(fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
+    const mine = !fight || peek || who - 1 === fight.me;
+    pause.show(peek ? 'The fight goes on' : fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
   }
   // ---- Controllers ----
   // Which player a controller belongs to, or -1. Alone or online, every controller is yours.
@@ -250,7 +255,7 @@
     signs();
   }
   function signs() {
-    if (fight) { const me = fight.me; about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
+    if (fight) { const me = Math.max(0, fight.me); about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
     for (const i of [0, 1]) keyText(i);
     apply(); shown = ''; if (pause.open) pause.hint();
   }
@@ -261,7 +266,7 @@
       const i = playerOf(p), fresh = [...p.fresh];
       if (fresh.length && i >= 0) using(i, p.kind);
       if (options.asking) { const b = fresh[0]; if (b !== undefined) options.press(b); pads.hush(p); continue; }
-      if (menu.where || !playing || state.paused) { steer(p, i); pads.hush(p); continue; }
+      if (menu.where || !playing || state.paused || peek) { steer(p, i); pads.hush(p); continue; }
       if (i < 0) continue;
       if (fresh.some((b) => options.buttons[b] === Sim.PAUSE)) { pads.hush(p); pressPause(i); continue; }
       const only = (list) => pads.bits(p, options.buttons, list) & ~Sim.PAUSE;
@@ -284,13 +289,13 @@
         if (what === 'start') pressPause(fight || practice() ? 0 : i); else if (what === 'no') pause.back(); else if (bits[what]) pause.key(bits[what]);
       } else continue;
       if (menu.where && menu.where !== 'home') cursor.open($('home'));
-      if (menu.where || !playing || !state.paused) break; // that opened something else
+      if (menu.where || !playing || !(state.paused || peek)) break; // that opened something else
     }
   }
   // The cards both of you have now, for the pause menu
   function holding() {
     $('mine').replaceChildren(...[0, 1].map((n) => {
-      const i = fight && fight.me ? 1 - n : n, box = make('div'), dl = make('dl', undefined, 'list');
+      const i = fight && fight.me === 1 ? 1 - n : n, box = make('div'), dl = make('dl', undefined, 'list');
       dl.append(...state.cards[i].map(([id, count, k]) => cardRow(CARDS[id], count, k)));
       box.append(make('h3', `Cards of ${FIGHTERS[state.players[i].kind].name}`), state.cards[i].length ? dl : make('p', 'None yet.'));
       return box;
@@ -326,10 +331,10 @@
   // ---- Playing online (js/online.js has the rooms, js/rollback.js keeps both fights the same) ----
   function begin(match, both, looks, names) {
     fight = match; stuck = 0; mode = 'online'; playing = true; shown = '';
-    held.clear(); tapped.clear(); clicks.fill(0);
+    held.clear(); tapped.clear(); clicks.fill(0); peek = false;
     screen(''); $('over').hidden = $('wait').hidden = true;
     worn = [looks, names];
-    about(both[fight.me], both[1 - fight.me]);
+    const mine = Math.max(0, fight.me); about(both[mine], both[1 - mine]);
     if (view) { view.clear(); view.you = fight.me; view.wear(looks, names); }
     [prev, state] = fight.pictures;
     labels(); battle(true);
@@ -340,7 +345,7 @@
     $('how1').hidden = $('who2').hidden = !theirs;
   }
   function stop() { // back to the room
-    fight = null; playing = false; shown = ''; mode = 'two';
+    fight = null; playing = peek = false; shown = ''; mode = 'two';
     if (view) view.you = -1;
     $('cards').hidden = $('wait').hidden = $('over').hidden = true;
     reset(); screen('online');
@@ -358,7 +363,7 @@
     if (fight.sure.phase !== 3) return;
     state = prev = fight.sure;
     over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
-    online.over();
+    online.over(); ending.first(); // which buttons there are depends on the room
   }
   // After a match: who already wants another one?
   function waiting(mine, theirs) {
@@ -394,7 +399,7 @@
       skip.type = 'button'; skip.hidden = !!asking;
       if (far) skip.disabled = true; else skip.addEventListener('click', () => { clicks[keys] = 1 << (Sim.PICK_BIT + list.length); });
       const [back, on, light, heavy] = ['left', 'right', 'light', 'heavy'].map((id) => keyOf(keys, id)), take = hands[keys] ? Pad.answers(hands[keys])[0] : `${light} or ${heavy}`;
-      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? 'Your friend is choosing.' : `${back} ${on} to look, ${take} to take`));
+      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, skip, make('p', far ? `${worn[1][i] || 'Your friend'} is choosing.` : `${back} ${on} to look, ${take} to take`));
     });
   }
 
@@ -452,7 +457,7 @@
     e.preventDefault(); held.add(e.code); if (!e.repeat) tapped.add(e.code);
   });
   // The browser left full screen, with Esc for example: that pauses too.
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && playing && !state.paused && performance.now() - pausedAt > 400) { pressPause(); leftAt = pausedAt; } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && playing && !state.paused && !peek && performance.now() - pausedAt > 400) { pressPause(); leftAt = pausedAt; } });
   addEventListener('keyup', (e) => held.delete(e.code));
   addEventListener('blur', () => { held.clear(); pads.list.forEach(pads.hush); });
 
@@ -469,7 +474,8 @@
   const pause = Pause.create({
     cursor,
     answers() { const i = mode === 'two' && state.paused ? state.paused - 1 : 0; return hands[i] ? Pad.answers(hands[i]) : [keyOf(i, 'light'), keyOf(i, 'heavy')]; },
-    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else home(); },
+    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else if (watching()) $('watchStop').click(); else home(); },
+    watching,
     page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
   });
   function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }

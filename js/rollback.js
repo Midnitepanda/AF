@@ -138,18 +138,61 @@
       while (frame < to) fresh(play(), []);
     }
 
+    // For people who watch: every key pressed from step f on that can't change any more, as [how many steps, player 1's keys, player 2's keys].
+    function keysFrom(f) {
+      const runs = [], end = settled();
+      for (; f < end; f++) {
+        const a = mine[f] | 0, b = theirs[f] | 0, [one, two] = me ? [b, a] : [a, b], run = runs[runs.length - 1];
+        if (run && run[1] === one && run[2] === two) run[0]++; else runs.push([1, one, two]);
+      }
+      return { f: end, runs };
+    }
+
     const drawn = (s) => (slip.every((q) => !q[0] && !q[1]) ? s : { ...s, players: s.players.map((p, i) => ({ ...p, x: p.x + slip[i][0], y: p.y + slip[i][1] })) });
     return {
-      id, me, tick, packet, receive, pace, rescue, load,
+      id, me, tick, packet, receive, pace, rescue, load, keysFrom,
       get now() { return now; }, get frame() { return frame; },
       get sure() { return at(settled()) || now; }, // the fight as far as both players agree on it
       get split() { return split; },
       get pictures() { return [drawn(before.round === now.round ? before : now), drawn(now)]; }, // the last step and this one, to draw
     };
   }
+  // Watching a fight between two others. It has the same shape as a fight you play in, but only plays keys that are certain, a moment later.
+  function watch({ id, state, step }) {
+    const LATE = 24; // how many steps to stay behind, so it never has to stop
+    let now = state, before = copy(state), frame = 0, started = false;
+    const runs = [];
+    let left = 0;
+    function one() {
+      const run = runs[0];
+      frame++; left--;
+      if (!--run[0]) runs.shift();
+      return step(now, [run[1], run[2]]);
+    }
+    return {
+      id, me: -1,
+      add(more) {
+        if (!Array.isArray(more)) return;
+        for (const r of more) if (Array.isArray(r) && r.length === 3 && r.every((n) => Number.isInteger(n) && n >= 0) && r[0] && r[0] < 1e6) { runs.push([r[0], r[1] & KEYS, r[2] & KEYS]); left += r[0]; }
+      },
+      tick() {
+        if (!started && left < LATE) return { events: [], moved: false };
+        started = true;
+        // Someone who comes in late sees the fight so far go by very fast.
+        const until = Date.now() + 10;
+        while (left > 240 && Date.now() < until) one();
+        if (!left) { started = now.phase === 3; return { events: [], moved: false }; }
+        before = copy(now);
+        return { events: one(), moved: true };
+      },
+      pace: () => (left > LATE * 2 ? 0.8 : left < LATE / 2 ? 1.05 : 1),
+      get now() { return now; }, get frame() { return frame; }, get sure() { return now; }, get behind() { return left; },
+      get pictures() { return [before.round === now.round ? before : now, now]; },
+    };
+  }
   // How long your own keys should wait, for a message that takes `ping` milliseconds there and back.
   const delayFor = (ping) => Math.max(1, Math.min(4, Math.round(ping / 2 / 16.7 * 0.6)));
 
-  const api = { create, delayFor, copy, sum, AHEAD };
+  const api = { create, watch, delayFor, copy, sum, AHEAD };
   if (typeof module !== 'undefined') module.exports = api; else root.Rollback = api;
 })(typeof self !== 'undefined' ? self : this);
