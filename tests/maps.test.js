@@ -40,6 +40,14 @@ test('treetops: whoever is thrown back can reach the branch again, and walking o
   }
 });
 
+test('treetops: whoever is knocked out ends up on the branch', () => {
+  for (const kind of KINDS) for (const x of [50, 90, 118, 446, 500]) for (const y of [120, 230, 285]) {
+    const s = Sim.create(['victor', kind], { rules: { map: TREETOPS, wins: 1 }, seed: 3 }); while (s.phase !== 1) Sim.step(s, [0, 0]);
+    put(s.players[0], 282, 238, { ground: 1 }); put(s.players[1], x, y, { health: 0, stun: 200, launched: 1, bounce: 1, vy: -5 * ONE, vx: (x < 282 ? -5 : 5) * ONE });
+    run(s, 110); const q = s.players[1]; assert.ok(q.x > 105 * ONE && q.x < 459 * ONE && q.y <= 238 * ONE, `${kind} from ${x} ${y}: ${q.x / ONE} ${q.y / ONE}`);
+  }
+});
+
 test('swamp: the water waits for the fight, rises, slows you and sinks', () => {
   const w = Maps.LIST[SWAMP].water, s = Sim.create(['victor', 'evenfall'], { rules: { map: SWAMP }, seed: 1 });
   while (s.phase !== 1) { Sim.step(s, [0, 0]); assert.strictEqual(s.tide, 0); }

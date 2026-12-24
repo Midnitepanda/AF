@@ -100,6 +100,8 @@
   const CHARGE = 36, CHARGE_MAX = 80;
   const isCharged = (p) => p.move > 0 && !!MOVES[p.move].charges && p.charge >= CHARGE;
   const READY = 80, KO_TIME = 130;
+  // The intro before round 1, and the longer knockout that ends a match. js/showtime.js draws both.
+  const INTRO = 330, FINISH = 290;
   // Tap a direction twice within TAP steps to dash. A dash can also cut short an attack that just hit, CHASES times per combo.
   const TAP = 14, DASH_REST = 16, CHASES = 2;
   // Tap block just before a hit lands to parry it. The attacker is stuck for longer than you are.
@@ -212,16 +214,17 @@
     const s = {
       frame: 0, practice: o.practice ? 1 : 0, rules, cards, seed,
       tide: 0, water: 0, lamp: newLamp(), // what moves on the map: see stepMap
-      phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards
+      phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards, 5 intro
       timer: READY, round: 1, wins: [0, 0], winner: -1, pick: null, lucky: [0, 0], // lucky: skipped a card, so the next ones are better
       players: [], things: [], quiet: 0,
+      skip: [0, 0], tapped: [-1, -1], // who wants to skip the intro, and what they held a step ago (-1: everything, so a button still held from the menu doesn't count)
       paused: 0, back: 0, pausing: [0, 0], // paused: 1 or 2 is the player who stopped the fight. pausing: who holds the button
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
     if (o.dev) s.dev = o.dev;
     useMap(s);
     s.players = kinds.map((kind, i) => makePlayer(kind, i ? 360 : 200, i ? -1 : 1, cards[i], rules, o.dev && o.dev[i]));
-    if (!o.practice && rules.start) { s.round = 0; deal(s, [rules.start, rules.start]); }
+    if (!o.practice && rules.start) { s.round = 0; deal(s, [rules.start, rules.start]); } else if (!o.practice) intro(s);
     return s;
   }
   const within = (range, t) => !!range && t >= range[0] && t <= range[1];
@@ -940,27 +943,35 @@
       return;
     }
     if (s.phase === 1 && (a.health <= 0 || b.health <= 0)) {
-      s.phase = 2; s.timer = KO_TIME;
+      s.phase = 2;
       s.winner = a.health > 0 ? 0 : b.health > 0 ? 1 : -1; // both down: nobody scores
       if (s.winner >= 0) s.wins[s.winner]++;
+      s.timer = matchWon(s) ? FINISH : KO_TIME;
       events.push({ type: 'ko', player: s.winner, x: a.x, y: a.y, dir: 1 });
     } else if (s.phase === 0 || s.phase === 2) {
       if (--s.timer > 0) return;
       if (s.phase === 0) { s.phase = 1; events.push({ type: 'fight', player: 0, x: 0, y: 0, dir: 1 }); }
-      else if (s.winner >= 0 && s.wins[s.winner] >= s.rules.wins) s.phase = 3;
+      else if (matchWon(s)) s.phase = 3;
       else {
         const n = s.rules.cards;
         if (n) deal(s, [0, 1].map((i) => (s.rules.loserOnly && s.winner === i ? 0 : n)));
         else nextRound(s);
       }
     } else if (s.phase === 4) choose(s, inputs, events);
+    else if (s.phase === 5) {
+      s.players.forEach((p, i) => { const input = inputs[i] | 0; if (input & ~s.tapped[i] & (IN.LIGHT | IN.HEAVY | IN.SPECIAL)) s.skip[i] = 1; s.tapped[i] = input; });
+      if (--s.timer <= 0 || (s.skip[0] && s.skip[1])) { s.phase = 0; s.timer = READY; }
+    }
   }
+  const matchWon = (s) => s.winner >= 0 && s.wins[s.winner] >= s.rules.wins;
+  function intro(s) { s.phase = 5; s.timer = INTRO; s.skip = [0, 0]; s.tapped = [-1, -1]; }
   function nextRound(s) {
     const energy = s.players.map((p) => p.energy);
     s.phase = 0; s.timer = READY; s.pick = null; s.things = [];
     s.round++; s.winner = -1;
     s.tide = 0; s.water = 0; s.lamp = newLamp();
     s.players = s.players.map((p, i) => Object.assign(makePlayer(p.kind, i ? 360 : 200, i ? -1 : 1, s.cards[i], s.rules, s.dev && s.dev[i]), { energy: energy[i] }));
+    if (s.round === 1) intro(s);
   }
   // Both players choose at the same time. Before the first round s.round is 0. left: how many cards this player may still take.
   // asking: the card that needs one more choice, such as which spell goes into the mines.
@@ -1138,9 +1149,17 @@
   // Beside the deck: the leaves throw you back up. It hurts, but it never knocks you out.
   function fallen(p, i, events) {
     const D = MAP.deck;
-    if (p.trapped || p.y < D.fall * ONE) return;
-    if (p.health <= 0) { p.y = D.fall * ONE; p.vy = 0; p.vx = 0; return; }
-    const way = p.x < MAP.width * ONE >> 1 ? 1 : -1, hurt = p.health > 1 ? 1 : 0;
+    if (p.trapped) return;
+    const way = p.x < MAP.width * ONE >> 1 ? 1 : -1;
+    // Whoever is knocked out drifts back over the branch, so the end of the match can be seen.
+    if (p.health <= 0) {
+      if (!p.ground && groundAt(p.x - way * 14 * ONE) > MAP.ground * ONE) p.vx = toward(p.vx, way * px(4), px(0.8));
+      else if (!p.ground && p.y > (MAP.ground - 80) * ONE) p.vx = toward(p.vx, 0, px(0.5));
+      if (p.y >= D.fall * ONE) { p.y = D.fall * ONE; p.vy = -px(8); }
+      return;
+    }
+    if (p.y < D.fall * ONE) return;
+    const hurt = p.health > 1 ? 1 : 0;
     Object.assign(p, {
       health: Math.max(1, p.health - D.hurt), y: D.fall * ONE, vy: -D.toss, vx: way * px(1.6), face: way, calm: 0, mercy: 40, rising: 0, fast: 0, buffer: 0,
       stun: 0, combo: 0, wear: 0, launched: 0, bounce: 0, splat: 0, pinned: 0, rooted: 0, toRoot: 0, sticky: 0, move: 0, hidden: 0, charge: 0, stage: 0, lag: 0, roll: 0, dash: 0, block: 0, wantFor: 0,
@@ -1211,6 +1230,6 @@
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, INTRO, FINISH, KO_TIME, matchWon, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
