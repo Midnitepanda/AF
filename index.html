@@ -72,6 +72,34 @@ td{color:#e9dfc4;text-transform:none}
 .top{height:calc(21*var(--p));justify-content:space-between;border-bottom:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 calc(-1*var(--p)) #6f5030}
 .foot{min-height:calc(15*var(--p));border-top:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #6f5030;font-size:calc(8*var(--p));justify-content:space-between}
 .top h1{font-weight:400;font-size:calc(15*var(--p));letter-spacing:.02em;color:#f3f1e2}
+.top h1{flex:1}
+#coins,.coin{white-space:nowrap}
+#coins::before,.coin::before,#overCoins::before{content:'';display:inline-block;width:calc(9*var(--p));height:calc(9*var(--p));margin-right:calc(2*var(--p));background:var(--coin) 0 0/100% 100%;image-rendering:pixelated;vertical-align:-.12em}
+#coins{font-size:calc(11*var(--p));color:#ffe08a}
+#overCoins{color:#ffe08a;font-size:32px}
+/* The shop and the locker (js/shop.js) */
+#wares{width:100%;display:flex;flex-direction:column;align-items:center;gap:calc(4*var(--p));font-size:calc(8*var(--p))}
+#wares[hidden]{display:none}
+#shelf{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(2*var(--p))}
+#shelf button{min-height:0;height:calc(12*var(--p));padding:0 calc(3*var(--p));font:inherit;text-transform:uppercase;line-height:1;color:#f3f1e2;background:#214629;border:var(--p) solid var(--ink2);box-shadow:inset 0 var(--p) #4c8052}
+#shelf button[aria-pressed=true]{background:#f5f3e6;color:#0e0f0a;box-shadow:inset 0 calc(-1*var(--p)) #df8a2c}
+#shelf .shut:not([aria-pressed=true]){color:#8f948a}
+#shutFighter{margin:0;color:#ffe08a}
+#goods{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(4*var(--p))}
+#goods.locker{gap:calc(2*var(--p))}
+.skin{display:flex;flex-direction:column;align-items:center;gap:calc(1.5*var(--p));min-height:0;padding:calc(2*var(--p)) calc(2*var(--p)) calc(3*var(--p));font:inherit;text-transform:uppercase;line-height:1;color:#f3f1e2;background:#4a3220;border:calc(2*var(--p)) solid var(--ink2);box-shadow:inset 0 var(--p) #7a5835,inset 0 calc(-1*var(--p)) var(--c)}
+.skin:hover{background:#5f4229;border-color:var(--ink2)}
+.skin canvas{width:calc(88*var(--p));height:calc(62*var(--p));image-rendering:pixelated}
+.locker .skin{width:calc(49*var(--p));padding:calc(1*var(--p)) 0 calc(2*var(--p));font-size:calc(6.5*var(--p))}
+.locker .skin canvas{width:calc(43*var(--p))}
+.skin span{color:#f3f1e2;font-size:1.15em;white-space:nowrap}
+.locker .skin span{font-size:1em}
+.skin i{font-style:normal;color:var(--c)}
+.locker .skin i{font-size:.85em;white-space:nowrap}
+.skin b{font-weight:400;height:calc(11*var(--p));min-width:70%;padding:calc(1*var(--p)) calc(3*var(--p));background:#214629;color:#f3f1e2}
+.skin.worn b{background:#f5f3e6;color:#0e0f0a}
+.skin.dim canvas{opacity:.45}
+#shelf button:focus-visible,.skin:focus-visible{outline:var(--p) solid #f0c987;outline-offset:0}
 #hint{margin:0;color:#e9dfc4;flex:1}
 .who{display:flex;align-items:center;gap:calc(3*var(--p));color:#e9dfc4;white-space:nowrap}
 .who input{font:inherit;text-transform:none;width:calc(56*var(--p));height:calc(10*var(--p));padding:0 calc(2*var(--p));color:#f3f1e2;background:#1c130b;border:var(--p) solid var(--ink2);box-shadow:0 var(--p) #6f5030}
@@ -79,9 +107,10 @@ td{color:#e9dfc4;text-transform:none}
 .who input:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:0}
 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:calc(6*var(--p)) calc(8*var(--p))}
 #mainMenu{display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--p))}
-#buttons,.slim{display:flex;flex-direction:column;gap:calc(7*var(--p))}
+#buttons,.slim{display:flex;flex-direction:column}
+#buttons{height:calc(118*var(--p));justify-content:space-between}
 .slim{gap:calc(4*var(--p))}
-#buttons button,.slim button{width:calc(168*var(--p));height:calc(18*var(--p));min-height:0;padding:calc(.75*var(--p)) 0 0 calc(31*var(--p));border:0;background:var(--slab) 0 0/100% 100%;image-rendering:pixelated;clip-path:polygon(16.67% 0,100% 0,83.33% 100%,0 100%);text-align:left;text-transform:uppercase;font-size:calc(16*var(--p));line-height:1;letter-spacing:.03em;color:#f3f1e2}
+#buttons button,.slim button{width:calc(168*var(--p));height:calc(15*var(--p));min-height:0;padding:calc(.75*var(--p)) 0 0 calc(31*var(--p));border:0;background:var(--slab) 0 0/100% 100%;image-rendering:pixelated;clip-path:polygon(16.67% 0,100% 0,83.33% 100%,0 100%);text-align:left;text-transform:uppercase;font-size:calc(14*var(--p));line-height:1;letter-spacing:.03em;color:#f3f1e2}
 .slim button{width:calc(104*var(--p));height:calc(15*var(--p));padding-left:calc(25*var(--p));background-image:var(--slim);clip-path:polygon(21.15% 0,100% 0,78.85% 100%,0 100%);font-size:calc(12*var(--p));letter-spacing:.01em;white-space:nowrap}
 #buttons button.on{background-image:var(--slab-on);color:#0e0f0a}
 .slim button.on{background-image:var(--slim-on);color:#0e0f0a}
@@ -163,7 +192,6 @@ td{color:#e9dfc4;text-transform:none}
 .panel .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px 24px}
 .key{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .key button{min-width:112px}
-#bye{text-align:center}
 #code{width:9em;text-transform:uppercase;letter-spacing:.12em}
 .code{font-size:76px;line-height:1;letter-spacing:.14em;margin:0 0 14px}
 .panel p.code{color:#f3f1e2}
@@ -286,6 +314,7 @@ td{color:#e9dfc4;text-transform:none}
   <canvas id="forest" aria-hidden="true"></canvas>
   <header class="bar top">
     <h1 id="where">Main menu</h1>
+    <span id="coins" aria-label="Coins"></span>
     <button type="button" id="toHome" hidden>Back</button>
   </header>
   <div class="mid">
@@ -296,7 +325,8 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" data-go="online">Online</button>
       <button type="button" data-go="options">Options</button>
       <button type="button" data-go="dev">Dev mode</button>
-      <button type="button" data-go="exit">Exit</button>
+      <button type="button" data-go="shop">Shop</button>
+      <button type="button" data-go="locker">Locker</button>
     </nav>
     <section id="skins" aria-label="Skins">
       <div class="turn">
@@ -386,10 +416,10 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" id="optNormal">Back to normal options</button>
     </div>
   </section>
-  <section id="bye" class="panel" hidden>
-    <h3>Thanks for playing!</h3>
-    <p>You can close this tab now.</p>
-    <button type="button" id="stay" class="go">Back to the main menu</button>
+  <section id="wares" hidden>
+    <div id="shelf" aria-label="Fighters"></div>
+    <p id="shutFighter" role="status" hidden></p>
+    <div id="goods"></div>
   </section>
   </div>
   <footer class="bar foot">
@@ -405,6 +435,7 @@ td{color:#e9dfc4;text-transform:none}
     <div id="over" hidden>
       <strong id="overTitle"></strong>
       <p id="overText" hidden></p>
+      <p id="overCoins" hidden></p>
       <nav id="overList" class="slim" aria-label="After the match">
         <button type="button" id="again">Rematch</button>
         <button type="button" id="settings">Match settings</button>
@@ -514,7 +545,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
+for (const name of ['maps', 'attacks', 'cards', 'wiggles', 'bogwick', 'tribbles', 'specials', 'sim', 'bot', 'rollback', 'bracket', 'link', 'skins', 'profile', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'poses-bogwick', 'poses-tribbles', 'acting', 'icons', 'forest', 'wiggles-art', 'bogwick-art', 'tribbles-art', 'showtime', 'render', 'menu', 'shop', 'entrances', 'select', 'pad', 'audio', 'music', 'effects', 'options', 'pause', 'dev', 'online', 'campaign', 'worldmap', 'journey', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);
