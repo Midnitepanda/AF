@@ -605,7 +605,7 @@
     get keys() { return options.keys; }, answer: (i, n) => (hands[i] ? Pad.answers(hands[i])[n] : keyOf(i, ['light', 'heavy'][n])), using: (i) => using(i, null), still: () => !options.values.moving, play: Effects.play,
   });
   journey = Journey.create({
-    menu, make, picture, home, show: () => screen('campaign'), fight: embark, still: () => !options.values.moving,
+    menu, make, picture, home, keys: () => (hands[0] ? `${Pad.answers(hands[0])[0]} to go on, ${Pad.answers(hands[0])[1]} to skip` : 'Enter to go on, Esc to skip'), show: () => screen('campaign'), fight: embark, still: () => !options.values.moving,
     choose(kind, done) { mode = 'alone'; screen('select'); select.open({ names: [menu.name || 'You'], kinds: [kind], back: () => done(''), done: ([id]) => done(id) }); },
   });
   online = Online.create({

@@ -110,11 +110,13 @@ td{color:#e9dfc4;text-transform:none}
 #journeyWho.on,#talk #talkNext{background:#f5f3e6;color:#0e0f0a;box-shadow:inset 0 -5px #df8a2c}
 #talk{position:absolute;left:4%;right:4%;bottom:4%;min-height:32%;display:flex;flex-direction:column;padding:calc(6*var(--q)) calc(8*var(--q)) calc(4*var(--q));background:#4a3220;border:calc(2*var(--q)) solid var(--ink2);box-shadow:inset 0 var(--q) #7a5835;color:#f3f1e2;text-transform:none}
 #talkWho{position:absolute;left:calc(6*var(--q));top:calc(-7*var(--q));padding:var(--q) calc(4*var(--q)) calc(1.5*var(--q));font-weight:400;font-size:max(18px,calc(8*var(--q)));text-transform:uppercase;background:#f5f3e6;color:#0e0f0a;border:var(--q) solid var(--ink2)}
-#talkText{flex:1;font-size:max(18px,calc(7.5*var(--q)));line-height:1.1}
+#talkText{flex:1;font-size:max(20px,calc(9.5*var(--q)));line-height:1.1}
 #talk .tools{justify-content:flex-end}
 #talk.letter{background:#e6d5a8;box-shadow:inset 0 var(--q) #fff3cf;color:#2b1b10}
 #talk.teller{background:#0e0f0ae6;box-shadow:none;color:#f0c987}
 #journeyCards{position:absolute;inset:8% 6%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2%;align-items:center}
+#journeyCards .card{min-height:70%;font-size:max(17px,calc(8*var(--q)));text-transform:uppercase}
+#journeyCards .card canvas{width:calc(24*var(--q))}
 /* The fighter screen (js/select.js) */
 #select{position:relative;width:100%}
 #roster{position:absolute;top:0;image-rendering:pixelated;pointer-events:none}

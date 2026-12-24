@@ -58,7 +58,7 @@
       const [who, text] = scene.lines[line];
       if (FIGHTERS[who] && (!actors[1] || actors[1].kind !== who)) actors[1] = person(who); else if (who && who !== 'you' && who !== 'letter' && !FIGHTERS[who]) actors[1] = { kind: who };
       $('talkWho').textContent = nameOf(who); $('talkWho').hidden = !who; $('talkText').textContent = text; $('talk').className = who === 'letter' ? 'letter' : who ? '' : 'teller';
-      $('talkNext').textContent = line + 1 < scene.lines.length ? 'Next' : 'Go on';
+      $('hint').textContent = game.keys(); $('talkNext').textContent = line + 1 < scene.lines.length ? 'Next' : 'Go on';
     }
     function next() { if (++line < scene.lines.length) return say(); done(); }
     function done() { const f = then; then = null; scene = null; f(); }
@@ -99,7 +99,15 @@
     }
     function glow(x, y, r, color, a) { const q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     function step() { clock++; for (const a of view === 'map' ? [walker] : actors) if (a && a.p) a.actor.step(a.p, { phase: 1, players: [a.p, a.p], frame: clock }); }
-    function figure(doll, a, x, y, face, skin) { const { v, front } = a.actor.pose(a.p, 1); doll.draw(a.kind, v, face, front, skin); g.drawImage(doll.canvas, x - Puppet.OX, y - Puppet.OY + 1); }
+    // taken: under the King's spell, so everything about them is cold and violet
+    const tint = document.createElement('canvas'), tg = tint.getContext('2d'); tint.width = Puppet.W; tint.height = Puppet.H;
+    function figure(doll, a, x, y, face, skin, taken) {
+      const { v, front } = a.actor.pose(a.p, 1); doll.draw(a.kind, v, face, front, skin);
+      if (!taken) { g.drawImage(doll.canvas, x - Puppet.OX, y - Puppet.OY + 1); return; }
+      tg.globalCompositeOperation = 'source-over'; tg.globalAlpha = 1; tg.clearRect(0, 0, Puppet.W, Puppet.H); tg.drawImage(doll.canvas, 0, 0);
+      tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = 0.42 + 0.1 * Math.sin(clock * 0.05); tg.fillStyle = '#5a2fc0'; tg.fillRect(0, 0, Puppet.W, Puppet.H);
+      g.drawImage(tint, x - Puppet.OX, y - Puppet.OY + 1);
+    }
     function paint() {
       if (view === 'map') {
         Worldmap.draw(g, { won: save.won, at: low ? -1 : at, time: game.still() ? 0 : clock / 60 });
@@ -112,9 +120,9 @@
           if (!a) return;
           const me = k === 1, x = me ? 72 : 242, on = me ? who === 'you' : who === a.kind;
           g.globalAlpha = 1;
-          if (!me && scene.possessed) glow(x, 62, 46, '#8a5cff', 0.5 + 0.12 * Math.sin(clock * 0.06)); else if (on) glow(x, 62, 44, Skins.SKINS[a.kind] ? Skins.look(a.kind, 0).light : '#8a5cff', 0.35);
+          if (!me && scene.possessed) glow(x, 58, 60, '#8a5cff', 0.8 + 0.12 * Math.sin(clock * 0.06)); else if (on) glow(x, 62, 44, Skins.SKINS[a.kind] ? Skins.look(a.kind, 0).light : '#8a5cff', 0.35);
           g.globalAlpha = on || !who ? 1 : 0.55;
-          if (a.p) figure(dolls[k], a, x, 88, me ? 1 : -1, me ? menu.worn[a.kind] : 0); else shadow(x, 90);
+          if (a.p) figure(dolls[k], a, x, 88, me ? 1 : -1, me ? menu.worn[a.kind] : 0, !me && scene.possessed); else shadow(x, 90);
           g.globalAlpha = 1;
         });
       } else backdrop(Campaign.chapterOf(save));
