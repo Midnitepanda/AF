@@ -10,7 +10,7 @@
   const HINTS = {
     local: 'Fight a friend on this computer, or practice alone.',
     online: 'Fight friends on other computers. With three or more, play a tournament.',
-    options: 'Change your keys, controllers, light and more.',
+    options: 'Change music, sounds, keys, controllers and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     exit: 'Leave the game.',
     skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',

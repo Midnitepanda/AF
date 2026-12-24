@@ -449,7 +449,7 @@ td{color:#e9dfc4;text-transform:none}
 </main>
 <script>
 // "?v=" makes the browser get fresh files after an update (see js/online.js).
-for (const name of ['attacks', 'cards', 'wiggles', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'acting', 'icons', 'forest', 'wiggles-art', 'render', 'menu', 'pad', 'options', 'pause', 'dev', 'online', 'main']) {
+for (const name of ['attacks', 'cards', 'wiggles', 'specials', 'sim', 'rollback', 'bracket', 'link', 'skins', 'rigs', 'puppet', 'poses-victor', 'poses-evenfall', 'poses-defeater', 'poses-narendra', 'poses-wiggles', 'acting', 'icons', 'forest', 'wiggles-art', 'render', 'menu', 'pad', 'audio', 'music', 'options', 'pause', 'dev', 'online', 'main']) {
   const v = new URLSearchParams(location.search).get('v'), script = document.createElement('script');
   script.src = `js/${name}.js` + (v ? `?v=${encodeURIComponent(v)}` : ''); script.async = false; // in this order
   document.body.append(script);

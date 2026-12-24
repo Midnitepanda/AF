@@ -489,7 +489,7 @@
     watching,
     page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
   });
-  function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
+  function apply() { $('holdKey').textContent = keyOf(0, 'pause'); menu.still = !options.values.moving; Sound.volume(options.values.sounds, options.values.music); if (view) { view.show.shake = options.values.shake; view.show.light = options.values.light; } }
   function setFighter(i, id) {
     kinds[i] = id; help(i); tryouts(i); wardrobe();
     if (playing) { renew(); labels(); } else reset();
@@ -538,6 +538,7 @@
       requestAnimationFrame(frame); // first, so one mistake below can't freeze the game
       owed = Math.min(owed + now - last, 100); last = now;
       control(now);
+      Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
       if (menu.where) { menu.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
