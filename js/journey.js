@@ -125,6 +125,7 @@
           g.globalAlpha = 1;
           if (!me && scene.possessed) glow(x, 58, 60, '#8a5cff', 0.8 + 0.12 * Math.sin(clock * 0.06)); else if (on) glow(x, 62, 44, Skins.SKINS[a.kind] ? Skins.look(a.kind, 0).light : '#8a5cff', 0.35);
           g.globalAlpha = on || !who ? 1 : 0.55;
+          if (!me) dolls[0].zoom = a.kind === 'hollow' ? 0.95 : 1.5; // the King is so tall that his head wouldn't fit
           if (a.p) figure(dolls[k], a, x, 88, me ? 1 : -1, me ? menu.worn[a.kind] : 0, !me && scene.possessed); else shadow(x, 90);
           g.globalAlpha = 1;
         });

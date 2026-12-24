@@ -144,7 +144,7 @@
   }
   // The button that skips the intro: yours online, both players' on one computer
   function skipping() { if (view) view.show.skip = watching() ? '' : lone() ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
-  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, mode === 'bot' ? botName() : '']); }
+  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, mode === 'bot' && !quest ? botName() : '']); }
   function wardrobe() {
     document.querySelectorAll('.coat').forEach((box) => {
       const i = Number(box.dataset.player); box.replaceChildren();
@@ -255,7 +255,7 @@
     const next = Campaign.play(journey.save, n);
     setFighter(0, journey.save.kind); setFighter(1, next.boss ? next.level.or : next.kind);
     quest = next;
-    quest.name = quest.boss ? Boss.LIST.find((b) => b.id === quest.boss).name : 'Enemy';
+    quest.name = quest.boss ? 'Boss' : 'Enemy';
     start('bot');
   }
   function toMap() { quest = null; playing = false; $('over').hidden = true; journey.back(); }
