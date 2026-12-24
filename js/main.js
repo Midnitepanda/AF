@@ -29,7 +29,7 @@
   // How to use each special, in the order of Sim.SLOTS, then the super.
   const HOW = {
     victor: [
-      'leaves a clone that copies your lights and heavies. Press again to swap places with it',
+      'leaves a clone that copies your lights and heavies. Press again to swap places with it, at most twice a second',
       'dash through them; the cuts open a moment later. Press again to go back, up to 3 times',
       'spin upward and drag them with you',
       'let them hit you: a log takes the hit and you strike from behind. In the air: a belly dive that cracks the ground',
@@ -40,7 +40,7 @@
       'hold it to fly the orb yourself with the arrows, let go to blow it up',
       '5 feathers stop in the air, then all dart at them',
       'a tornado that lifts you and traps them',
-      'a mine that launches whoever touches it, up to 3, on the ground or in the air',
+      'a mine that launches whoever touches it, up to 3, on the ground or in the air. It also goes off when they hit it',
       'warp to the mine nearest them. It blows up, and so does the spot you left. With no mine, blink the way you hold',
       'night falls: every mine goes off and moonbeams hunt them while you keep fighting',
     ],
@@ -54,9 +54,9 @@
     ],
     narendra: [
       'tap for a quick bolt. Hold to aim up or down; fully charged it pierces and pins them to the wall. 1 silk',
-      'reel them in, or pull yourself to a wall or web',
+      'reel them in, or pull yourself to a wall or web. It goes through your webs: pull someone through one and it wraps them up',
       'spin up on a thread. Press again to drill back down',
-      'a sticky web, on the ground or in the air. Slam them into it and it wraps them up. It also gives you your jumps back. 1 silk',
+      'a sticky web, on the ground or in the air. Slam or pull them into it and it wraps them up. It also gives you your jumps back. 1 silk',
       'a small ballista that shoots by itself. 2 silk',
       'a beam across the whole field that pins them to the wall',
     ],
@@ -155,11 +155,11 @@
   const keyOf = (i, id) => (hands[i] ? options.sign('pad', id, hands[i]) : options.sign(i, id));
   function keyText(i) {
     const some = (does, ...ids) => { const span = document.createElement('span'); span.append(...ids.map((id) => { const b = document.createElement('b'); b.textContent = keyOf(i, id); return b; }), does); return span; };
-    $('keys' + (i + 1)).replaceChildren(some('run', 'left', 'right'), some('jump', 'jump'), some('down', 'down'), some('roll', 'roll'), some('light', 'light'), some('heavy', 'heavy'), some('block', 'block'), some('special', 'special'), some('pause', 'pause'),
+    $('keys' + (i + 1)).replaceChildren(some('run', 'left', 'right'), some(options.values.upJump ? 'up, and jump' : 'up', 'up'), some('jump', 'jump'), some('down', 'down'), some('roll', 'roll'), some('light', 'light'), some('heavy', 'heavy'), some('block', 'block'), some('special', 'special'), some('pause', 'pause'),
       ...(i && !hands[i] ? [some('Number pad: 1, 2, 3, 5, and 0 to roll')] : []));
   }
   function help(i, kind = kinds[i], right = mode === 'bot' ? 0 : i) {
-    const special = keyOf(right, 'special'), fwd = `${keyOf(right, 'left')} or ${keyOf(right, 'right')}`, [up, down, block, heavy] = [hands[right] ? 'up' : 'jump', 'down', 'block', 'heavy'].map((id) => keyOf(right, id));
+    const special = keyOf(right, 'special'), fwd = `${keyOf(right, 'left')} or ${keyOf(right, 'right')}`, [up, down, block, heavy] = ['up', 'down', 'block', 'heavy'].map((id) => keyOf(right, id));
     const keys = [special, `${fwd} + ${special}`, `${up} + ${special}`, `${down} + ${special}`, `${block} + ${special}`, `${heavy} + ${special}`];
     const names = [...Sim.SLOTS[kind].map(([ground, air]) => (ground === air ? Sim.SPECIALS[ground].name : `${Sim.SPECIALS[ground].name} / ${Sim.SPECIALS[air].name}`)), `Super: ${Sim.SPECIALS[Sim.SUPERS[kind]].name}`];
     $('how' + i).replaceChildren(...names.map((name, k) => {
@@ -328,6 +328,10 @@
       const only = (list) => pads.bits(p, options.buttons, list) & ~Sim.PAUSE;
       padHeld[i] |= only(p.down); padTapped[i] |= only(p.fresh);
       if (state.phase === 4 && p.fresh.has(p.yes)) padTapped[i] |= IN.LIGHT; // the button that says yes in a menu takes a card too
+      if (state.phase === 4 && fresh.includes(1 - p.yes)) { // and the one that says no skips. Not right away, so mashing specials at the end of a round can't do it
+        const q = state.pick[fight ? fight.me : i];
+        if (q.left && !q.asking && q.age > 40) padTapped[i] |= 1 << (Sim.PICK_BIT + q.offers.length);
+      }
     }
   }
   function steer(p, i) {
@@ -456,7 +460,7 @@
         if (far) b.disabled = true; else b.addEventListener('click', () => { clicks[keys] = 1 << (Sim.PICK_BIT + n); });
         hand.append(b);
       });
-      const skip = make('button', 'Skip: no commons next time, and at least one rare', 'skip' + (q.at === list.length ? ' on' : ''));
+      const skip = make('button', (hands[keys] && !far ? `${Pad.answers(hands[keys])[1]} to skip` : 'Skip') + ': no commons next time, and at least one rare', 'skip' + (q.at === list.length ? ' on' : ''));
       skip.type = 'button'; skip.hidden = !!asking;
       if (far) skip.disabled = true; else skip.addEventListener('click', () => { clicks[keys] = 1 << (Sim.PICK_BIT + list.length); });
       const [back, on, light, heavy] = ['left', 'right', 'light', 'heavy'].map((id) => keyOf(keys, id)), take = hands[keys] ? Pad.answers(hands[keys])[0] : `${light} or ${heavy}`;
@@ -499,7 +503,7 @@
     const key = options.keys[e.code];
     if (!playing) { // the end of a match
       if ($('over').hidden || resting()) return;
-      if (key && key[1] === IN.JUMP) ending.move(-1); else if (key && key[1] === IN.DOWN) ending.move(1);
+      if (key && key[1] & (IN.JUMP | IN.UP)) ending.move(-1); else if (key && key[1] === IN.DOWN) ending.move(1);
       else if (key && key[1] === IN.LIGHT && !e.repeat) ending.press(); else return;
       e.preventDefault(); return;
     }
@@ -508,7 +512,7 @@
     if (pause.open) { // whoever paused moves through the menu. Online, everyone has their own
       if (e.code === 'Enter') { if (!e.target.closest('button')) { e.preventDefault(); pause.key(IN.LIGHT); } return; }
       if (!key || !(lone() || key[0] === state.paused - 1)) return;
-      if (e.repeat && !(key[1] & (IN.JUMP | IN.DOWN))) return;
+      if (e.repeat && !(key[1] & (IN.JUMP | IN.UP | IN.DOWN))) return;
       e.preventDefault(); pause.key(key[1]);
       return;
     }

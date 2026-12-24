@@ -459,3 +459,74 @@ test('the intro comes before round 1 only, holds both fighters still, and needs 
   assert.deepStrictEqual(seen, [5, 0, 1, 2, 0, 1, 2, 3]);
   assert.strictEqual(Sim.create(['victor', 'victor'], { practice: true }).phase, 1);
 });
+
+// What a friend found while testing (24 December)
+const hold = (s) => { const q = s.players[1]; return q.rooted || q.cocoon || q.pinned; };
+test('nobody can be rooted, stuck or wrapped up again right after being held', () => {
+  // Spiked into the floor twice: only the first one roots.
+  const spike = (rest) => basic('victor', 6, 70, press([0, H | DOWN]), { me: high(110), them: { ...high(90), holdRest: rest } });
+  assert.deepStrictEqual([spike(0).of('root').length, spike(110).of('root').length], [1, 0]);
+  assert.ok(spike(110).of('hit').length, 'it still hurts');
+  const wall = (rest) => basic('victor', 40, 60, press([0, H | FWD]), { me: { x: 430 * ONE }, them: { x: 470 * ONE, holdRest: rest } }).of('splat').length;
+  assert.deepStrictEqual([wall(0), wall(110)], [1, 0]);
+  // The rest starts when the hold ends, and runs out.
+  const s = Sim.create(['victor', 'victor'], { practice: true }), q = s.players[1];
+  Object.assign(q, { rooted: 40, stun: 40 });
+  let held = 0; while (hold(s)) { Sim.step(s, [0, 0]); held++; }
+  assert.ok(held >= 39 && q.holdRest >= Sim.HOLD_REST - 1);
+  for (let i = 0; i < Sim.HOLD_REST; i++) Sim.step(s, [0, 0]);
+  assert.strictEqual(q.holdRest, 0);
+});
+test('a dream puts nobody to sleep who was just held', () => {
+  const nap = (rest) => { let slept = 0; const r = special('tribbles', { gap: 60, frames: 160, one: (i, s) => { if (rest) s.players[1].holdRest = 60; if (s.things.some((o) => o.type === 'dream' && o.act)) slept = 1; return i < 64 ? down : 0; } }); return [slept, r.of('hit').length > 0]; };
+  assert.deepStrictEqual([nap(0), nap(1)], [[1, true], [0, true]]);
+});
+test('up + special works from the ground without a jump, however up is pressed', () => {
+  for (const kind of Object.keys(FIGHTERS)) {
+    const slot = Sim.SLOTS[kind][2][0];
+    for (const [what, keys] of Object.entries({ together: press([0, IN.UP | S]), held: press([0, IN.UP, 40], [30, S]), jumpKey: press([0, IN.JUMP, 5], [2, S]) })) {
+      const r = special(kind, { gap: 200, frames: 40, one: keys }), use = r.of('special');
+      assert.strictEqual(use.length && Sim.MOVES[use[0].move].id, slot, `${kind} ${what}`);
+      assert.strictEqual(use[0].y, MAP.ground * ONE, `${kind} ${what} starts on the ground`);
+      if (what !== 'jumpKey') assert.strictEqual(r.of('jump').length, 0);
+    }
+  }
+});
+test('up that does not jump: never a jump, but it picks attacks and steers the orb', () => {
+  const still = run('victor', 60, () => IN.UP);
+  assert.deepStrictEqual([still.p.ground, still.events.some((e) => e.type === 'jump')], [1, false]);
+  const does = (bits, me) => { let id = 0; basic('victor', 200, 6, (i, s) => { id = s.players[0].move || id; return i === 0 ? bits : 0; }, { me }); return id; };
+  assert.deepStrictEqual([does(L | IN.UP), does(H | IN.UP), does(L | IN.UP, high(90)), does(H | IN.UP | FWD, high(90))], [M.UP, M.HEAVY_UP, M.AIR_UP, M.AIRHEAVY_UP]);
+  assert.ok(special('evenfall', { gap: 220, frames: 40, one: press([0, S, 45], [12, IN.UP, 30]) }).s.things.find((q) => q.type === 'moon').y < 190 * ONE);
+});
+test('Evenfall: a mine goes off when the enemy hits it, but without its stored spell, and that tornado is small', () => {
+  const smack = (cards) => special('evenfall', { gap: 62, frames: 70, one: press([0, down]), two: press([40, H]), }).events.concat([]);
+  assert.ok(smack().some((e) => e.type === 'fade' && e.thing === 'boom'));
+  const stored = (hit) => { let seen = null, boom = 0; special('evenfall', { gap: hit ? 62 : 90, frames: 160, one: (i, s) => { s.players[0].c_store = 1; seen = seen || s.things.find((o) => o.type === 'tornado') || null; boom = boom || s.things.some((o) => o.type === 'boom'); return i === 0 ? down : 0; }, two: hit ? press([40, H]) : (i) => (i > 45 ? IN.LEFT : 0) }); return [boom, seen]; };
+  const [boom, none] = stored(true), [, own] = stored(false);
+  assert.ok(boom); assert.strictEqual(none, null);
+  assert.ok(own.h < Sim.THINGS.tornado.h && own.w < Sim.THINGS.tornado.w && own.life < Sim.THINGS.tornado.life);
+});
+test('Narendra: the silk line goes through his webs, wraps up whoever it pulls through, and still reaches a web', () => {
+  for (const flip of [0, 1]) { // also when he is player 2
+    const kinds = flip ? ['victor', 'narendra'] : ['narendra', 'victor'];
+    const line = (rest) => { const s = Sim.create(kinds, { practice: true }), p = s.players[flip], q = s.players[1 - flip], ev = [];
+      p.x = 230 * ONE; p.face = 1; q.x = 345 * ONE;
+      for (let i = 0; i < 100; i++) {
+        if (i === 30) { p.x = 230 * ONE; s.things[0].x = 285 * ONE; q.x = 345 * ONE; q.holdRest = rest; }
+        const keys = i === 0 ? down | IN.RIGHT : i === 31 ? fwd : 0;
+        ev.push(...Sim.step(s, flip ? [0, keys] : [keys, 0]));
+      }
+      return { ev, p, q }; };
+    const a = line(0), b = line(300);
+    assert.strictEqual(a.ev.filter((e) => e.type === 'cocoon').length, 1); assert.strictEqual(a.p.move, 0);
+    assert.strictEqual(b.ev.filter((e) => e.type === 'cocoon').length, 0);
+    assert.ok(Math.abs(b.q.x - b.p.x) < 60 * ONE, 'someone who was just held is still pulled in');
+  }
+  const alone = special('narendra', { gap: 230, frames: 110, one: (i, s) => { s.players[1].x = 60 * ONE; return i === 0 ? down : i === 30 ? fwd : 0; }, me: { x: 200 * ONE } });
+  assert.ok(alone.s.players[0].x > 215 * ONE, 'pulled to the web');
+});
+test('Victor: swapping with the clone rests half a second', () => {
+  const r = special('victor', { gap: 200, frames: 120, one: press([0, S], [30, S], [48, S], [62, S]) });
+  assert.strictEqual(r.of('special').filter((e) => e.move === M.swap).length, 2); assert.strictEqual(r.of('cooling').length, 1);
+});

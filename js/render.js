@@ -352,7 +352,7 @@
         case 'kunai': if (!o.stuck) dots(1, [c.light], { life: 10 }); else if (o.age % 10 === 0) dots(2, ['#ff8a3a'], {}); break;
         case 'moon': dots(3, [c.hot, c.magic, '#ffffff'], { life: 26 }); if (o.age % 8 === 0) ring(x, y, 4, 15, 14, c.magic); break;
         case 'feather': if (Math.abs(o.vx) + Math.abs(o.vy) > 5 * ONE) { dots(2, [c.hot, c.magic], { speed: 0.4, life: 14 }); } break;
-        case 'tornado': for (let k = 0; k < 2; k++) bits.push({ x: x + rnd(-16, 16), y: y + rnd(-40, 42), vx: rnd(-2, 2), vy: -rnd(1.4, 3.4), life: 20, color: pick(['#d8f2ff', '#7cb8ff', '#dba066']), grav: 0, drag: 1, glow: 1, size: 2 }); break;
+        case 'tornado': for (let k = 0; k < 2; k++) bits.push({ x: x + rnd(-o.w - 1, o.w + 1), y: y + rnd(4 - o.h, o.h - 2), vx: rnd(-2, 2), vy: -rnd(1.4, 3.4), life: 20, color: pick(['#d8f2ff', '#7cb8ff', '#dba066']), grav: 0, drag: 1, glow: 1, size: 2 }); break;
         case 'rune': if (o.age === 30) { ring(x, y, 24, 8, 12, c.hot); } if (s.frame % 14 === 0) dots(1, [c.light], { grav: -0.04 }); break;
         case 'beam': if (o.age === 17) { jolt(8); flash(x, MAP.ground, 80, c.magic, 12); ring(x, MAP.ground, 4, 46, 16, c.hot, 0.3, 3); } if (o.age >= 17 && o.age < 26) { burst(x, MAP.ground - 2, 6, ['#ffffff', c.hot, c.magic], { speed: 5, angle: -Math.PI / 2, spread: 2.4 }); } break;
         case 'dung': if (o.hot && o.size === BALL_MAX) dots(4, ['#ffe08a', '#ff8a3a', '#e2ffb8', '#22e08c'], { size: 4, speed: 1.6, grav: -0.06 }); else if (o.hot) dots(1, dirt, { glow: 0 }); break;
@@ -618,7 +618,7 @@
         case 'tornado': {
           const grow = Math.min(1, o.age / 10) * Math.min(1, left / 14);
           for (let k = 0; k < 9; k++) {
-            const u = k / 8, r = (6 + u * 16) * grow, yy = y + 42 - u * 84, off = Math.sin(frame * 0.35 + k * 0.8) * 4;
+            const u = k / 8, r = (6 + u * 16) * grow * o.w / 15, yy = y + (o.h - 2) * (1 - 2 * u), off = Math.sin(frame * 0.35 + k * 0.8) * 4;
             lit.globalAlpha = 0.85 - u * 0.3; lit.strokeStyle = k % 3 === frame % 3 ? '#ffffff' : k % 2 ? c.light : c.magic; lit.lineWidth = 3;
             lit.beginPath(); lit.ellipse(x + off, yy, r, r * 0.3, 0, frame * 0.5 + k, frame * 0.5 + k + 4.2); lit.stroke();
           }

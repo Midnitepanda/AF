@@ -14,7 +14,7 @@
   const ONE = 256;
   const div = (a, b) => Math.trunc(a / b);
   const px = (n) => Math.round(n * ONE); // only for the constants below
-  const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128, SPECIAL: 256 };
+  const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128, SPECIAL: 256, UP: 1 << 15 }; // UP is up without jumping. JUMP counts as up too
   const PICK_BIT = 9; // clicking card n sets bit PICK_BIT + n, so a click travels like any other button
   const PAUSE = 1 << 14, BACK = 60; // the pause button, and how long everyone gets to be ready again afterwards
 
@@ -109,6 +109,8 @@
   const BURN = 121, TRAPPED = 180, FLY = 75;
   // Chilled fighters run and dash at SLOW percent. A spike roots you to the ground for ROOT steps.
   const CHILL = 110, SLOW = 55, ROOT = 40;
+  // After being held (rooted, wrapped up, stuck to a wall or in a web, asleep, in the dung ball), nothing but a super can hold you again for this long.
+  const HOLD_REST = 120, SWAP_REST = 30; // SWAP_REST: between two of Victor's swaps
   // Tripwire is on for WIRE steps, then off for just as long. Marionette's thread lets you get this far away.
   const WIRE = 90, THREAD = px(105);
   const wireOn = (frame) => frame % (WIRE * 2) < WIRE;
@@ -135,7 +137,7 @@
   const JUST_UP = 1024; // jump was pressed a moment ago, in p.wantIn
   const AIR_LIGHTS = 5; // per jump
   // Slammed into a web, you're wrapped up this long. Every button you press takes MASH off it.
-  const COCOON = 170, MASH = 10;
+  const COCOON = 200, MASH = 8, MASH_BALL = 7;
   const WALL_PUSH = px(3.7), WALL_JUMP = px(6.2), WALL_SLIDE = px(1.4);
   const FRICTION = px(0.38), FAST_FALL = px(8.5);
   const BALL_R = 9;
@@ -179,7 +181,8 @@
       energy: 0, spare: 0, silk: SILK, ball: 1, hover: HOVER, // what the specials use up
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
-      burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
+      burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, holdRest: 0, // more of that
+      swapWait: 0,
       bare: 0, caught: 0, wolf: 0, wet: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf (wet: standing in the swamp's water), and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
       rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, item: 0, drift: 80, drifting: 0, called: 0, // item to called: Tribbles, see tribbles.js. The rest: Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
@@ -240,13 +243,15 @@
     const p = s.players[i], foe = s.players[1 - i];
     const f = FIGHTERS[p.kind];
     const say = (type, more) => events.push(Object.assign({ type, player: i, kind: p.kind, x: p.x, y: p.y, dir: p.face }, more));
-    const hit = input & ~p.prev;
+    const hit = input & ~p.prev, aim = input & IN.UP ? input | IN.JUMP : input; // aim: for everything where jump only means up
     p.prev = input;
-    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait']) if (p[t]) p[t]--;
+    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait', 'holdRest', 'swapWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0; p.flying = 0;
     if (tend[p.kind]) tend[p.kind](s, i, say, (type, x, y, more) => addThing(s, i, type, x, y, more));
-    if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
+    if (hit & IN.JUMP) p.buffer = BUFFER;
+    if (hit & (IN.JUMP | IN.UP)) p.upFor = 12;
+    if (p.cocoon || p.rooted || p.pinned) p.holdRest = HOLD_REST;
     if (hit & (IN.LEFT | IN.RIGHT)) {
       const way = hit & IN.RIGHT ? 1 : -1;
       if (p.tapFor && p.tapDir === way) { p.tapFor = 0; p.dashWant = p.move ? 10 : 5; } else { p.tapFor = TAP; p.tapDir = way; }
@@ -257,7 +262,7 @@
     if (p.burn && p.health > 0) { p.burn--; if (p.burn % 20 === 0) { p.health = Math.max(1, p.health - 6); say('burn'); } if (!p.burn) p.venom = 0; }
     const dir = (input & IN.RIGHT ? 1 : 0) - (input & IN.LEFT ? 1 : 0);
 
-    readAttack(p, input, hit, dir);
+    readAttack(p, aim, hit, dir);
     // A worn guard comes back once nothing has hit it for a while.
     if (p.guardWait) p.guardWait--;
     else if (p.guard < p.guardMax) { p.guard++; p.guardWait = GUARD_REFILL; }
@@ -269,7 +274,7 @@
 
     if (p.cocoon) {
       // Wrapped in silk, or stuck in the dung ball. Mash anything to get out.
-      p.cocoon = Math.max(0, p.cocoon - 1 - (hit ? p.trapped ? MASH - 3 : MASH : 0));
+      p.cocoon = Math.max(0, p.cocoon - 1 - (hit ? p.trapped ? MASH_BALL : MASH : 0));
       p.vx = 0; p.vy = 0; p.hang = 1; p.buffer = 0; p.wantFor = 0;
       p.stun = p.cocoon ? p.cocoon + 1 : 0;
       if (hit) say('mash');
@@ -286,15 +291,15 @@
         const steer = 3 * Math.min(p.combo, 12);
         const most = Math.max(px(6), Math.abs(p.vx));
         p.vx = clamp(p.vx + dir * steer, -most, most);
-        if (input & IN.DOWN) p.vy += steer; else if (input & IN.JUMP) p.vy -= steer;
+        if (input & IN.DOWN) p.vy += steer; else if (aim & IN.JUMP) p.vy -= steer;
       }
       if (!p.stun) { p.combo = 0; p.wear = 0; p.launched = 0; p.bounce = 0; p.splat = 0; p.rooted = 0; p.toRoot = 0; }
     } else if (p.lag) {
       if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
     } else if (p.move) {
       if ((hit & IN.ROLL) && p.energy >= WILD && p.time > 2 && !MOVES[p.move].isSuper) wildCancel(p, say);
-      else if (MOVES[p.move].special) stepSpecial(s, i, f, input, hit, dir, events, say);
-      else stepMove(s, i, f, input, hit, dir, say);
+      else if (MOVES[p.move].special) stepSpecial(s, i, f, aim, hit, dir, events, say);
+      else stepMove(s, i, f, aim, hit, dir, say);
     } else if (p.roll) {
       p.roll--;
       // Full speed first, then slow down over the last third.
@@ -316,7 +321,7 @@
       } else if (level && gap > 0 && gap < close + p.dashSpeed) { p.vx = p.dashDir * Math.max(0, gap - close); p.dash = 0; }
     } else if (p.wantFor) {
       p.block = 0;
-      startMove(s, i, input, dir, say);
+      startMove(s, i, aim, dir, say);
     } else if (p.cling) {
       climb(p, f, input, hit, dir, say);
     } else if ((input & IN.BLOCK) && p.ground && !(hit & IN.ROLL) && !p.c_bell) {
@@ -419,11 +424,11 @@
   }
   // Wall Crawler: stuck to a wall until you press away from it. Up and down climb.
   function climb(p, f, input, hit, dir, say) {
-    const up = input & IN.JUMP ? 1 : 0, down = input & IN.DOWN ? 1 : 0;
+    const up = input & (IN.JUMP | IN.UP) ? 1 : 0, down = input & IN.DOWN ? 1 : 0, leap = input & IN.JUMP ? 1 : 0;
     p.hang = 1; p.buffer = 0; p.block = 0; p.face = -p.wall;
     p.airJumps = p.jumps; p.airDash = p.airDashes; p.airRoll = 1; p.airUsed = 0; p.airHits = 0;
     if (hit & IN.ROLL) { p.cling = 0; p.rollDir = p.face; p.roll = f.rollFrames; p.vy = 0; say('roll'); } else if (dir === -p.wall) {
-      p.cling = 0; p.vx = dir * WALL_PUSH; p.vy = up ? -WALL_JUMP : -px(2); p.wallLock = WALL_LOCK; p.rising = up; say('wall');
+      p.cling = 0; p.vx = dir * WALL_PUSH; p.vy = leap ? -WALL_JUMP : -px(2); p.wallLock = WALL_LOCK; p.rising = leap; say('wall');
     } else { p.vx = p.wall * ONE; p.vy = (down - up) * px(2.3); }
   }
   // Rolled Up: whoever is stuck in the ball goes where it goes.
@@ -452,7 +457,7 @@
     if (dir && p.downFor && (hit & (IN.LEFT | IN.RIGHT))) { p.motion = 12; p.motionDir = dir; }
     let want = 0;
     if ((hit & (IN.HEAVY | IN.SPECIAL)) && (input & IN.HEAVY) && (input & IN.SPECIAL) && p.energy >= ENERGY) want = M.SUPER;
-    else if (hit & IN.SPECIAL) want = M.SPECIAL + (input & IN.BLOCK ? 4 : p.upFor && (input & IN.JUMP) ? 2 : input & IN.DOWN ? 3 : dir ? 1 : 0);
+    else if (hit & IN.SPECIAL) want = M.SPECIAL + (input & IN.BLOCK ? 4 : (input & IN.JUMP) && (p.upFor || input & IN.UP || p.ground && !dir && !(input & IN.DOWN)) ? 2 : input & IN.DOWN ? 3 : dir ? 1 : 0);
     else if ((hit & IN.LIGHT) && (input & IN.BLOCK)) want = M.THROW;
     else if (hit & IN.HEAVY) want = p.motion ? M.BIG : M.HEAVY;
     else if (hit & IN.LIGHT) want = M.L1;
@@ -466,14 +471,14 @@
   function pickAttack(p) {
     const held = p.wantIn, dir = dirOf(held), up = held & IN.JUMP, down = held & IN.DOWN;
     let way = 0;
-    if (p.ground) way = up && (held & JUST_UP || !dir && !down) ? 2 : down ? 3 : dir ? 1 : 0;
-    // In the air, a side wins over up, because you hold jump to jump high. Against the way you're flying is back.
-    else way = down ? 3 : dir ? (p.vx * dir < -ONE ? 4 : 1) : up ? 2 : 0;
+    if (p.ground) way = up && (held & (JUST_UP | IN.UP) || !dir && !down) ? 2 : down ? 3 : dir ? 1 : 0;
+    // In the air, a side wins over up, because you hold jump to jump high. Up that doesn't jump always wins. Against the way you're flying is back.
+    else way = down ? 3 : held & IN.UP ? 2 : dir ? (p.vx * dir < -ONE ? 4 : 1) : up ? 2 : 0;
     return PICK[(p.ground ? '' : 'air') + (p.want === M.HEAVY ? 'heavy' : 'light')][way];
   }
   // You pressed a direction and an attack together, so take back the jump or the drop that came first.
   function backToFloor(p) {
-    if (p.ground || p.want !== M.L1 && p.want !== M.HEAVY) return;
+    if (p.ground || p.want !== M.L1 && p.want !== M.HEAVY && p.want !== M.SPECIAL + 2) return;
     if (p.leftFor && p.wantIn & IN.JUMP) { p.y = p.leftY; p.ground = p.leftFrom; } else if (p.drop && p.wantIn & IN.DOWN) { p.y = p.dropY; p.ground = 2; } else return;
     p.vy = 0; p.drop = 0; p.leftFor = 0; p.coyote = COYOTE;
   }
@@ -532,6 +537,8 @@
     // Each special rests after use. Follow-ups, like swapping with a clone, are part of the first press.
     const rests = want !== M.SUPER && !m.follow;
     if (rests && p['cool' + slot]) { say('cooling', { slot }); return; }
+    if (m.wait) { if (p.swapWait) { say('cooling', { slot }); return; } p.swapWait = m.wait; }
+    if (slot === 2) backToFloor(p);
     if (want === M.SUPER) p.energy -= ENERGY;
     else if (!p.ground && !m.free) { // each special once per jump
       if ((p.airUsed >> slot) & 1) return;
@@ -590,8 +597,8 @@
     const p = s.players[i];
     if (p.wantFor && p.want === M.SUPER && (p.landed === 1 || p.time <= 7)) { startMove(s, i, input, dir, say); return; }
     // A direction pressed a moment after the button still counts.
-    if (p.time <= 3 && !p.linked && p.want <= M.HEAVY && press & (IN.LEFT | IN.RIGHT | IN.DOWN | IN.JUMP) && p.move !== M.BIG && p.move !== M.THROW) {
-      p.wantIn = input | (press & IN.JUMP ? JUST_UP : 0);
+    if (p.time <= 3 && !p.linked && p.want <= M.HEAVY && press & (IN.LEFT | IN.RIGHT | IN.DOWN | IN.JUMP | IN.UP) && p.move !== M.BIG && p.move !== M.THROW) {
+      p.wantIn = input | (press & (IN.JUMP | IN.UP) ? JUST_UP : 0);
       const id = pickAttack(p);
       if (id !== p.move) { p.move = id; p.used |= 1 << id; p.buffer = 0; if (dir) p.face = dir; }
     }
@@ -675,7 +682,7 @@
         // Wraps the enemy up in this web.
         wrap() {
           const time = o.small ? COCOON >> 1 : COCOON;
-          Object.assign(foe, { cocoon: time, stun: time + 1, splat: 0, bounce: 0, pinned: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, x: o.x, y: Math.min(o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1), MAP.ground * ONE) });
+          Object.assign(foe, { cocoon: time, stun: time + 1, splat: 0, bounce: 0, pinned: 0, toRoot: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, x: o.x, y: Math.min(o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1), MAP.ground * ONE) });
           events.push({ type: 'cocoon', player: 1 - o.owner, x: foe.x, y: o.y, dir: foe.face });
         },
         fx: (fx, more) => events.push(Object.assign({ type: 'fx', fx, player: o.owner, kind: me.kind, x: o.x, y: o.y, dir: o.vx < 0 ? -1 : 1, thing: o.type }, more)),
@@ -801,7 +808,7 @@
   }
   function throwWay(p) {
     const held = p.prev, dir = dirOf(held);
-    return held & IN.JUMP ? THROWS.up : held & IN.DOWN ? THROWS.down : dir === -p.face ? THROWS.back : null;
+    return held & (IN.JUMP | IN.UP) ? THROWS.up : held & IN.DOWN ? THROWS.down : dir === -p.face ? THROWS.back : null;
   }
   function strike(s, events) {
     if (MAP.lamp) s.players.forEach((p, i) => ring(s, p, i, events));
@@ -830,7 +837,7 @@
         if (p.c_echo && !p.echoWait && (heavy || id === M.L3)) { p.echoWait = 60; addThing(s, i, 'echo', p.x, p.y - 17 * ONE, { act: id, delay: 18, share: 34, near: 1 }); }
         if (p.c_thunder && heavy && high && !p.thunderWait) { p.thunderWait = 100; addThing(s, i, 'thunder', q.x, 134 * ONE, {}); }
       }
-      if (r === 'hit' && p.c_rolled && id === M.roller && q.health > 0) trap(s, i, events);
+      if (r === 'hit' && p.c_rolled && id === M.roller && q.health > 0 && !q.holdRest) trap(s, i, events);
       if (r === 'block' && k < 0) p.vx = -face * px(1);
       if (m.hop && r && r !== 'parry') { p.vy = -px(m.hop); p.fast = 0; }
       if (r === 'counter' || r === 'absorb') p.landed = 2; // nothing to follow up on
@@ -907,7 +914,7 @@
     if (q.kind === 'defeater' && q.ball && (m.breaks || m.grabs)) dropBall(s, 1 - i, face * px(1.5), -px(4), 0);
     q.stun = broke ? 42 : Math.max(8, m.stun - Math.max(0, q.wear - 7) * 2);
     q.move = 0; q.roll = 0; q.lag = 0; q.block = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.hidden = 0; q.charge = 0; q.airUsed = 0; q.face = -face;
-    q.cocoon = 0; q.rooted = 0; q.toRoot = 0; q.dash = 0; q.parry = 0; q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = m.splat | 0;
+    q.cocoon = 0; q.rooted = 0; q.toRoot = 0; q.dash = 0; q.parry = 0; q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = q.holdRest ? 0 : m.splat | 0;
     if (m.drag) {
       q.vx = src.vx; q.vy = src.ground || thing ? -px(1.4) : src.vy - px(0.3);
     } else if (m.hold) {
@@ -918,7 +925,7 @@
       if (!broke && m.push[1] < 0 && q.ground) { q.vy = -px(5); q.bounce = 0; } else if (!broke && (m.push[1] || !q.ground)) q.vy = -px(m.push[1] || 2.4);
     }
     if (q.combo === 1) q.wasRooted = 0;
-    if (m.root && !broke && !q.wasRooted && q.health > 0) {
+    if (m.root && !broke && !q.wasRooted && !q.holdRest && q.health > 0) {
       // Planted in the floor: right now if they stand on it, or as soon as they hit it.
       q.wasRooted = 1; q.bounce = 0; q.vx = 0;
       if (q.ground) { q.vy = 0; plant(q); say('root', { x: q.x, y: q.y }); } else q.toRoot = 1;
@@ -1215,7 +1222,7 @@
     referee(s, inputs, events);
     if (s.dev) s.players.forEach((p, i) => {
       const d = s.dev[i];
-      if (d.ready) { for (let k = 0; k < 5; k++) p['cool' + k] = 0; p.silk = SILK; }
+      if (d.ready) { for (let k = 0; k < 5; k++) p['cool' + k] = 0; p.silk = SILK; p.swapWait = 0; }
       if (d.full) p.energy = ENERGY;
       if (d.safe) p.health = Math.max(p.health, p.maxHealth);
     });
@@ -1226,10 +1233,10 @@
   const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     groundAt, leftAt, rightAt: (y) => wallAt(MAP.rightWall, y),
-    wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
+    HOLD_REST, SWAP_REST, wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, INTRO, FINISH, KO_TIME, matchWon, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, HOLD_REST, SWAP_REST, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, INTRO, FINISH, KO_TIME, matchWon, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

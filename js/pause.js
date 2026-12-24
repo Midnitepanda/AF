@@ -62,6 +62,7 @@
       back() { if (reading) read(false); else if (boss) game.go('on'); },
       // One of the pausing player's buttons, or Enter
       key(bit) {
+        if (bit === IN.UP) bit = IN.JUMP;
         if (choosing()) {
           if (WAY[bit]) cursor.move(WAY[bit]); else if (bit === IN.LIGHT) cursor.press(); else if (bit === IN.HEAVY) read(false);
         } else if (reading && (bit === IN.JUMP || bit === IN.DOWN)) box.scrollBy({ top: bit === IN.DOWN ? 110 : -110 });
