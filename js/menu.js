@@ -39,16 +39,6 @@
       return y === 2 ? top : y === 3 && (x + y) % 2 && !accent ? top : y >= BH - 4 ? low : fill;
     });
   }
-  // A box with two corners cut off
-  function box(w, h, cut, { fill, top, low }) {
-    return picture(w, h, (x, y) => {
-      const d = Math.min(x + (h - 1 - y), w - 1 - x + y) - cut; // how far inside the cut corners
-      if (d < 0) return null;
-      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2 || d < 3) return INK;
-      return y === 2 || x === 2 && y < h / 2 ? top : y >= h - 4 ? low : fill;
-    });
-  }
-
   // A list of slanted buttons: one is always chosen, by pointing at it or with keys.
   function list(nav, chosen) {
     const all = [...nav.querySelectorAll('button')], seen = () => all.filter((b) => !b.hidden);
