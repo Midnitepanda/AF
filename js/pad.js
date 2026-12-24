@@ -74,7 +74,7 @@
     function here() {
       if (at && at.isConnected && at.getClientRects().length && inside.contains(at)) return at;
       const list = all(), far = (b) => { const r = box(b); return Math.abs(r.left - spot.left) + Math.abs(r.top - spot.top); };
-      aim(spot ? list.reduce((a, b) => (!a || far(b) < far(a) ? b : a), null) : list.find((b) => b.closest('.panel')) || list[0]);
+      aim(spot ? list.reduce((a, b) => (!a || far(b) < far(a) ? b : a), null) : list.find((b) => b.closest('.panel, #goods')) || list[0]);
       return null;
     }
     return {
