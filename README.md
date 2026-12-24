@@ -39,6 +39,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/skins.js`: the colors of every skin. Add a skin here and it shows up everywhere.
 - `js/menu.js`: the main menu. `js/forest.js`: the forest behind it.
 - `js/audio.js`: loads sounds and sets how loud the music and the effects are.
+- `js/music.js`: which music plays when. `tools/make-music.py`: the notes of the music, and what turns them into `assets/music/`.
 - `js/options.js`: music and sound volume, keys, controller buttons, screen shake, light. `js/dev.js`: dev mode.
 - `js/pause.js`: the pause menu. The pause itself is in `js/sim.js`, so it works online.
 - `js/pad.js`: reads controllers, names their buttons, and moves the cursor through the menus.
@@ -47,7 +48,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/online.js`: online rooms, getting ready, tournaments, watching, and opening the newest version of the game by itself.
 - `js/link.js`: connects the computers in a room, directly or through free public relays.
 - `js/rollback.js`: runs the fight on both computers and corrects it when your friend's keys arrive late.
-- `assets/`: the map and the dung ball.
+- `assets/`: the map, the dung ball and the music. `CREDITS.md`: where the sounds come from.
 
 **Test:** `node --test tests/*.test.js`
 

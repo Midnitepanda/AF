@@ -12,13 +12,12 @@
   for (const type of ['keydown', 'pointerup', 'touchend', 'gamepadconnected']) root.addEventListener(type, wake, true);
   document.addEventListener('visibilitychange', () => { if (!context) return; if (document.hidden) context.suspend().catch(() => {}); else wake(); });
 
-  // A sound file, ready to play, or null if it can't be loaded. keep: remember it for next time (long music is too big for that).
-  function load(path, keep = true) {
+  // A sound file, ready to play, or null if it can't be loaded.
+  function load(path) {
     if (!context) return Promise.resolve(null);
     if (kept[path]) return kept[path];
-    const file = fetch(path).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((data) => context.decodeAudioData(data)).catch(() => { delete kept[path]; return null; });
-    if (keep) kept[path] = file;
-    return file;
+    kept[path] = fetch(path).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((data) => context.decodeAudioData(data)).catch(() => { delete kept[path]; return null; });
+    return kept[path];
   }
   // Both from 0 to 1, from Options
   function volume(forEffects, forMusic) {

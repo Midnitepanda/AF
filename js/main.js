@@ -538,6 +538,7 @@
       requestAnimationFrame(frame); // first, so one mistake below can't freeze the game
       owed = Math.min(owed + now - last, 100); last = now;
       control(now);
+      Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
       if (menu.where) { menu.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
