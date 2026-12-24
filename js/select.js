@@ -225,7 +225,7 @@
       else if (what === 'yes' || what === 'start') lock(i);
       else if (what === 'no' && !free(i)) plan.back();
     }
-    const DOES = { [IN.LEFT]: 'left', [IN.RIGHT]: 'right', [IN.JUMP]: 'up', [IN.DOWN]: 'down', [IN.LIGHT]: 'yes', [IN.HEAVY]: 'no' };
+    const DOES = { [IN.LEFT]: 'left', [IN.RIGHT]: 'right', [IN.JUMP]: 'up', [IN.UP]: 'up', [IN.DOWN]: 'down', [IN.LIGHT]: 'yes', [IN.HEAVY]: 'no' };
     addEventListener('keydown', (e) => {
       if (menu.where !== 'select' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input') || e.code === 'Escape') return;
       const sure = e.code === 'Enter' || e.code === 'Space', key = game.keys[e.code];

@@ -4,11 +4,11 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 
 **Play:** https://midnitepanda.github.io/AF/, or open `index.html` in a browser. The pause menu lists every move.
 
-| | Run | Jump | Down | Roll | Light | Heavy | Block | Special | Pause |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Player 1 | A D | W or Space | S | F | G | H | R | T | Esc |
-| Player 2 | ← → | ↑ | ↓ | / or pad 0 | . or pad 1 | , or pad 2 | M or pad 3 | L or pad 5 | P |
-| Controller | stick or cross | A, or up | down | RT or RB | X | Y | LT or LB | B | Start |
+| | Run | Up, and jump | Jump | Down | Roll | Light | Heavy | Block | Special | Pause |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Player 1 | A D | W | Space | S | F | G | H | R | T | Esc |
+| Player 2 | ← → | ↑ | K | ↓ | / or pad 0 | . or pad 1 | , or pad 2 | M or pad 3 | L or pad 5 | P |
+| Controller | stick or cross | up | A | down | RT or RB | X | Y | LT or LB | B | Start |
 
 - **Dash:** tap left or right twice, also right after a hit lands to stay on them. **Parry:** tap block just before a hit lands.
 - **Menu:** arrow keys or W and S choose a button, A and D change the skin, Q and E the fighter, Enter opens. The keys and buttons in the table can be changed under Options.
@@ -18,11 +18,12 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Online:** press Online and create a room, then send the link to a friend. Online, both halves of the keyboard work for your own fighter.
 - **Tournaments:** up to 8 people can join one room. With three or more, the host starts a tournament. Fights are always one against one: winners play winners, losers play losers, and two losses put you out. Whoever waits can watch.
 - **Intros and finishers:** before round 1 both fighters come in and have a word, and predators and their prey have a bit more to say. If both players press light, the fight starts right away. The last hit of a match ends in the winner's own finisher.
-- **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round. In practice you can try every card.
+- **Matches:** choose the rounds, cards, luck and health before you start. After each round both players pick a card with left/right and light, or with the mouse. Skipping gives better cards after the next round; on a controller that's B. In practice you can try every card.
 - **Maps:** choose one under Map before you start, or Random for a different one each match. In the Sunken Swamp the water rises and sinks and slows whoever stands in it. In the Amber Treetops there's a gap at both ends of the big branch: falling costs health, and the leaves throw you back up. In the Moonlit Castle three strong hits on the chandelier bring it down on whoever is under it. Practice uses the map you chose last.
+- **Up:** jumps too, unless you turn off "Up makes you jump" under Options. Then only the jump button jumps, and up is just a direction for attacks and specials.
 - **Attacks:** light and heavy change with the direction you hold: none, left/right, up (jump) or down, on the ground and in the air. Long attacks push the enemy away; up and down start juggles but are shorter.
-- **Specials:** the special button alone, or with left/right, jump, down or block. Many do something else when pressed again or held. Each one rests after use; the boxes at the bottom of the screen show when it's ready.
-- **Cocoon:** an attack that sticks people to a wall also wraps them up if Narendra has a web behind them. Press any buttons fast to get out.
+- **Specials:** the special button alone, or with left/right, up, down or block. Many do something else when pressed again or held. Each one rests after use; the boxes at the bottom of the screen show when it's ready.
+- **Cocoon:** an attack that sticks people to a wall also wraps them up if Narendra has a web behind them, and so does pulling them through one with the silk line. Press any buttons fast to get out. After any hold (cocoon, root, wall, sleep) only a super can hold you again for 2 seconds.
 - **Energy:** hitting and getting hit fills three parts. Rolling in the middle of a move costs one part and stops the move (a wild cancel). Heavy + special spends all three on a super.
 - **Block + light** throws, and up, down or back as you grab chooses where they go. **Down + heavy in the air** roots them to the ground for a moment. **Hold heavy** to charge it: a full charge breaks a block, and so do three quick heavies. **Down, forward, heavy** does the big move. **Enter** starts practice over.
 - **Dev mode:** sliders and typed commands change damage, speed, jump, gravity and more while you play. Type `help` for the list. It never counts online.

@@ -5,6 +5,7 @@
 // whole numbers only, no Math.random(), no clock.
 //
 // cool: how long until this button works again, counted from the press. follow: a second press, so it doesn't rest.
+// wait: a second press that does rest a little, from one to the next.
 // total: how long the move lasts. safe: when nothing can hit you. armor: when hits don't stop you.
 // hits: windows that can hit. at [from, to]; box [back, front, low, high] in map pixels from your feet,
 // where front is the way you face. every: hits again and again. drag: carries the enemy along.
@@ -54,7 +55,7 @@
         run(c) { if (c.t === 7) { c.spawn('clone', c.p.x, c.p.y - 17 * ONE, { face: c.p.face }); c.fx('smoke'); } },
       },
       swap: {
-        name: 'Shadow swap', total: 13, safe: [2, 9], free: 1, follow: 1,
+        name: 'Shadow swap', total: 13, safe: [2, 9], free: 1, follow: 1, wait: K.SWAP_REST,
         run(c) {
           const o = mine(c, 'clone')[0], p = c.p;
           c.hang();
@@ -427,6 +428,7 @@
             if (t > 8 && !mine(c, 'hook').length) { p.stage = 3; p.time = 0; }
           } else if (p.stage === 1) { // reel them in
             p.vx = 0; p.vy = 0;
+            if (foe.cocoon) { c.end(); return; } // through a web, and it wrapped them up
             const [vx, vy] = toward2(p.x + p.face * 24 * ONE - foe.x, p.y - foe.y, px(9.5));
             if (foe.stun && foe.x !== undefined && Math.abs(foe.x - p.x) > 32 * ONE && t < 30) { foe.vx = vx; foe.vy = vy - px(0.4); foe.ground = 0; foe.coyote = 0; } else { if (foe.stun) { foe.vx = 0; foe.vy = -px(2.2); foe.stun = Math.max(foe.stun, 22); } c.end(); }
           } else if (p.stage === 2) { // fly to the wall or web
@@ -523,6 +525,10 @@
       if (foot + o.vy >= ground) { o.y = ground - o.h * ONE; o.stuck = 1; if (ground > MAP.ground * ONE) o.life = o.age; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
       if (o.stuck) o.vy = 0;
     }
+    const blast = (k) => boom(k, k.o.x, k.o.y, { damage: k.me.c_store ? 36 : 74, w: 26, h: 30, tint: 1, up: 1 }); // a rune mine
+    // Is this Narendra pulling someone in on his silk line right now?
+    function pullTo(k, x, y) { const { o, me } = k; me.stage = 2; me.time = 0; me.tx = clamp(x, 20 * ONE, 505 * ONE); me.ty = Math.min(y, (MAP.ground - 20) * ONE); o.life = o.age; k.fx('thread'); }
+    const reeling = (p) => p.move > 0 && p.stage === 1 && K.moveOf(p.kind, p.move).id === 'line';
     const THINGS = {
       clone: {
         w: 12, h: 17, life: 540, most: 1, clash: 1,
@@ -596,7 +602,7 @@
       moon: {
         w: 8, h: 8, life: 200, most: 1, clash: 1, hit: { damage: 0, stun: 2, push: [0, 0] }, trigger: 1,
         step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; if (k.o.steer && k.me.stun) k.o.steer = 0; },
-        onEnd(k) { boom(k, k.o.x, k.o.y, { damage: k.o.side < 0 ? 44 : 68, w: 28, h: 28, tint: 1 }); },
+        onEnd(k) { boom(k, k.o.x, k.o.y, { damage: k.o.side < 0 ? 50 : 78, w: 31, h: 31, tint: 1 }); },
       },
       feather: {
         w: 6, h: 4, life: 120, most: 10, clash: 1, hit: { damage: 14, stun: 20, push: [1, 2.6], multi: 1 },
@@ -632,12 +638,13 @@
           const next = k.s.things.slice(k.s.things.indexOf(o) + 1).find((q) => q.type === 'rune' && q.maker === o.maker && q.age >= 30);
           if (next && crosses(k, o, next) && k.hurt({ damage: 22, stun: 22, push: [0.6, 3], multi: 1, any: 1 }, away(o, foe))) o.zap = 45;
         },
+        broken(k) { blast(k); }, // hit by the enemy: it still goes off, but a stored spell is lost
         onEnd(k) {
           const { o, me } = k;
           if (o.age >= 1500) return;
-          boom(k, o.x, o.y, { damage: me.c_store ? 36 : 74, w: 26, h: 30, tint: 1, up: 1 });
+          blast(k);
           // Stored Spell
-          if (me.c_store === 1) k.spawn('tornado', o.x, Math.min(o.y + 10 * ONE, MAP.ground * ONE) - 42 * ONE, {});
+          if (me.c_store === 1) k.spawn('tornado', o.x, Math.min(o.y + 10 * ONE, MAP.ground * ONE) - 28 * ONE, { w: 10, h: 30, life: 80 }); // smaller and shorter than Updraft's
           if (me.c_store === 2) [[-5, -3], [-3, -5.6], [0, -6.6], [3, -5.6], [5, -3]].forEach(([vx, vy], n) => k.spawn('feather', o.x, o.y, { vx: px(vx), vy: px(vy), slot: n }));
           if (me.c_store === 3) k.spawn('beam', o.x, 134 * ONE, {});
         },
@@ -704,10 +711,13 @@
         step(k) {
           const { o, me } = k;
           fly(k);
+          // It goes through his own webs and remembers the last one.
           const web = k.s.things.find((q) => q.type === 'web' && q.maker === o.maker && Math.abs(q.x - o.x) < 16 * ONE && Math.abs(q.y - o.y) < 32 * ONE);
-          if (!(web || offMap(k)) || me.stun) return;
-          me.stage = 2; me.time = 0; me.tx = clamp(o.x, 20 * ONE, 505 * ONE); me.ty = Math.min(o.y, (MAP.ground - 20) * ONE); o.life = o.age; k.fx('thread');
+          if (web) { o.act = 1; o.q1 = web.x; o.q2 = o.y; }
+          if (offMap(k) && !me.stun) pullTo(k, o.x, o.y);
         },
+        // Caught nobody: he pulls himself to that web.
+        onEnd(k) { const { o, me } = k; if (o.act && !me.stun && !me.stage && me.move && K.moveOf(me.kind, me.move).id === 'line') pullTo(k, o.q1, o.q2); },
         onHit(k, r) { if ((r === 'hit' || r === 'break') && !k.me.stun) { k.me.stage = 1; k.me.time = 0; if (k.me.c_puppet) k.foe.tied = 300; } },
       },
       web: {
@@ -718,12 +728,13 @@
           if (me.c_loom && k.live && !foe.cocoon && !k.safe(foe) && Math.abs(foe.x - o.x) < 150 * ONE && Math.abs(mid(foe) - o.y) < 70 * ONE && Math.abs(foe.x - o.x) > 6 * ONE) foe.x += away(foe, o) * px(0.8);
           if (k.over(me) && !me.ground) { me.airJumps = Math.max(me.airJumps, 1); me.airUsed = 0; } // his own webs are footholds
           if (!k.live || !k.over(foe) || k.safe(foe)) return;
-          // Slammed in hard enough to stick to a wall: the web wraps them up instead.
-          if (foe.stun && foe.splat && foe.health > 0) { k.wrap(); o.life = o.age; return; }
-          if (foe.cocoon) return;
+          // Slammed in hard enough to stick to a wall, or pulled in on the silk line: the web wraps them up.
+          const reeled = foe.stun && reeling(me);
+          if (foe.stun && (foe.splat || reeled) && foe.health > 0 && !foe.holdRest) { k.wrap(); o.life = o.age; return; }
+          if (foe.cocoon || foe.holdRest || reeled) return;
           foe.vx = clamp(foe.vx, -px(0.45), px(0.45)); foe.vy = clamp(foe.vy, -px(0.6), px(0.4));
           foe.fast = 0; foe.rising = 0;
-          if (++o.held > 75) o.life = o.age;
+          if (++o.held > 75) { o.life = o.age; foe.holdRest = K.HOLD_REST; }
           if (me.c_loom && o.held % 18 === 9) k.hurt({ damage: 10, stun: 14, push: [0, 0], hold: 1, multi: 1, any: 1 }, away(o, foe));
         },
         // Little Ones

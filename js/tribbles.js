@@ -221,16 +221,16 @@
             if (++o.held > o.time || foe.combo !== o.mark || !foe.stun || foe.health <= 0 || foe.trapped || foe.cocoon) { if (foe.combo === o.mark && foe.stun) { foe.stun = 10; foe.vy = 0; } o.life = o.age; k.fx('popped'); return; }
             o.vx = 0; o.vy = 0; o.y = Math.max(o.y - px(0.55), 70 * ONE);
             if (me.c_sweet && o.held % 8 === 0 && me.health > 0) me.health = Math.min(me.maxHealth, me.health + 5); // Sweet Dreams
-            foe.x += clamp(o.x - foe.x, -px(3), px(3)); foe.y = o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1); foe.vx = 0; foe.vy = 0; foe.ground = 0; foe.coyote = 0; foe.stun = 20;
+            foe.x += clamp(o.x - foe.x, -px(3), px(3)); foe.y = o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1); foe.vx = 0; foe.vy = 0; foe.ground = 0; foe.coyote = 0; foe.stun = 20; foe.holdRest = K.HOLD_REST;
             return;
           }
           if (me.stun) { o.life = o.age; k.fx('popped'); return; }
           o.vx = toward(o.vx, clamp(foe.x - o.x, -px(1.8), px(1.8)), px(0.06)); o.vy = toward(o.vy, clamp(mid(foe) - o.y, -px(0.9), px(0.9)), px(0.05));
           o.x += o.vx; o.y = Math.min(o.y + o.vy, (MAP.ground - o.h) * ONE);
           if (o.age < 8 || !k.over(foe) || foe.trapped || foe.cocoon) return;
-          const r = k.hurt({ damage: 14, stun: 40, push: [0, 0.4], hold: 1 }, o.vx < 0 ? -1 : 1);
+          const rested = !foe.holdRest, r = k.hurt({ damage: 14, stun: rested ? 40 : 14, push: [0, 0.4], hold: 1 }, o.vx < 0 ? -1 : 1);
           if (!r) return;
-          if (r !== 'hit' || foe.health <= 0) { o.life = o.age; k.fx('popped'); return; }
+          if (r !== 'hit' || foe.health <= 0 || !rested) { o.life = o.age; k.fx('popped'); return; } // someone who was just held doesn't fall asleep
           o.act = 1; o.mark = foe.combo; o.held = 0; o.life = 0; o.w = o.h = Math.max(o.w, 21); o.y = mid(foe); o.x = foe.x; k.fx('asleep');
         },
         broken(k) { k.fx('popped'); },

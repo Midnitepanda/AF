@@ -43,7 +43,7 @@
     blade: { name: 'Shadow Blade', tier: 3, kind: 'victor', most: 1, text: 'A fully charged heavy sends a crescent of shadow across the arena' },
 
     // ---------------------------------------------------------------- Evenfall
-    store: { name: 'Stored Spell', tier: 2, kind: 'evenfall', most: 1, text: 'Put a spell in your mines. It comes out when they blow up', choices: [
+    store: { name: 'Stored Spell', tier: 2, kind: 'evenfall', most: 1, text: 'Put a spell in your mines. It comes out when they blow up, unless your enemy hit them', choices: [
       { name: 'Updraft', text: 'A tornado rises out of the mine' },
       { name: 'Razor feathers', text: 'Five feathers fly out and hunt them' },
       { name: 'Moonbeam', text: 'A beam of moonlight falls on the mine' },
