@@ -119,7 +119,7 @@
       s.actor.step(p, { phase: 1, players: [p, p], frame: clock });
     }
     function paint() {
-      const s = star, { e, open, kind, t } = s, at = $('stage').getBoundingClientRect(), look = Stage.colors(kind, worn[kind]), z = innerWidth < 700 ? 1.5 : 1.75;
+      const s = star, { e, open, kind, t } = s, at = $('menuStage').getBoundingClientRect(), look = Stage.colors(kind, worn[kind]), z = innerWidth < 700 ? 1.5 : 1.75;
       const mid = Math.round((at.left + at.width / 2) / P), feet = Math.round(at.bottom / P) - 12, leaving = s.age > s.stay, far = W - mid + 60 * z;
       roof = Math.ceil(document.querySelector('#home>.bar').getBoundingClientRect().bottom / P);
       s.x = mid;

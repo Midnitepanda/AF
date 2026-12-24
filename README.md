@@ -27,6 +27,7 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - **Cocoon:** an attack that sticks people to a wall also wraps them up if Narendra has a web behind them, and so does pulling them through one with the silk line. Press any buttons fast to get out. After any hold (cocoon, root, wall, sleep) only a super can hold you again for 2 seconds.
 - **Energy:** hitting and getting hit fills three parts. Rolling in the middle of a move costs one part and stops the move (a wild cancel). Heavy + special spends all three on a super.
 - **Block + light** throws, and up, down or back as you grab chooses where they go. **Down + heavy in the air** roots them to the ground for a moment. **Hold heavy** to charge it: a full charge breaks a block, and so do three quick heavies. **Down, forward, heavy** does the big move. **Enter** starts practice over.
+- **Watch moves:** in the pause menu of practice and dev mode, and as Watch every move under Local. Up and down go through every move of a fighter while an example plays, left and right jump to the next group, Q and E (LB and RB) change the fighter, and Enter (A) is slow motion. Start on a controller, or the Practice button, takes that fighter into practice. Locked fighters aren't shown.
 - **Dev mode:** sliders and typed commands change damage, speed, jump, gravity and more while you play. Type `help` for the list. It never counts online.
 
 **Files**
@@ -42,7 +43,8 @@ A two-player animal fighting game for the browser. So far: movement, rolls, dash
 - `js/tribbles.js`: Tribbles' specials and what his cards add. `js/tribbles-art.js`: their effects.
 - `js/fox.js`: Saffron's masks, specials and what her cards add. `js/fox-art.js`: their effects.
 - `js/crow.js`: Omen's specials and what his cards add. `js/crow-art.js`: their effects.
-- `yard.html` and `js/yard.js`: a page to try these five in.
+- `js/moves.js`: every move of every fighter, with a short example that plays it. A new fighter needs a list there; `tests/moves.test.js` says which moves are missing. `js/showcase.js`: the showcase that plays them in the game.
+- `yard.html` and `js/yard.js`: a page to try all of them in, with the same examples.
 - `js/rigs.js`: the fighters, cut into body parts that can move.
 - `js/poses-*.js`: each fighter's animations, one entry for every move. Change these to change how a move looks.
 - `js/puppet.js`: draws a fighter in a pose, as pixels.
