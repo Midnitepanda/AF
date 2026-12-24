@@ -173,7 +173,7 @@
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
       bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
-      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, // Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
+      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, // Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -911,6 +911,8 @@
     if (p.shove !== 100 && !broke) { q.vx = part(q.vx, p.shove); q.vy = part(q.vy, p.shove); }
     if (!broke && q.vy < 0) { q.ground = 0; q.coyote = 0; q.launched = 1; }
     if (p.c_ember && m.light && p.linked) q.burn = BURN;
+    // Do Not Lick
+    if (q.c_toxin && !thing && !m.quiet && !p.burn) { p.burn = BURN; p.venom = 1; events.push({ type: 'fx', fx: 'toxin', player: 1 - i, kind: q.kind, x: p.x, y, dir: -face }); }
     if (q.health <= 0) { q.stun = 200; q.pinned = 0; q.bounce = 1; q.vx = face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
     say(broke ? 'break' : m.grabs ? 'throw' : 'hit', { damage, combo: q.combo, hard: damage > 45 || m.breaks ? 1 : 0 });
     return broke ? 'break' : 'hit';

@@ -81,6 +81,15 @@
     pup: { name: 'Little Brother', tier: 3, kind: 'wiggles', most: 1, text: 'A ghost puppy follows you, nips at them and brings your shield back when it’s knocked down. One hit sends him away for a while' },
     pack: { name: 'Call of the Pack', tier: 3, kind: 'wiggles', most: 1, text: 'Howl calls two ghost wolves that run across the arena' },
     last: { name: 'Last Howl', tier: 3, kind: 'wiggles', most: 1, text: 'Once a round, when you’re almost out of health, you turn into the wolf for free' },
+
+    // ---------------------------------------------------------------- Bogwick
+    snack: { name: 'Midnight Snack', tier: 2, kind: 'bogwick', most: 1, text: 'A fly buzzes around the arena. Eat it with your tongue, or just walk into it, to get health back' },
+    ooze: { name: 'Swamp Feet', tier: 2, kind: 'bogwick', most: 1, text: 'Rolling and landing on the ground leave slime too' },
+    snap: { name: 'Snapping Lily', tier: 2, kind: 'bogwick', most: 1, text: 'Your lily pads have teeth. They bite whoever comes close' },
+    toxin: { name: 'Do Not Lick', tier: 2, kind: 'bogwick', most: 1, text: 'Your skin is poison: whoever hits you up close is poisoned for 2 seconds' },
+    feast: { name: 'Three Courses', tier: 3, kind: 'bogwick', most: 1, text: 'Whatever you spit comes out as three' },
+    high: { name: 'High Tide', tier: 3, kind: 'bogwick', most: 1, text: 'Cannonball sends a wave out to both sides' },
+    tads: { name: 'Tadpoles', tier: 3, kind: 'bogwick', most: 1, text: 'Two tadpoles swim around you. Each stops one shot or bites once, and a new one hatches after a while' },
   };
   for (const [id, c] of Object.entries(CARDS)) c.id = id;
   const LIST = Object.keys(CARDS);

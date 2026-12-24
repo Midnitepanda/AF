@@ -9,6 +9,9 @@
 
   const FLOOD = 400, DEEP = 62; // how long the water stays, and how high it gets
   const FULL = 40; // the longest you can hold a cannonball
+  const SNACK = 420, HATCH = 330; // Midnight Snack and Tadpoles: how long until the next one
+  // A circle in 16 steps, for the tadpoles
+  const ROUND = [256, 237, 181, 98, 0, -98, -181, -237, -256, -237, -181, -98, 0, 98, 181, 237];
 
   function build(K, { mid, mine, toward2, inside }) {
     const { ONE, px, div, clamp, toward, IN, FIGHTERS, MAP } = K;
@@ -115,6 +118,7 @@
             const more = p.charge + (p.swim ? 14 : 0), w = 30 + more, h = 22 + (more >> 1);
             c.spawn('splash', p.x, p.y - h * ONE, { w, h, damage: 54 + more });
             c.fx('splash', { big: more });
+            if (p.c_high) for (const way of [-1, 1]) c.spawn('wave', p.x + way * 20 * ONE, p.y - 13 * ONE, { vx: way * px(5.4) }); // High Tide
             p.stage = 2; p.time = 0; p.charge = 0; return;
           }
           if (t < 5) { p.vx = 0; return; }
@@ -158,7 +162,11 @@
           c.hover();
           if (t !== 9) return;
           const big = p.belly === 2 ? 1 : 0, tilt = (c.input & IN.DOWN ? 1 : 0) - (c.input & IN.JUMP ? 1 : 0);
-          c.spawn('glob', p.x + p.face * 16 * ONE, mid(p) - 6 * ONE, { vx: p.face * px(big ? 9.4 : 7.6), vy: tilt * px(4.6) - px(0.6), w: big ? 13 : 8, h: big ? 13 : 8, damage: big ? 92 : 48, act: big, stuck: p.ate });
+          // Three Courses: a smaller one above and below it
+          for (const way of p.c_feast ? [-1, 1, 0] : [0]) {
+            const side = way ? 1 : 0, r = big ? 13 : 8;
+            c.spawn('glob', p.x + p.face * 16 * ONE, mid(p) - 6 * ONE, { vx: p.face * px(big ? 9.4 : 7.6), vy: tilt * px(4.6) - px(0.6) + way * px(2.6), w: side ? r - 3 : r, h: side ? r - 3 : r, damage: div(big ? 92 : 48, side + side + 1), act: big, stuck: side ? 0 : p.ate });
+          }
           p.belly = 0; p.ate = 0; p.vx = -p.face * px(big ? 3.4 : 1.6);
           c.fx('spit', { big });
         },
@@ -244,6 +252,9 @@
             if (id === 'cannon' && me.stage === 1) { me.stage = 0; me.time = 6; me.bits = 1; me.vy = -px(8.6); me.charge = Math.min(FULL, me.charge + 20); }
             k.fx('boing', { x: me.x, y: top });
           }
+          if (me.c_snap && o.age > 24 && !o.wait && k.live && !k.safe(foe) && Math.abs(foe.x - o.x) < 34 * ONE && Math.abs(mid(foe) - o.y) < 34 * ONE && k.hurt({ damage: 40, stun: 34, push: [1.4, 5], any: 1 }, foe.x < o.x ? -1 : 1)) { // Snapping Lily
+            o.wait = 110; o.zap = 14; k.fx('chomp'); return;
+          }
           if (o.age < 10 || !lands(foe) || foe.cocoon || foe.trapped) return;
           if (foe.stun) { foe.y = top; foe.vy = -px(6.6); foe.bounce = 0; foe.launched = 1; o.life = o.age; k.fx('boing', { x: foe.x, y: top }); return; }
           // It can't carry anyone else.
@@ -252,7 +263,7 @@
         },
       },
       glob: {
-        w: 8, h: 8, life: 110, most: 2, clash: 1, hit: { damage: 48, stun: 34, push: [3.6, 3.6], splat: 1 },
+        w: 8, h: 8, life: 110, most: 4, clash: 1, hit: { damage: 48, stun: 34, push: [3.6, 3.6], splat: 1 },
         step(k) {
           const { o } = k, y0 = o.y; o.vy = Math.min(o.vy + px(0.07), px(6)); o.x += o.vx; o.y += o.vy;
           const y = o.y >> 8;
@@ -264,6 +275,36 @@
       tide: {
         w: 16, h: 30, life: 90, most: 2, keep: 1, hit: { damage: 105, stun: 46, push: [5.4, 5.6], breaks: 1, quiet: 1 },
         step(k) { const { o } = k; o.x += o.vx; if (o.x < (K.leftAt(200) - 10) * ONE || o.x > (K.rightAt(200) + 10) * ONE) o.life = o.age; },
+      },
+      // High Tide
+      wave: {
+        w: 11, h: 13, life: 34, most: 2, keep: 1, hit: { damage: 38, stun: 34, push: [2.8, 4.6] },
+        step(k) { const { o } = k, y = o.y >> 8; o.x += o.vx; if (o.x < K.leftAt(y) * ONE || o.x > K.rightAt(y) * ONE) o.life = o.age; },
+      },
+      // Midnight Snack: wanders about, now and then changing its mind.
+      fly: {
+        w: 6, h: 6, life: 0, most: 1, clash: 1,
+        step(k) {
+          const { o, me, s } = k, turn = (o.age >> 4) * 7 + o.slot, y = o.y >> 8;
+          o.vx = toward(o.vx, ROUND[turn & 15] * 2, px(0.12)); o.vy = toward(o.vy, ROUND[(turn * 5 + 3) & 15], px(0.12));
+          o.x = clamp(o.x + o.vx, (K.leftAt(y) + 30) * ONE, (K.rightAt(y) - 30) * ONE); o.y = clamp(o.y + o.vy, 90 * ONE, 222 * ONE);
+          const lick = s.things.find((q) => q.type === 'tongue' && q.maker === o.maker);
+          if (me.health <= 0 || me.stun || !k.over(me) && !(lick && Math.abs(lick.x - o.x) < 16 * ONE && Math.abs(lick.y - o.y) < 16 * ONE)) return;
+          me.health = Math.min(me.maxHealth, me.health + 70); o.life = o.age; k.fx('yum');
+        },
+      },
+      // Tadpoles. slot: which side of him it swims on.
+      tad: {
+        w: 5, h: 5, life: 0, most: 2, clash: 1,
+        step(k) {
+          const { o, me, foe, s } = k, at = s.frame + o.slot * 64, n = (at >> 3) & 15, u = at & 7, on = (q) => ROUND[q & 15] * (8 - u) + ROUND[(q + 1) & 15] * u;
+          const x = me.x + on(n) * 4, y = mid(me) + on(n + 12) * 2; // 32 to the sides, 16 up and down
+          o.vx = clamp(x - o.x, -px(9), px(9)); o.vy = clamp(y - o.y, -px(9), px(9)); o.x += o.vx; o.y += o.vy;
+          if (o.age < 20 || !k.live || me.health <= 0) return;
+          const shot = s.things.find((q) => q.maker !== o.maker && q.type !== 'dung' && TASTY(q) && (q.vx || q.vy) && Math.abs(q.x - o.x) < (q.w + 12) * ONE && Math.abs(q.y - o.y) < (q.h + 12) * ONE);
+          if (shot && shot.type !== 'shield') { s.things = s.things.filter((q) => q !== shot); shot.hot = 0; shot.done = 1; o.life = o.age; k.fx('pop'); return; }
+          if (!foe.stun && k.over(foe) && k.hurt({ damage: 20, stun: 18, push: [0.8, 1.8], multi: 1 }, foe.x < me.x ? -1 : 1)) { o.life = o.age; k.fx('pop'); }
+        },
       },
       // time: how deep it is now
       flood: {
@@ -288,7 +329,18 @@
 
     // Once per step
     function tend(s, i, say, spawn) {
-      const p = s.players[i], foe = s.players[1 - i];
+      const p = s.players[i], foe = s.players[1 - i], floor = p.ground ? p.y - 2 * ONE : 0;
+      if (p.c_ooze && p.ground && (p.roll && p.roll % 7 === 3 || !p.stood)) spawn('slime', p.x, floor, { act: p.roll % 3 }); // Swamp Feet
+      p.stood = p.ground ? 1 : 0;
+      if (p.c_snack && s.phase < 2) {
+        if (s.things.some((o) => o.type === 'fly' && o.maker === i)) p.snackRest = SNACK;
+        else if (p.snackRest) p.snackRest--; else spawn('fly', inside(p.x + (p.x > 282 * ONE ? -150 : 150) * ONE), 150 * ONE, { slot: s.frame & 15 });
+      }
+      if (p.c_tads && s.phase < 2) for (const slot of [0, 1]) {
+        const rest = 'tad' + slot;
+        if (s.things.some((o) => o.type === 'tad' && o.maker === i && o.slot === slot)) p[rest] = HATCH;
+        else if (p[rest]) p[rest]--; else spawn('tad', p.x, mid(p), { slot });
+      }
       if (p.swim) {
         p.swim--;
         if (p.prev & IN.JUMP && !p.stun && !p.move && !p.roll && p.vy > -px(3)) p.vy -= px(0.6); // hold jump to swim up

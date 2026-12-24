@@ -46,6 +46,10 @@
         case 'plop': wet(x, y, 14, i, { speed: 2.6 }); burst(x, y, 10, leaf(i), { speed: 2, glow: 0, grav: 0.18 }); return 1;
         case 'gulp': ring(x + e.dir * 14, y - 6, 26, 3, 11, big ? '#ffb0be' : blue, 1, 3); burst(x + e.dir * 12, y - 6, 12, [white, blue], { speed: 2.2, life: 14 }); if (big) { say(x, y - 34, 'Gulp!', '#ffd6dd', 46); jolt(5); } return 1;
         case 'spit': wet(x + e.dir * 16, y - 6, big ? 24 : 12, i, { angle: e.dir > 0 ? 0 : Math.PI, spread: 0.8, speed: 5, grav: 0.1 }); ring(x + e.dir * 16, y - 6, 3, big ? 34 : 20, 11, white, 1, 3); jolt(big ? 7 : 3); if (big) punch(0.02); return 1;
+        case 'yum': say(x, y - 14, 'Yum!', '#d6f59a', 50); burst(x, y, 16, ['#7ee06a', '#d6f59a', '#ffffff'], { speed: 2.4, grav: -0.03, life: 26 }); ring(x, y, 3, 22, 13, '#d6f59a', 1, 2); return 1;
+        case 'chomp': burst(x, y, 18, ['#ffffff', '#ff8ab0', leaf(i)[2]], { speed: 3.6 }); ring(x, y, 24, 5, 10, '#ffffff', 1, 3); jolt(6); return 1;
+        case 'pop': wet(x, y, 12, i, { spread: TAU, speed: 2.8, size: 2 }); ring(x, y, 2, 16, 10, white, 1, 2); return 1;
+        case 'toxin': burst(x, y, 16, ['#d8ffb0', '#7ed65a', '#3c9a3a'], { speed: 2.6, grav: -0.05, life: 26 }); say(x, y - 30, 'Poison!', '#d8ffb0', 48); return 1;
         case 'wet': wet(x, y, big ? 34 : 18, i, { spread: TAU, speed: big ? 5 : 3.6, size: big ? 4 : 3 }); ring(x, y, 4, big ? 44 : 26, 13, white, 1, 3); jolt(big ? 7 : 3); return 1;
         case 'flood': say(x, y - 50, 'Ribbit.', white, 70); jolt(20); punch(0.08); flash(x, y, 220, blue, 22); ring(x, feet, 6, 170, 28, white, 0.22, 5); ring(x, feet, 4, 120, 34, blue, 0.22, 4); wet(x, feet, 70, i, { speed: 9, spread: 1.8, size: 5, life: 54 }); return 1;
       }
@@ -66,10 +70,11 @@
       if (id === 'heavyup' && t > 6 && t < 26) burst(x + p.face * 6, y - 30, 3, [white, blue], { speed: 6, angle: -Math.PI / 2, spread: 0.4, grav: 0.26, life: 22 }); // the spout
       if (id === 'light3' && t === 9) wet(x + p.face * 30, y - 16, 10, i, { angle: p.face > 0 ? 0 : Math.PI, spread: 1.2, speed: 3 });
     }
-    const MINE = { tongue: 1, slime: 1, pad: 1, glob: 1, splash: 1, tide: 1, flood: 1 };
+    const MINE = { tongue: 1, slime: 1, pad: 1, glob: 1, splash: 1, tide: 1, flood: 1, wave: 1, fly: 1, tad: 1 };
     function trail(o, x, y) {
       if (!MINE[o.type]) return 0;
       if (o.type === 'glob' && o.age % 2) wet(x, y, 1, o.maker, { speed: 0.6, spread: TAU, grav: 0.1, life: 18 });
+      if (o.type === 'wave' && o.age % 2) wet(x, y, 1, o.maker, { speed: 2 });
       if (o.type === 'tide') wet(x, y - 10, 3, o.maker, { speed: 3, spread: 1.6 });
       if (o.type === 'pad' && o.age % 26 === 0) wet(x + rnd(-12, 12), y + 4, 1, o.maker, { speed: 0, life: 20, size: 2 });
       return 1;
@@ -116,6 +121,10 @@
           const F = x - w * 0.55; // a flower, sharp petals
           for (const [u, v] of [[-5, -6], [-2, -9], [2, -9], [5, -6]]) poly(g, [[F - 2, Y - 3], [F + u * k, Y - 3 + v * k], [F + 2, Y - 3]], Math.abs(u) > 3 ? '#ff8ab0' : '#ffd6e6');
           poly(lit, ngon(F, Y - 5, 1.6, 6, 0), '#ffe14a');
+          if (me.c_snap) { // teeth all along the edge, snapping shut when it bites
+            const up = o.zap && o.wait ? 9 : 5 + Math.sin(f * 0.1) * 1.2;
+            for (let u = -16; u <= 16; u += 5) { poly(g, [[x + u - 2.6, Y - 2], [x + u * 0.94, Y - 3 - up], [x + u + 2.6, Y - 2]], '#0c1024'); poly(g, [[x + u - 1.6, Y - 2], [x + u * 0.94, Y - 1 - up], [x + u + 1.6, Y - 2]], '#fff4d8'); }
+          }
           if (!o.held) poly(lit, ngon(x, Y + 1, w, 12, 0).map(([u, v]) => [u, Y + 1 + (v - Y - 1) * 0.3]), l3, 0.18); break;
         }
         case 'splash': {
@@ -131,6 +140,21 @@
           const d = o.vx < 0 ? -1 : 1, base = MAP.ground, h = 58 * Math.min(1, o.age / 7), q = Math.sin(f * 0.5) * 2;
           const wave = (k) => [[x - d * 46 * k, base], [x - d * 26 * k, base - h * 0.34 * k], [x - d * 8 * k, base - h * 0.84 * k], [x + d * 10 * k, base - (h + q) * k], [x + d * 27 * k, base - h * 0.82 * k], [x + d * 20 * k, base - h * 0.66 * k], [x + d * 11 * k, base - h * 0.62 * k], [x + d * 10 * k, base - h * 0.3 * k], [x + d * 18 * k, base]];
           poly(g, wave(1.05), '#0c1024'); poly(g, wave(1), deep); poly(g, wave(0.82), blue, 0.9); outline(lit, wave(1).slice(2, 6), white, 2); break;
+        }
+        case 'wave': {
+          const d = o.vx < 0 ? -1 : 1, base = y + 13, h = 27 * Math.min(1, o.age / 4) * Math.min(1, left / 8), pts = (k) => [[x - d * 20 * k, base], [x - d * 9 * k, base - h * 0.5 * k], [x + d * 3 * k, base - h * k], [x + d * 13 * k, base - h * 0.76 * k], [x + d * 6 * k, base - h * 0.5 * k], [x + d * 9 * k, base]];
+          poly(g, pts(1.1), '#0c1024'); poly(g, pts(1), deep); poly(g, pts(0.74), blue); outline(lit, pts(1).slice(1, 4), white, 1); break;
+        }
+        case 'fly': {
+          const w = f % 4 < 2 ? 4 : 1.4, d = o.vx < 0 ? -1 : 1;
+          poly(g, ngon(x, y, 3.4, 6, 0), '#0c1024'); poly(g, ngon(x, y, 2.4, 6, 0), '#3a4a2a'); for (const q of [-1, 1]) poly(g, [[x, y - 1], [x + q * 5, y - 2 - w], [x + q * 2, y]], '#e8f6ff', 0.85);
+          g.fillStyle = '#ff5a4a'; g.fillRect(Math.round(x + d * 2), Math.round(y - 1), 1, 1); lit.globalAlpha = 0.35 + 0.15 * Math.sin(f * 0.12); poly(lit, ngon(x, y, 8, 10, 0), '#b9e070'); lit.globalAlpha = 1; break;
+        }
+        case 'tad': {
+          const a = Math.atan2(o.vy, o.vx || 1), cx = Math.cos(a), sy = Math.sin(a), at = (u, v) => [x + cx * u - sy * v, y + sy * u + cx * v], q = Math.sin(f * 0.6 + o.slot * 2) * 3, main = paint(i, '#ea6420'), light = paint(i, '#ff9c3c');
+          poly(g, [at(-2, -3), at(-12, q - 1), at(-12, q + 1), at(-2, 3)], '#0c1024'); poly(g, [at(6, 0), at(3, -4.6), at(-3, -4), at(-5, 0), at(-3, 4), at(3, 4.6)], '#0c1024');
+          poly(g, [at(-2, -2), at(-10, q), at(-2, 2)], main); poly(g, [at(5, 0), at(2.4, -3.4), at(-3, -3), at(-4, 0), at(-3, 3), at(2.4, 3.4)], main); poly(g, [at(4, -1), at(2, -3), at(-2, -2.4), at(0, -1)], light);
+          const [u, v] = at(2, -1); g.fillStyle = '#ffffff'; g.fillRect(Math.round(u), Math.round(v), 1, 1); lit.globalAlpha = 0.16; poly(lit, ngon(x, y, 8, 10, 0), blue); lit.globalAlpha = 1; break;
         }
         case 'flood': {
           const level = MAP.ground - o.time, a = 0.34, top = [];
