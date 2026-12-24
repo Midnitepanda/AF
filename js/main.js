@@ -119,7 +119,7 @@
   const rules = Object.assign({}, RULES), trying = [[], []], clicks = [0, 0];
   const pads = Pad.create(), cursor = Pad.cursor(), padHeld = [0, 0], padTapped = [0, 0]; // what the controllers of both players hold, and what they just pressed
   let seat = [-1, -1], chose = false; // the controller of each player in a fight on one computer, by the browser's number. chose: someone chose it by hand
-  let state, prev, view, mode = 'alone', foe = -1, bot = null, dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one computer), bot, dev or online. foe: who you fight on this computer, a friend (-1) or a level of js/bot.js. bot: the one that plays right now
+  let state, prev, view, mode = 'alone', foe = -1, bot = null, dummy = 'stand', playing = false, shown = ''; // mode: alone, two (on one computer), bot, dev, online, or show for the showcase (js/showcase.js). foe: who you fight on this computer, a friend (-1) or a level of js/bot.js. bot: the one that plays right now
   let fight = null, online = null, select = null, worn = null, stuck = 0, peek = false; // online: the fight, the room, what both wear and are called, and for how many steps your friend has been silent. peek: the menu is open while you watch, which stops nobody
   const $ = (id) => document.getElementById(id), practice = () => mode !== 'two' && mode !== 'bot', lone = () => !!fight || mode !== 'two', watching = () => !!fight && fight.me < 0;
 
@@ -129,6 +129,7 @@
   // map: stay on this one. Otherwise a random map is a new one every time.
   function reset(map = rules.map) {
     if (fight) return;
+    if (mode === 'show') { state = showcase.scene(); prev = structuredClone(state); bot = null; if (view) view.clear(); dress(); return; }
     state = quest ? quest.create() : Sim.create(kinds, { practice: practice(), rules: practice() ? { map } : { ...rules, map }, seed: Math.floor(Math.random() * 2 ** 31), cards: practice() ? trying : undefined, dev: mode === 'dev' ? dev.numbers : undefined }); prev = structuredClone(state);
     bot = mode !== 'bot' ? null : quest ? quest.brain() : Bot.create({ level: foe });
     if (view) view.clear();
@@ -141,6 +142,7 @@
     if (view) view.tick(state);
   }
   function inputs() {
+    if (mode === 'show') return showcase.inputs();
     const r = [0, 0];
     for (const k of [...held, ...tapped]) if (options.keys[k]) r[options.keys[k][0]] |= options.keys[k][1];
     tapped.clear();
@@ -160,7 +162,7 @@
   }
   // The button that skips the intro: yours online, both players' on one computer
   function skipping() { if (view) view.show.skip = watching() ? '' : lone() ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
-  function dress() { skipping(); if (view && !fight) view.wear(coats(), [menu.name, mode === 'bot' && !quest ? botName() : '']); }
+  function dress() { skipping(); if (view && !fight) view.wear(coats(mode === 'show' ? state.players.map((p) => p.kind) : kinds), [menu.name, mode === 'bot' && !quest ? botName() : '']); }
   function wardrobe() {
     document.querySelectorAll('.coat').forEach((box) => {
       const i = Number(box.dataset.player); box.replaceChildren();
@@ -231,8 +233,9 @@
     if (name) { playing = false; held.clear(); }
   }
   function labels() {
+    $('showPanel').hidden = $('showTold').hidden = mode !== 'show'; $('hold').hidden = mode === 'show';
     const far = mode === 'online', alone = practice() && !far, both = far ? state.players.map((p) => p.kind) : kinds, mine = far ? Math.max(0, fight.me) : 0, name = (i) => worn[1][i] || `Player ${i + 1}`;
-    $('toPractice').hidden = !alone; $('reset').hidden = far;
+    $('toPractice').hidden = $('toWatch').hidden = !alone; $('reset').hidden = far;
     $('back').firstChild.data = watching() ? 'Leave' : far ? 'Leave match' : quest ? 'World map' : 'Main menu';
     $('keys2').hidden = mode !== 'two' && !(alone && dummy === 'keys');
     $('who1').textContent = `${watching() ? name(0) : far || bot ? 'You' : 'Player 1'}: ${FIGHTERS[both[mine]].name}`;
@@ -258,6 +261,15 @@
     if (how === 'dev') dev.open();
     reset(); labels(); battle(true);
   }
+
+  // The showcase. It comes from the Local screen, practice or dev mode, and goes back there.
+  let cameFrom = '';
+  function watch(from) {
+    cameFrom = from; mode = 'show'; playing = true;
+    dev.close(); screen(''); $('over').hidden = true;
+    showcase.open(kinds[0]); labels(); battle(true);
+  }
+  function unwatch() { if (cameFrom === 'setup') { playing = false; if (options.values.full === 1) full(false); go('local'); } else start(cameFrom); }
 
   // The fighter screen, before a fight on this computer: one player for practice, or two
   function choose(how) {
@@ -304,13 +316,14 @@
   // ---- Pausing. The fight itself knows who paused (js/sim.js), and this shows the menu for it. ----
   let stopped = 0, pausedAt = 0, leftAt = -1000; // leftAt: when the browser left full screen by itself
   function pressPause(i = 0) {
+    if (mode === 'show') { unwatch(); return; }
     if (watching() || peek || (fight && stuck >= 40)) { peek = !peek && !state.paused; return; } // while your friend is silent the fight can't pause, but you can still leave
     clicks[i] |= Sim.PAUSE; pausedAt = performance.now(); if (!fight) state.pausing[i] = 0;
   }
   function pauses() {
     if (state.paused) peek = false;
     const who = !playing ? 0 : peek ? 3 : state.paused; // 3: only you, while the fight goes on
-    if (view) view.show.bars = who ? 0 : 1;
+    if (view) view.show.bars = who || mode === 'show' ? 0 : 1; // the showcase has its own words there
     $('hold').style.visibility = playing && state.phase === 5 ? 'hidden' : ''; // the words of the intro are there. The key still pauses
     if (who === stopped) return;
     stopped = who; held.clear();
@@ -343,7 +356,7 @@
   let noteEnd = 0;
   function note(text) { $('note').textContent = text; $('note').hidden = false; clearTimeout(noteEnd); noteEnd = setTimeout(() => { $('note').hidden = true; }, 3500); }
   function plugged(came, went) {
-    const lost = playing && !state.paused && went.length ? went.map((p) => (lone() ? (pads.list.length ? -1 : 0) : seat.indexOf(p.index))).find((i) => i >= 0 && hands[i]) : undefined;
+    const lost = playing && mode !== 'show' && !state.paused && went.length ? went.map((p) => (lone() ? (pads.list.length ? -1 : 0) : seat.indexOf(p.index))).find((i) => i >= 0 && hands[i]) : undefined;
     seats();
     if (lost !== undefined) pressPause(lost); // like taking your hands off: the fight waits for you
     const p = came[came.length - 1], i = p && mode === 'two' && playing ? seat.indexOf(p.index) : -1;
@@ -359,7 +372,7 @@
   function signs() {
     if (fight) { const me = Math.max(0, fight.me); about(state.players[me].kind, state.players[1 - me].kind); } else for (const i of [0, 1]) help(i);
     for (const i of [0, 1]) keyText(i);
-    apply(); skipping(); shown = ''; if (pause.open) pause.hint();
+    apply(); skipping(); showcase.signs(); shown = ''; if (pause.open) pause.hint();
     if (select && menu.where === 'select') select.tell();
   }
   // Once per picture: what the controllers do, in the fight or in a menu
@@ -369,6 +382,7 @@
       const i = playerOf(p), fresh = [...p.fresh];
       if (fresh.length && i >= 0) using(i, p.kind);
       if (options.asking) { const b = fresh[0]; if (b !== undefined) options.press(b); pads.hush(p); continue; }
+      if (mode === 'show' && !menu.where) { for (const what of p.menu) if (mode === 'show' && !menu.where) showcase.press(what); pads.hush(p); continue; }
       if (menu.where || !playing || state.paused || peek) { steer(p, i); pads.hush(p); continue; }
       if (i < 0) continue;
       if (fresh.some((b) => options.buttons[b] === Sim.PAUSE)) { pads.hush(p); pressPause(i); continue; }
@@ -555,6 +569,12 @@
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || menu.where || e.target.closest('input:not([type=range])')) return;
     const key = options.keys[e.code];
+    if (mode === 'show') {
+      const what = { KeyQ: 'before', KeyE: 'after', Escape: 'no' }[e.code] || WAY[e.code];
+      if (!what || (e.repeat && !['up', 'down'].includes(what)) || (what === 'yes' && e.target.closest('button')) || (what === 'no' && performance.now() - leftAt < 400)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); using(0, null); showcase.press(what); // the screen this opens must not hear the same key
+      return;
+    }
     if (!playing) { // the end of a match
       if ($('over').hidden || resting()) return;
       if (key && key[1] & (IN.JUMP | IN.UP)) ending.move(-1); else if (key && key[1] === IN.DOWN) ending.move(1);
@@ -594,7 +614,7 @@
   const pause = Pause.create({
     cursor,
     answers() { const i = mode === 'two' && state.paused ? state.paused - 1 : 0; return hands[i] ? Pad.answers(hands[i]) : [keyOf(i, 'light'), keyOf(i, 'heavy')]; },
-    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'again') { reset(); battle(true); } else if (watching()) $('watchStop').click(); else if (quest) toMap(); else home(); },
+    go(name) { if (name === 'on') pressPause(fight ? 0 : state.paused - 1); else if (name === 'watch') watch(mode); else if (name === 'again') { reset(); battle(true); } else if (watching()) $('watchStop').click(); else if (quest) toMap(); else home(); },
     watching,
     page(name) { if (name === 'cards') holding(); else if (name === 'options') { $('pauseOptions').append($('optAll')); options.draw(); } },
   });
@@ -621,6 +641,11 @@
       for (const id of Object.keys(FIGHTERS)) choices(box, Profile.has(id) ? [[id, FIGHTERS[id].name, SKINS[id][0].look.base]] : [], kinds[i], (v) => setFighter(i, v));
     });
   }
+  const showcase = Showcase.create({
+    make, name: (what) => keyOf(0, what), play: Effects.play, start: () => reset(), back: unwatch,
+    answers: () => (hands[0] ? [...Pad.answers(hands[0]), Pad.NAMES[hands[0]][9]] : ['Enter', 'Esc', '']), turns: () => (hands[0] ? Pad.NAMES[hands[0]].slice(4, 6) : ['Q', 'E']),
+    practice(kind) { const how = cameFrom === 'dev' ? 'dev' : 'alone'; mode = how; playing = false; setFighter(0, kind); start(how); },
+  });
   roster(); Profile.on(() => { roster(); wardrobe(); });
   for (const i of [0, 1]) { help(i); keyText(i); tryouts(i); }
   foe = Bot.LEVELS[menu.load('law-foe')] ? Number(menu.load('law-foe')) : -1; opponents();
@@ -642,7 +667,7 @@
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; labels(); });
   const click = (id, does) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); does(e.currentTarget); });
   click('go', () => choose(foe < 0 ? 'two' : 'bot'));
-  click('alone', () => choose('alone'));
+  click('alone', () => choose('alone')); click('watch', () => watch('setup'));
   click('again', (b) => { if (quest && b.textContent === 'Continue') { quest = null; journey.after(); } else if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start(mode); });
   click('settings', () => { if (quest) toMap(); else if (fight) { stop(); online.open(); } else go('local'); });
   click('leave', home); click('toHome', leave);
@@ -662,10 +687,10 @@
       owed = Math.min(owed + now - last, 100); last = now;
       control(now);
       if (menu.where === 'select') Music.play('select', select.set ? 0.45 : 1); // quieter once everyone here has chosen
-      else Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
+      else Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek || mode === 'show') ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
       if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (shop.here) shop.frame(now); if (menu.where === 'campaign') journey.frame(now); if (!fight) { owed = 0; return; } }
-      const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
+      const fast = mode === 'dev' ? dev.pace : mode === 'show' ? showcase.pace : 1; // 0: paused
       if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);
       while (owed >= pace) {
@@ -673,11 +698,12 @@
         if (!playing) continue;
         if (fight) { step(); continue; }
         if (quest) quest.step(state);
+        if (mode === 'show' && showcase.over) { showcase.again(); reset(); }
         prev = structuredClone(state);
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
         if (state.paused || state.back) continue;
-        view.react(events, state); view.tick(state); Effects.react(events, state); Effects.tick(state);
+        view.react(events, state); view.tick(state); if (mode !== 'show' || showcase.loud) { Effects.react(events, state); Effects.tick(state); }
         if (state.phase === 3 && quest) { questOver(); continue; }
         if (state.phase === 3) {
           over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
@@ -691,5 +717,5 @@
   }).catch(() => { $('hint').textContent = 'The pictures did not load. Refresh to try again.'; });
   screen('home');
   if (online.asked) { settings('onRules', online.rules); screen('online'); online.start(); }
-  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, get select() { return select; }, menu, dev, pause }; // for tests
+  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, get select() { return select; }, menu, dev, pause, showcase }; // for tests
 })();
