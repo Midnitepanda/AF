@@ -85,6 +85,27 @@
         },
       },
     ],
+    fox: [
+      { name: 'Foxfire', look: { base: '#148f98', light: '#7af8e8', dark: '#0c3a4c', magic: '#28e8d4', hot: '#e0fffa', night: '#06202c' } },
+      {
+        name: 'Silver fox', look: { base: '#b02c5c', light: '#ff9ac0', dark: '#4a1030', magic: '#ff4a88', hot: '#ffe4ee', night: '#24061a' },
+        swap: {
+          '#7a2412': '#3c4258', '#d4521c': '#8088a4', '#ff8a34': '#b8c2d8', '#ffbe6e': '#e4eaf6', '#c8a894': '#a8b0c4', '#fbeedd': '#ffffff', // fur
+          '#1a1640': '#2a0c1c', '#2f2c78': '#5c1a38', '#5552b8': '#98385c', // cloth
+          '#0f8f98': '#b01c5c', '#3ff0dc': '#ff5c98', '#e0fffa': '#ffe4ee', // fire
+        },
+      },
+    ],
+    crow: [
+      { name: 'Bad news', look: { base: '#5a6484', light: '#d0d6e6', dark: '#1a2034', magic: '#c4d2ff', hot: '#ffffff', night: '#0a0c16' } },
+      {
+        name: 'White raven', look: { base: '#a87a28', light: '#ffe08a', dark: '#3a2410', magic: '#ffc84a', hot: '#fff8dc', night: '#1a1006' },
+        swap: {
+          '#0e1220': '#6a7088', '#20283e': '#b4bccc', '#3c4866': '#eef0f8', '#7484a8': '#ffffff', // feathers and coat
+          '#4a0c1c': '#1c2a4c', '#a01c30': '#34569c', '#e8485a': '#6c9cf0', // seals and trim
+        },
+      },
+    ],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;
