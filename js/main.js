@@ -152,10 +152,10 @@
     }
     return r;
   }
-  // Skins: player 1 wears what you chose in the menu. When both would look the same, player 2 gets the next one.
+  // Skins: player 1 wears what you chose in the menu. When both would look the same, player 2 gets one of the two that everyone has.
   function coats([a, b] = kinds) {
     const one = menu.worn[a], two = second[b] || 0;
-    return [one, a === b && one === two ? (two + 1) % SKINS[b].length : two];
+    return [one, a === b && one === two ? (one ? 0 : 1) : two];
   }
   // The button that skips the intro: yours online, both players' on one computer
   function skipping() { if (view) view.show.skip = watching() ? '' : lone() ? keyOf(0, 'light') : [0, 1].map((i) => keyOf(i, 'light')).join(' and '); }
@@ -163,7 +163,7 @@
   function wardrobe() {
     document.querySelectorAll('.coat').forEach((box) => {
       const i = Number(box.dataset.player); box.replaceChildren();
-      choices(box, SKINS[kinds[i]].map((k, n) => [n, k.name, k.look.base]), coats()[i], (n) => { if (i) second[kinds[1]] = n; else menu.wear(kinds[0], n); wardrobe(); dress(); });
+      choices(box, SKINS[kinds[i]].map((k, n) => [n, k.name, k.look.base]).filter(([n]) => Profile.owns(kinds[i], n)), coats()[i], (n) => { if (i) second[kinds[1]] = n; else menu.wear(kinds[0], n); wardrobe(); dress(); });
     });
   }
   // What the keys are called, for player i
@@ -224,7 +224,7 @@
     box.replaceChildren();
     choices(box, [[-1, 'A friend'], ...Bot.LEVELS.map((l, n) => [n, `${l.name} bot`])], foe, (n) => { foe = n; menu.save('law-foe', n); drawSeats(); });
   }
-  // Which screen is open: 'home', 'setup', 'select', 'online', 'options', 'bye', or '' for the arena.
+  // Which screen is open: 'home', 'setup', 'select', 'online', 'options', 'shop', 'locker', or '' for the arena.
   function screen(name) {
     cursor.close(); menu.show(name); options.stop();
     if (name) { playing = false; held.clear(); }
@@ -261,7 +261,7 @@
   // The fighter screen, before a fight on this computer: one player for practice, or two
   function choose(how) {
     mode = how; screen('select'); seats();
-    const all = Object.keys(FIGHTERS), both = how === 'bot' ? [kinds[0], all[Math.floor(Math.random() * all.length)]] : kinds; // a bot starts as someone random, and you can change that
+    const all = Object.keys(FIGHTERS).filter(Profile.has), both = how === 'bot' ? [kinds[0], all[Math.floor(Math.random() * all.length)]] : kinds; // a bot starts as someone random, and you can change that
     select.open({ names: how === 'two' ? ['Player 1', 'Player 2'] : how === 'bot' ? [menu.name || 'You', botName()] : ['Player 1'], kinds: both, solo: how === 'bot', back: () => screen('setup'), done(picked) { picked.forEach((id, i) => setFighter(i, id)); start(how); } });
   }
   // Online, everyone chooses on their own computer. Choosing also means you're ready.
@@ -357,6 +357,7 @@
       if (menu.where === 'select') { if (i >= 0) select.press(i, what); if (menu.where !== 'select') break; continue; }
       if (menu.where && menu.where !== 'home' && !cursor.at) { cursor.open($('home')); if (way || what === 'yes') continue; } // a link or the mouse opened this screen: first show where you are
       if (menu.where === 'home') menu.press(what === 'start' ? 'yes' : what);
+      else if (shop.here && (what === 'before' || what === 'after')) shop.turn(what === 'before' ? -1 : 1);
       else if (menu.where) {
         const go = $({ setup: 'go', online: 'ready' }[menu.where] || 'toHome');
         if (way) cursor.move(what); else if (what === 'yes') cursor.press(); else if (what === 'no') home(); else if (what === 'start' && go.id !== 'toHome' && go.getClientRects().length) go.click();
@@ -386,8 +387,10 @@
     endedAt = performance.now(); playing = false; held.clear(); $('cards').hidden = $('wait').hidden = true;
     $('overTitle').textContent = title; $('over').hidden = false; $('overText').hidden = true;
     $('again').textContent = 'Rematch'; $('settings').textContent = fight ? 'Back to room' : 'Settings';
-    ending.first(); Effects.play('victory');
+    ending.first(); Effects.play('victory'); $('overCoins').hidden = true;
   }
+  // Coins for the fight that just ended. Practice, dev mode and a friend on the same computer pay nothing.
+  function pay(what) { const { coins } = Profile.earn(what); $('overCoins').textContent = `+${coins} coins`; $('overCoins').hidden = !coins; }
   function home() {
     if (fight) stop();
     online.leave(); dev.close();
@@ -397,7 +400,7 @@
   }
   // Esc and the Back button: from the fighter screen to where you came from, from everywhere else to the main menu
   function leave() { if (menu.where === 'select') select.back(); else home(); }
-  // One of the five buttons in the main menu, or 'home' to go back
+  // One of the buttons in the main menu, or 'home' to go back
   function go(name) {
     if (options.values.full === 2) full(true);
     if (name === 'home') home();
@@ -405,7 +408,7 @@
     else if (name === 'online') { settings('onRules', online.rules); screen('online'); online.open(); }
     else if (name === 'options') { $('options').append($('optAll')); screen('options'); options.draw(); }
     else if (name === 'dev') start('dev');
-    else { screen('bye'); window.close(); } // a browser only closes windows that a page opened, so there is a goodbye too
+    else if (name === 'shop' || name === 'locker') { screen(name); shop.open(name); }
   }
 
   // ---- Playing online (js/online.js has the rooms, js/rollback.js keeps both fights the same) ----
@@ -444,6 +447,7 @@
     if (fight.sure.phase !== 3) return;
     state = prev = fight.sure;
     over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
+    if (!watching()) pay({ from: 'online', won: state.winner === fight.me });
     online.over(); ending.first(); // which buttons there are depends on the room
   }
   // After a match: who already wants another one?
@@ -551,6 +555,7 @@
       if (menu.where === 'options' && options.values.full !== 1) full(options.values.full === 2);
     },
   });
+  const shop = Shop.create({ menu, make, cursor, play: Effects.play });
   const ending = Menu.list($('overList'), () => {});
   const pause = Pause.create({
     cursor,
@@ -563,7 +568,7 @@
   function setFighter(i, id) {
     kinds[i] = id; help(i); tryouts(i); wardrobe();
     if (playing) { renew(); labels(); } else reset();
-    document.querySelectorAll(`.pick[data-player="${i}"]:not(.coat)`).forEach((box) => press([...box.children], box.children[Object.keys(FIGHTERS).indexOf(id)]));
+    document.querySelectorAll(`.pick[data-player="${i}"]:not(.coat)`).forEach((box) => press([...box.children], box.children[Object.keys(FIGHTERS).filter(Profile.has).indexOf(id)]));
   }
   const dev = Dev.create({
     make, choices, kinds, reset: renew, state: () => state, fighter: setFighter,
@@ -575,10 +580,14 @@
       tryouts(i); renew();
     },
   });
-  document.querySelectorAll('.pick[data-player]:not(.coat)').forEach((box) => {
-    const i = Number(box.dataset.player);
-    choices(box, Object.keys(FIGHTERS).map((id) => [id, FIGHTERS[id].name, SKINS[id][0].look.base]), kinds[i], (id) => setFighter(i, id));
-  });
+  // The fighters you can practice with: again when one is unlocked
+  function roster() {
+    document.querySelectorAll('.pick[data-player]:not(.coat)').forEach((box) => {
+      const i = Number(box.dataset.player); box.replaceChildren();
+      for (const id of Object.keys(FIGHTERS)) choices(box, Profile.has(id) ? [[id, FIGHTERS[id].name, SKINS[id][0].look.base]] : [], kinds[i], (v) => setFighter(i, v));
+    });
+  }
+  roster(); Profile.on(() => { roster(); wardrobe(); });
   for (const i of [0, 1]) { help(i); keyText(i); tryouts(i); }
   foe = Bot.LEVELS[menu.load('law-foe')] ? Number(menu.load('law-foe')) : -1; opponents();
   apply(); settings(); catalog(); wardrobe(); drawSeats();
@@ -598,7 +607,7 @@
   click('alone', () => choose('alone'));
   click('again', (b) => { if (fight) { battle(true); online.ready(b.textContent === 'Rematch'); } else start(mode); });
   click('settings', () => { if (fight) { stop(); online.open(); } else go('local'); });
-  click('leave', home); click('toHome', leave); click('stay', home);
+  click('leave', home); click('toHome', leave);
   click('normal', () => { Object.assign(rules, RULES); remember(); settings(); });
   click('hold', () => pressPause());
   click('devHide', () => devPanel(false)); click('devShow', () => devPanel(true)); click('devNormal', () => dev.normal());
@@ -617,7 +626,7 @@
       if (menu.where === 'select') Music.play('select', select.set ? 0.45 : 1); // quieter once everyone here has chosen
       else Music.play(menu.where || !playing ? 'menu' : 'fight', playing && (state.paused || peek) ? 0.35 : 1);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
-      if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (!fight) { owed = 0; return; } }
+      if (menu.where) { menu.frame(now); if (menu.where === 'select') select.frame(now); if (shop.here) shop.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
       if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);
@@ -632,7 +641,7 @@
         view.react(events, state); view.tick(state); Effects.react(events, state); Effects.tick(state);
         if (state.phase === 3) {
           over(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
-          if (bot) { $('overText').textContent = state.winner ? `The ${botName().toLowerCase()} won.` : `You beat the ${botName().toLowerCase()}!`; $('overText').hidden = false; }
+          if (bot) { pay({ from: 'bot', level: foe, won: !state.winner }); $('overText').textContent = state.winner ? `The ${botName().toLowerCase()} won.` : `You beat the ${botName().toLowerCase()}!`; $('overText').hidden = false; }
         }
       }
       pauses(); dealt();

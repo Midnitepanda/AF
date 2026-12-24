@@ -70,14 +70,14 @@
       dash: px(6.2), dashFrames: 11,
     },
     fox: {
-      name: 'Saffron', speed: 88, power: 94, reach: 4, health: 1020,
+      name: 'Saffron', speed: 88, power: 97, reach: 4, health: 1030,
       w: 22, h: 30, run: px(3.2), groundAccel: px(0.5), airAccel: px(0.3),
       gravity: px(0.29), jump: px(6.9), airJump: px(6.1), airJumps: 1, maxFall: px(5.8),
       rollSpeed: px(5), rollFrames: 20, rollSafe: 12, rollRest: 10, glide: 0,
       dash: px(7.2), dashFrames: 8,
     },
     crow: {
-      name: 'Omen', speed: 95, power: 130, reach: 5, health: 1230,
+      name: 'Omen', speed: 95, power: 122, reach: 5, health: 1160,
       w: 20, h: 36, run: px(2.5), groundAccel: px(0.4), airAccel: px(0.27),
       gravity: px(0.28), jump: px(6.7), airJump: px(5.8), airJumps: 2, maxFall: px(5.4),
       rollSpeed: px(4.4), rollFrames: 22, rollSafe: 13, rollRest: 11, glide: px(1.7),

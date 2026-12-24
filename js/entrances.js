@@ -177,6 +177,58 @@
         for (let k = 0; k < 3; k++) { const u = ((all + k * 30) % 90) / 90, r = 1.5 + u * 2, x = 16 + u * 10, y = -28 - u * 24; if (t < 38 || t > 80) { T.line(x - r, y - r, x + r, y - r, T.look.hot, 1 - u); T.line(x + r, y - r, x - r, y + r, T.look.hot, 1 - u); T.line(x - r, y + r, x + r, y + r, T.look.hot, 1 - u); } }
       },
     },
+    // Tries on both masks, and the foxfires light up one by one
+    fox: {
+      len: 118, moves: [[4, 'mask'], [34, 'dance'], [62, 'flames'], [92, '']],
+      chosen: [['clang', 0.5, 1.5], ['burn', 0.6, 1.2]],
+      sounds: [[8, 'pop', 0.5, 1.3], [37, 'dash-magic', 0.7, 1.2], [42, 'swing-blade', 0.7], [70, 'cast', 0.6, 1.1], [78, 'cast', 0.6, 1.2], [86, 'cast', 0.6, 1.3]],
+      shift: (t) => (t < 37 ? 0 : t < 50 ? 18 * out(part(t, 37, 45)) : 18 * (1 - out(part(t, 50, 68)))),
+      under(T, t, all) {
+        const rise = out(part(all, 0, 24)); T.ball(0, -34, 26 * rise, T.look.dark, 1); T.ball(0, -34, 23 * rise, T.look.base, 0.5); T.ngon(0, -34, 26 * rise, 24, 0, T.look.light, 0.8);
+        for (const [side, from, red] of [[-1, 6, 1], [1, 14, 0]]) { // the masks she isn't wearing
+          const u = out(part(all, from, from + 14)), x = side * 27 * u, y = -48 + Math.sin(all * 0.06 + side) * 3, at = (list, color) => T.poly(list.map(([a, b]) => [x + a * u, y + b * u]), color, 1);
+          if (u <= 0) continue;
+          at(red ? [[-8, -6], [-6, -16], [-2, -9], [2, -9], [6, -16], [8, -6], [8, 4], [4, 9], [-4, 9], [-8, 4]] : [[-7, -8], [0, -11], [7, -8], [7, 2], [0, 11], [-7, 2]], red ? '#e02c48' : '#d8f4ff');
+          for (const q of [-1, 1]) at([[q * 1.4, -2], [q * 5, -4], [q * 4, 1]], '#0c0a18');
+          at(red ? [[-4, 3], [4, 3], [3, 6], [-3, 6]] : [[-1.6, 3], [1.6, 3], [0, 7]], '#0c0a18');
+        }
+      },
+      over(T, t, all) {
+        [[-26, -8], [27, -14], [2, -64]].forEach(([x, y], k) => { // three foxfires
+          const u = out(part(all, 68 + k * 8, 78 + k * 8)); if (u <= 0) return;
+          const h = (9 + Math.sin(all * 0.3 + k * 2) * 1.5) * u, w = 4.6 * u, sway = Math.sin(all * 0.2 + k) * 2;
+          T.poly([[x - w, y], [x - w * 0.8, y - h * 0.6], [x + sway, y - h * 1.7], [x + w, y - h * 0.6], [x + w * 0.8, y], [x, y + w]], T.look.magic, 0.9); T.poly([[x - w * 0.5, y], [x + sway * 0.5, y - h], [x + w * 0.5, y], [x, y + w * 0.6]], T.look.hot, 1);
+          T.ring(x, y, t - 70 - k * 8, 22, T.look.hot);
+        });
+        if (t >= 38 && t < 50) { const a = 1 - part(t, 40, 50); T.line(-34, -20, 34, -26, T.look.hot, a); T.line(-34, -14, 30, -18, T.look.light, a); T.bump(38, 3); }
+      },
+    },
+    // A crow lands, he writes a name in the air, and the giant quill comes down on it
+    crow: {
+      len: 122, moves: [[2, 'letter'], [30, 'appoint'], [58, '']],
+      chosen: [['feathers', 0.9, 0.8], ['bell', 0.6, 0.8]],
+      sounds: [[2, 'flap', 0.6], [12, 'shield-throw', 0.5, 1.4], [36, 'cast', 0.5, 1.3], [66, 'spike', 0.8], [68, 'crater', 0.6], [76, 'feathers', 0.6]],
+      under(T, t, all) {
+        const rise = out(part(all, 0, 26)); T.ball(0, -36, 27 * rise, T.look.light, 0.9); T.ball(0, -36, 24 * rise, T.look.hot, 0.35); // a pale moon
+        for (let k = 0; k < 6; k++) { // his birds, round and round
+          const a = all * 0.03 + k * 1.05, x = Math.cos(a) * 34, y = -44 + Math.sin(a * 1.4 + k) * 20, d = Math.sin(a) > 0 ? -1 : 1, w = Math.sin(all * 0.5 + k * 2) * 5;
+          if (all > 4 + k * 4) T.poly([[-8, 0], [-3, -1], [-6, -3 - w], [0, -2], [4, -2], [9, 0], [3, 2], [-4, 2]].map(([u, v]) => [x + u * d, y + v]), T.look.dark, 1);
+        }
+      },
+      over(T, t, all) {
+        for (let k = 0; k < 5; k++) { // the letters
+          const u = part(all, 12 + k * 3, 34 + k * 3); if (u <= 0 || (u >= 1 && k > 2)) continue;
+          const x = u < 1 ? 14 + u * (20 + k * 12) : [30, -30, 24][k], y = u < 1 ? -30 - Math.sin(u * Math.PI) * 26 : -58 + k * 12 + Math.sin(all * 0.06 + k * 2) * 2, a = u < 1 ? u * 6 : 0.2 - k * 0.2;
+          const put = (list, color) => T.poly(list.map(([p, q]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a)]), color, 1);
+          put([[-7, -5], [7, -5], [7, 5], [-7, 5]], '#06070d'); put([[-6, -4], [6, -4], [6, 4], [-6, 4]], '#f2eada'); put([[-6, -4], [6, -4], [0, 1]], '#b8ac98'); put([[-1.6, -1], [1.6, -1], [1.6, 2], [-1.6, 2]], '#e8485a');
+        }
+        if (t >= 58 && t < 110) { // his appointment
+          const y = -150 * (1 - part(t, 58, 66) ** 2), a = 1 - part(t, 96, 110), S = (list, color) => T.poly(list.map(([p, q]) => [30 + p, y + q]), color, a);
+          S([[-1, 0], [-4, -16], [-10, -34], [-10, -62], [2, -80], [11, -62], [10, -36], [4, -16]], '#06070d'); S([[-2, -16], [-8, -34], [-8, -61], [1, -76], [1, -16]], '#7484a8'); S([[1, -16], [1, -76], [9, -61], [8, -36], [3, -16]], '#3c4866'); T.line(30, y, 30, y - 70, T.look.hot, a);
+          if (t >= 66) { T.ring(30, 0, t - 66, 34, T.look.hot, 0.3); if (t < 69) { T.bump(36, 5); T.jolt(3); } }
+        }
+      },
+    },
   };
   root.Entrances = ENTRANCES;
 })(self);

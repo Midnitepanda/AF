@@ -47,8 +47,7 @@
           if (t === 3) c.fx('dash', { dir: p.face });
           p.vx = t < 3 ? 0 : t < 11 ? p.face * px(10.5) : toward(p.vx, 0, px(1.2));
           if (c.press & IN.SPECIAL && t > 4) p.again = 1;
-          if (p.again && t >= 13 && p.stage < 2) { const n = p.stage + 1; p.face = c.dir || away(p, c.foe); c.go('dance', 0); p.charge = n; p.stage = 0; if (n < 3) p.again = 0; }
-          if (p.charge > 2) c.end();
+          if (p.again && t >= 13 && p.charge < 2) { const n = p.charge + 1; p.face = c.dir || away(p, c.foe); c.go('dance', 0); p.charge = n; p.again = 0; }
         },
       },
       charge: {
