@@ -16,6 +16,9 @@
     const nameOf = (id) => { const b = root.Boss && root.Boss.LIST.find((q) => q.id === id); return id === 'you' ? FIGHTERS[save.kind].name : FIGHTERS[id] ? FIGHTERS[id].name : (b && b.name) || NAMES[id] || id; };
     const person = (kind) => ({ kind, p: makePlayer(kind, 0, 1), actor: Acting.create() });
 
+    // Fighters that came to the game after you won their chapter are yours too.
+    CHAPTERS.slice(0, Math.floor(save.won / 5)).forEach((c) => c.frees.forEach((id) => { if (FIGHTERS[id] && root.Profile) root.Profile.unlock(id); }));
+
     // ---- The world map ----
     const nodes = LEVELS.map((l, n) => {
       const [x, y] = Worldmap.NODES[l.chapter][n % 5], b = make('button');

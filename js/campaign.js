@@ -4,11 +4,11 @@
 // the fight from outside, once per step (TWISTS), so the rules in sim.js stay the same. That only works on one computer, never online.
 // kind: the enemy. If you play that fighter yourself, or it isn't in the game yet, `or` takes its place.
 // level: a place in Bot.LEVELS. health: the enemy's, in percent. cards: what the enemy holds. then: a second enemy, right after the first.
-// boss: an id in js/boss.js. Without that file, the bot named in `kind` stands in.
+// boss: an id in js/boss.js, which brings its own fighter, health and moves, so the rest of its line only counts without that file.
 (function (root) {
   'use strict';
   const node = typeof module !== 'undefined', get = (name, file) => (node ? require(file) : root[name]);
-  const Sim = get('Sim', './sim.js'), Cards = get('Cards', './cards.js'), Bot = get('Bot', './bot.js');
+  const Sim = get('Sim', './sim.js'), Cards = get('Cards', './cards.js'), Bot = get('Bot', './bot.js'), Boss = get('Boss', './boss.js');
   const { FIGHTERS } = Sim;
 
   const CHAPTERS = [
@@ -172,12 +172,12 @@
   // Level n for this fighter. create() makes the first fight, next(state) the one after it, if there is one.
   function play(s, n) {
     const L = LEVELS[n], map = CHAPTERS[L.chapter].map, Maps = get('Maps', './maps.js').LIST[map], twist = TWISTS[L.twist], held = cardsFor(s, n), all = L.then ? [L, L.then] : [L];
-    const boss = L.boss && root.Boss && root.Boss.LIST.some((b) => b.id === L.boss) ? L.boss : '';
+    const boss = L.boss && Boss && Boss.of(L.boss) ? L.boss : '';
     let at = 0;
-    const kindAt = () => (boss ? root.Boss.kind(boss) : real(all[at], s.kind));
+    const kindAt = () => (boss ? all[at].or : real(all[at], s.kind));
     function create(health) {
       const e = all[at], rules = { wins: 1, cards: 0, start: 0, loserOnly: 0, health: 100, map }, seed = Math.floor(Math.random() * 2 ** 31);
-      const state = Sim.create([s.kind, kindAt()], { seed, cards: [held, boss ? [] : e.cards || []], rules: boss ? { ...rules, ...root.Boss.rules(boss), map } : rules });
+      const state = Sim.create([s.kind, kindAt()], { seed, cards: [held, boss ? [] : e.cards || []], rules: boss ? { ...rules, ...Boss.rules(boss), map } : rules });
       const [p, q] = state.players;
       if (!boss) q.maxHealth = q.health = Math.trunc((q.maxHealth * e.health) / 100);
       if (health) p.health = Math.min(p.maxHealth, health);
@@ -188,7 +188,7 @@
       n, level: L, boss,
       get kind() { return kindAt(); }, get many() { return all.length; }, get at() { return at; },
       create() { at = 0; return create(0); },
-      brain: () => (boss ? (root.Boss.brain ? root.Boss.brain(boss) : { press: () => 0 }) : Bot.create({ level: all[at].level })),
+      brain: () => (boss ? Boss.brain(boss) : Bot.create({ level: all[at].level })),
       // The next enemy, or null. You keep your health and get a fifth of it back.
       next(state) { if (state.winner !== 0 || at + 1 >= all.length) return null; at++; const p = state.players[0]; return create(p.health + Math.trunc(p.maxHealth / 5)); },
       step(state) { if (twist && twist.step && state.phase === 1 && !state.paused && !state.back) twist.step(state, Maps); },

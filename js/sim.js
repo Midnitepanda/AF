@@ -10,6 +10,7 @@
   const Attacks = typeof module !== 'undefined' ? require('./attacks.js') : root.Attacks;
   const Maps = typeof module !== 'undefined' ? require('./maps.js') : root.Maps;
   const Cards = typeof module !== 'undefined' ? require('./cards.js') : root.Cards;
+  const Boss = typeof module !== 'undefined' ? require('./boss.js') : root.Boss;
 
   const ONE = 256;
   const div = (a, b) => Math.trunc(a / b);
@@ -94,6 +95,7 @@
     bogwick: { name: 'Leap frog', rise: px(3.6), fast: 1 },
     tribbles: { name: 'Cushion surf', fast: 1, reach: 4 },
   };
+  Boss.fighters(FIGHTERS, BIG, px);
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
   // Hold heavy on the ground to charge it. It's full after CHARGE steps and lets go by itself at CHARGE_MAX.
@@ -225,6 +227,7 @@
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
     if (o.dev) s.dev = o.dev;
+    if (Boss.of(rules.boss)) { kinds = [kinds[0], Boss.kind(rules.boss)]; s.boss = Boss.fresh(rules.boss, seed); } // see boss.js
     useMap(s);
     s.players = kinds.map((kind, i) => makePlayer(kind, i ? 360 : 200, i ? -1 : 1, cards[i], rules, o.dev && o.dev[i]));
     if (!o.practice && rules.start) { s.round = 0; deal(s, [rules.start, rules.start]); } else if (!o.practice) intro(s);
@@ -888,6 +891,11 @@
     let damage = div(div(m.damage * p.power, 100) * damageScale(q.wear), 100);
     if (charged) damage = div(damage * 3, 2);
     if (broke) damage >>= 1;
+    if (s.boss && i === 0) {
+      p.best = Math.max(p.best, q.combo + 1);
+      if (!m.quiet) gainEnergy(p, 3 + (damage >> 3));
+      return dent(s, i, q, damage, say);
+    }
     const armored = doing && q.health > 0 && (q.move === M.BIG && BIG[q.kind].armor || within(doing.armor, q.time) && !q.stage || doing.armorHold && q.charge > 0 && !q.stage) && !(m.quiet && m.breaks);
     if (armored) damage >>= 1;
     q.health = Math.max(m.multi && m.quiet || armored || s.dev && s.dev[1 - i].safe ? 1 : 0, q.health - damage);
@@ -953,7 +961,7 @@
       s.phase = 2;
       s.winner = a.health > 0 ? 0 : b.health > 0 ? 1 : -1; // both down: nobody scores
       if (s.winner >= 0) s.wins[s.winner]++;
-      s.timer = matchWon(s) ? FINISH : KO_TIME;
+      s.timer = matchWon(s) ? finish(s) : KO_TIME;
       events.push({ type: 'ko', player: s.winner, x: a.x, y: a.y, dir: 1 });
     } else if (s.phase === 0 || s.phase === 2) {
       if (--s.timer > 0) return;
@@ -970,6 +978,8 @@
       if (--s.timer <= 0 || (s.skip[0] && s.skip[1])) { s.phase = 0; s.timer = READY; }
     }
   }
+  // How long the end of the match takes. A boss goes down slower.
+  const finish = (s) => (s.boss && s.winner === 0 ? 66 + Boss.of(s.boss.id).fall : FINISH);
   const matchWon = (s) => s.winner >= 0 && s.wins[s.winner] >= s.rules.wins;
   function intro(s) { s.phase = 5; s.timer = INTRO; s.skip = [0, 0]; s.tapped = [-1, -1]; }
   function nextRound(s) {
@@ -1214,7 +1224,8 @@
     s.frame++;
     const live = s.phase === 1;
     if (live) stepMap(s, events);
-    s.players.forEach((p, i) => stepPlayer(s, i, live ? inputs[i] | 0 : 0, events));
+    s.players.forEach((p, i) => stepPlayer(s, i, s.boss && i ? lead(s, i, events) : live ? inputs[i] | 0 : 0, events));
+    if (s.boss && MAP.deck) { const p = s.players[1], half = (FIGHTERS[p.kind].w * ONE) >> 1; p.x = clamp(p.x, MAP.deck.x0 * ONE + half, MAP.deck.x1 * ONE - half); } // too big to fall off
     if (MAP.deck) s.players.forEach((p, i) => fallen(p, i, events));
     if (live) strike(s, events);
     stepThings(s, events, live);
@@ -1229,14 +1240,35 @@
     return events;
   }
 
+  // The boss's own buttons and attacks. When it gets angrier it drops everything and roars.
+  function lead(s, i, events) {
+    const p = s.players[i], bits = Boss.think(s, i, { IN, ONE, begin: (q, name) => begin(q, M[name]) });
+    if (bits >= 0) return bits;
+    p.move = 0; p.stun = 0; s.boss.down = 0; s.boss.poise = Boss.of(s.boss.id).poise; p.lag = 40; p.mercy = 40;
+    events.push({ type: 'fx', fx: 'bossRage', player: i, kind: p.kind, x: p.x, y: p.y - ((FIGHTERS[p.kind].h * ONE) >> 1), dir: p.face, n: s.boss.rage });
+    return 0;
+  }
+  // A hit on a boss: it hurts, but only wearing it down stops it. While it staggers, everything hurts more.
+  function dent(s, i, q, damage, say) {
+    const b = s.boss, open = q.stun > 0;
+    if (open) damage = div(damage * 5, 4);
+    q.health = Math.max(0, q.health - damage); q.calm = 0; q.wear = 0; q.combo++;
+    if (!open) { q.combo = Math.min(q.combo, 40); b.poise -= damage; }
+    if (q.health > 0 && !open && b.poise <= 0) { b.poise = Boss.of(b.id).poise; q.stun = Boss.STAGGER; q.move = 0; q.lag = 0; q.vx = 0; q.launched = 0; say('stagger'); }
+    if (q.health <= 0) Object.assign(q, { stun: 200, move: 0, vx: 0, vy: 0, launched: 0, bounce: 0 });
+    say('hit', { damage, combo: q.combo, hard: damage > 45 ? 1 : 0 });
+    return 'hit';
+  }
+
   const floorBetween = (x, from, to) => to >= from && platformAt(x, 0, from, to);
   const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     groundAt, leftAt, rightAt: (y) => wallAt(MAP.rightWall, y),
     HOLD_REST, SWAP_REST, wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
+  { const made = Boss.build({ ONE, px, div, clamp, MAP, FIGHTERS }); Object.assign(SPECIALS, made.SPECIALS); Object.assign(THINGS, made.THINGS); for (const b of Boss.LIST) { SLOTS[b.kind] = SLOTS[b.soul || 'victor']; SUPERS[b.kind] = SUPERS[b.soul || 'victor']; } }
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, HOLD_REST, SWAP_REST, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, INTRO, FINISH, KO_TIME, matchWon, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, HOLD_REST, SWAP_REST, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, INTRO, FINISH, finish, KO_TIME, matchWon, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, useMap, groundAt, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

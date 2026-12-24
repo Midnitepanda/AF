@@ -8,7 +8,7 @@
 // Times are in steps, 60 a second. cue(n, does): does something once, at step n.
 (function (root) {
   'use strict';
-  const { ONE, M, MOVES, FIGHTERS, INTRO, FINISH: LONG, KO_TIME, matchWon } = root.Sim, { ID } = root.Attacks, TAU = Math.PI * 2;
+  const { ONE, M, MOVES, FIGHTERS, INTRO, KO_TIME, matchWon } = root.Sim, { ID } = root.Attacks, TAU = Math.PI * 2;
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), part = (t, a, b) => clamp((t - a) / (b - a)), out = (u) => 1 - (1 - u) * (1 - u), both = (u) => u * u * (3 - 2 * u), arc = (u) => Math.sin(Math.PI * clamp(u));
   const play = (name, loud, pitch) => { if (root.Effects) root.Effects.play(name, loud, pitch); };
 
@@ -60,14 +60,15 @@
 
   function create(T) {
     const { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, rock, strand, crater, paw } = T;
+    let fell = null; // a boss is going down: what boss-art.js wants the screen to do
     let now = null, before = null, key = '', last = 0, drawn = [], cam = null, dark = 0, night = '#000', order = [0, 1], words = [];
-    function clear() { now = before = cam = null; key = ''; last = 0; drawn = []; dark = 0; }
+    function clear() { fell = null; if (T.boss) T.boss.clear(); now = before = cam = null; key = ''; last = 0; drawn = []; dark = 0; }
 
     // Which part of the show this is, and how far along
     function sceneOf(s) {
       if (s.practice) return null;
       if (s.phase === 5) return ['intro', INTRO - s.timer];
-      if (s.phase === 2 || s.phase === 3) return matchWon(s) ? ['end', s.phase === 3 ? LONG : LONG - s.timer] : ['ko', KO_TIME - s.timer];
+      if (s.phase === 2 || s.phase === 3) return matchWon(s) ? ['end', s.phase === 3 ? root.Sim.finish(s) : (root.Sim.finish(s)) - s.timer] : ['ko', KO_TIME - s.timer];
       return null;
     }
     // Moves an actor, in map pixels
@@ -270,10 +271,11 @@
           T.look = c;
           if (!w.stun) { w.move = 0; w.lag = 0; w.block = 0; }
           const at = [w.x / ONE, w.y / ONE];
-          if (FINISH[w.kind]) FINISH[w.kind](w, l, f, (n, does) => cue(n, does, THEN), d, x, y, c); else w.show = 'win';
+          fell = s.boss && i === 0 && T.boss ? T.boss.fall(s, w, l, f, (n, does) => cue(n, does, THEN), d, x, y, c, drawn, (p, k, q, ...more) => (ARRIVE[p.kind] ? ARRIVE[p.kind](p, k, q, ...more) : 0)) : null;
+          if (fell) { cam = fell.cam; dark = fell.dark; night = fell.night; } else if (FINISH[w.kind]) FINISH[w.kind](w, l, f, (n, does) => cue(n, does, THEN), d, x, y, c); else w.show = 'win';
           const near = Math.abs(x - at[0]) + 130, z = clamp(564 / near, 1.12, 1.6);
-          cam = t < CALL ? { x: (x + at[0]) / 2, y: (y + at[1]) / 2 - 46, z } : { x: w.x / ONE, y: w.y / ONE - 34, z: 1.8 };
-          if (dark) night = c.night;
+          if (!fell) cam = t < CALL ? { x: (x + at[0]) / 2, y: (y + at[1]) / 2 - 46, z } : { x: w.x / ONE, y: w.y / ONE - 34, z: 1.8 };
+          if (dark && !fell) night = c.night;
         }
         words = [];
       }
@@ -333,6 +335,7 @@
         return;
       }
       if (name === 'ko') { text(s.winner < 0 ? 'Double knockout' : called[s.winner] + ' wins the round', mid, y, 120, '#ffd27a'); return; }
+      if (fell) { if (fell.going) text(fell.going, mid, H - 120, 80, '#d9b8ff'); if (fell.named) text(fell.named, mid, Math.round(H * 0.24), 150, '#ffd27a'); return; }
       const w = s.winner, ate = hunts(kinds[w], kinds[1 - w]), bit = hunts(kinds[1 - w], kinds[w]);
       if (t > THEN + 4 && t < CALL) { const k = out(part(t, THEN + 4, THEN + 16)) * (1 - part(t, CALL - 10, CALL)); o.globalAlpha = k; text(TITLE[kinds[w]] || '', mid, H - 150, 90, c); o.globalAlpha = 1; }
       if (t >= CALL) {
