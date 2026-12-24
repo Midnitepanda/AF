@@ -96,6 +96,52 @@
       ['', 'Block, roll, hop about', 'Just how he moves.', { gap: 150, keys: [[0, 40, BLOCK], [50, 100, R], tap(102, ROLL), [130, 160, L], tap(162, L, 3), tap(168, L, 3), [190, 210, J], tap(222, J)], len: 280 }],
     ]],
   ];
+  LISTS.tribbles = [
+    ['Specials', [
+      ['T', 'Knock it off', 'Puts something in the air. Always in this order: vase, cactus, fishbowl, anvil. T again and a giant paw knocks it at them.', { gap: 110, keys: [tap(0, S), tap(34, S)], len: 90 }],
+      ['T, T, then a direction', 'The cactus', 'A direction right after the second T aims it. The cactus lands on its feet and stays there.', { gap: 120, item: 1, keys: [tap(0, S), tap(36, S), hold(37, 14, D)], them: [[60, 150, L]], len: 170 }],
+      ['T, then T', 'The fishbowl', 'Soaks them, so they are slow for a while.', { gap: 110, item: 2, keys: [tap(0, S), tap(34, S)], them: [[60, 150, L]], len: 150 }],
+      ['T, T, then S', 'The anvil', 'Breaks a block. Get above them first.', { gap: 30, item: 3, keys: [[0, 50, J], tap(16, S), tap(52, S), [53, 68, D]], len: 120 }],
+      ['Hold D + T', 'Laser pointer', 'Steer the red dot with the arrows. Let go, and he can not help himself.', { gap: 130, keys: [hold(0, 34), [0, 30, R]], len: 100 }],
+      ['Hold D + T, then W', 'Laser pointer, up', 'The dot goes anywhere.', { gap: 60, them: [[4, 30, J]], keys: [hold(0, 8, R | S), hold(8, 9, J | S)], len: 90 }],
+      ['W + T', 'Spooked', 'Straight up with all his hair on end. Nothing hits him at first.', { gap: 24, keys: [tap(0, J | S)], len: 80 }],
+      ['Hold S + T', 'Cat nap', 'Heals a little. Let go and his dream floats after them. Get caught, and you sleep until someone hits you.', { gap: 100, keys: [hold(0, 64, D | S), [112, 150, R], tap(152, J | HEAVY)], len: 210 }],
+      ['R + T, twice', 'If I fits', 'A box here, a box there. Next to one of them, R + T again: in here, out there.', { gap: 130, keys: [tap(0, BLOCK | S), [24, 66, R], tap(96, BLOCK | S), tap(130, BLOCK | S)], len: 200 }],
+      ['Two boxes and a shot', 'Return to sender', 'What flies into one box comes out of the other, at them.', { foe: 'narendra', gap: 190, keys: [tap(0, BLOCK | S), [24, 40, L], [40, 44, R], tap(96, BLOCK | S)], them: [tap(134, S)], len: 220 }],
+      ['H + T', 'Nine lives', 'His super. He wakes up.', { gap: 90, keys: [tap(0, HEAVY | S)], len: 170 }],
+    ]],
+    ['Getting around', [
+      ['Hold W in the air', 'Stay up here', 'Floats at exactly that height. The little stars show how long he can.', { gap: 170, keys: [[0, 100, J], [20, 60, R], [60, 95, L]], len: 150 }],
+      ['', 'Drift, roll, dash, block', 'The cushion does the walking.', { gap: 190, keys: [[0, 40, R], [40, 80, L], tap(86, ROLL), tap(124, R, 3), tap(130, R, 3), [160, 200, BLOCK]], len: 215 }],
+    ]],
+    ['Attacks on the ground', [
+      ['G G G', 'Bap bap bap', 'Quicker than anyone.', { gap: 30, keys: [tap(0, LIGHT), tap(9, LIGHT), tap(19, LIGHT)], len: 75 }],
+      ['D + G', 'Tail', 'Turns his back on them.', { gap: 46, keys: [tap(0, R | LIGHT)], len: 60 }],
+      ['W + G', 'Reach', 'Both paws up. Starts a juggle.', { gap: 16, keys: [tap(0, J | LIGHT)], len: 70 }],
+      ['S + G', 'Trip', 'The tail again, under their feet.', { gap: 30, keys: [tap(0, D | LIGHT)], len: 70 }],
+      ['H', 'Scoop', 'He moves a paw in his sleep, and a much bigger one does the same.', { gap: 36, keys: [tap(0, HEAVY)], len: 80 }],
+      ['D + H', 'Swipe', 'Claws out.', { gap: 64, keys: [tap(0, R | HEAVY)], len: 90 }],
+      ['W + H', 'High five', '', { gap: 16, keys: [tap(0, J | HEAVY)], len: 90 }],
+      ['S + H', 'Making biscuits', 'One paw, two paws, from above.', { gap: 32, keys: [tap(0, D | HEAVY)], len: 90 }],
+      ['S, D + H', 'Cushion surf', 'His big move. Stands up for once.', { gap: 64, keys: [[0, 3, D], [3, 10, R], tap(6, R | HEAVY)], len: 90 }],
+      ['R + G', 'Belly rub', 'It was a trap.', { gap: 24, keys: [tap(0, BLOCK | LIGHT)], len: 90 }],
+    ]],
+    ['Attacks in the air', [
+      ['G', 'Spin', '', { gap: 22, keys: [[0, 5, J], tap(8, LIGHT)], len: 70 }],
+      ['D + G', 'Long bap', '', { gap: 44, keys: [[0, 6, J], [6, 20, R], tap(10, R | LIGHT)], len: 70 }],
+      ['Back + G', 'Bunny kick', '', { gap: -34, keys: [[0, 5, J], tap(10, L | LIGHT)], len: 80 }],
+      ['W + G', 'All four paws', '', { gap: 12, them: [[0, 12, J]], keys: [[4, 9, J], tap(12, J | LIGHT)], len: 70 }],
+      ['S + G', 'Cushion bounce', 'Lands on their head, and off again.', { gap: 34, keys: [[0, 12, J | R], [12, 18, R], [20, 30, L], tap(32, D | LIGHT, 8)], len: 110 }],
+      ['H', 'Tumble', '', { gap: 24, keys: [[0, 5, J], tap(8, HEAVY)], len: 80 }],
+      ['D + H', 'Big swipe', 'Sticks them to a wall.', { gap: 54, keys: [[0, 6, J], [6, 20, R], tap(8, R | HEAVY)], len: 90 }],
+      ['W + H', 'Big high five', '', { gap: 12, them: [[0, 12, J]], keys: [[4, 9, J], tap(12, J | HEAVY)], len: 80 }],
+      ['S + H', 'Squash', 'A paw from the sky. Plants them in the floor.', { gap: 34, keys: [[0, 12, J | R], [12, 18, R], [20, 30, L], tap(26, D | HEAVY)], len: 110 }],
+    ]],
+    ['Combos', [
+      ['', 'Sweet dreams, anvil', 'Asleep is a good time to drop something on them.', { gap: 70, item: 3, keys: [hold(0, 64, D | S), tap(104, S), tap(140, S)], len: 200 }],
+      ['', 'Reach, high five, swipe', '', { gap: 16, keys: [tap(0, J | LIGHT), tap(12, J | HEAVY), tap(44, J), tap(52, R | HEAVY)], len: 120 }],
+    ]],
+  ];
   const DUMMY = [
     ['stand', 'Stand still', () => 0],
     ['block', 'Block', (s, to) => BLOCK | to],
@@ -106,14 +152,14 @@
 
   const $ = (id) => document.getElementById(id), make = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
   const held = new Set(), tapped = new Set();
-  let me = LISTS[location.hash.slice(1).split('-')[0]] ? location.hash.slice(1).split('-')[0] : 'bogwick', SHOW = LISTS[me];
+  let me = LISTS[location.hash.slice(1).split('-')[0]] ? location.hash.slice(1).split('-')[0] : 'tribbles', SHOW = LISTS[me];
   let state, prev, view, pace = 1, foe = 'victor', dummy = 0, skin = 0, show = null, at = 0, free = false;
 
   function reset(demo) {
     state = Sim.create([me, demo && demo.foe || foe], { practice: true, seed: 1 });
     const [a, b] = state.players;
     a.energy = b.energy = Sim.ENERGY;
-    if (demo) { const { gap, at: from = 235 } = demo; a.x = from * ONE; b.x = (from + gap) * ONE; b.face = gap < 0 ? 1 : -1; }
+    if (demo) { const { gap, at: from = 235 } = demo; a.x = from * ONE; b.x = (from + gap) * ONE; b.face = gap < 0 ? 1 : -1; a.item = demo.item || 0; }
     prev = structuredClone(state);
     if (view) { view.clear(); view.wear([skin, 0], ['', '']); }
   }

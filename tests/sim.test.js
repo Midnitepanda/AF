@@ -359,7 +359,7 @@ test('no fight gets stuck, and nobody is held in a combo for long', () => {
 });
 
 test('each special rests after use, a second press for its follow-up does not', () => {
-  const follows = { fetch: 'recall', clone: 'swap', cut: 'cut', kunai: 'snap', ball: 'scoop', lift: 'drill' };
+  const follows = { fetch: 'recall', clone: 'swap', cut: 'cut', kunai: 'snap', ball: 'scoop', lift: 'drill', knock: 'swat' };
   for (const kind of Object.keys(FIGHTERS)) {
     [S, fwd, up, down, block].forEach((bits, slot) => {
       let again = 0;

@@ -73,6 +73,18 @@
         },
       },
     ],
+    tribbles: [
+      { name: 'Dream gray', look: { base: '#b83a86', light: '#ff9ad2', dark: '#3c1440', magic: '#ff5cb8', hot: '#ffe4f4', night: '#1c0a28' } },
+      {
+        name: 'Midnight', look: { base: '#1f8a68', light: '#8affc8', dark: '#0c2c2c', magic: '#2ee8a0', hot: '#e0fff0', night: '#04181a' },
+        swap: {
+          '#20212c': '#0c0b14', '#3a3c4a': '#1c1a28', '#595d6e': '#322e46', '#8a90a4': '#5a5478', // fur
+          '#5a1c5c': '#0c3a3a', '#a0347c': '#167058', '#e060a8': '#34b48a', '#ffb8dc': '#a8ffd4', // nightcap
+          '#2c4420': '#4a2408', '#56783a': '#9a5a14', '#8cb052': '#dc9c30', '#c4dc84': '#ffdc84', // cushion
+          '#ff5cb8': '#2ee8a0', '#ffe4f4': '#e0fff0', '#ffb02e': '#b0ff5a', '#fff0a8': '#f4ffd0',
+        },
+      },
+    ],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;

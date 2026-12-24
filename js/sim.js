@@ -60,6 +60,14 @@
       rollSpeed: px(4.8), rollFrames: 20, rollSafe: 11, rollRest: 11, glide: 0,
       dash: px(6.9), dashFrames: 9,
     },
+    // slide: how fast he stops. He floats, so he doesn't, much.
+    tribbles: {
+      name: 'Tribbles', speed: 92, power: 116, reach: 4, health: 1180,
+      w: 26, h: 25, run: px(2.8), groundAccel: px(0.17), airAccel: px(0.2), slide: px(0.09),
+      gravity: px(0.2), jump: px(5.7), airJump: px(5), airJumps: 1, maxFall: px(3.6),
+      rollSpeed: px(4.5), rollFrames: 24, rollSafe: 14, rollRest: 11, glide: 0,
+      dash: px(6.2), dashFrames: 11,
+    },
   };
 
   // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
@@ -83,6 +91,7 @@
     narendra: { name: 'Leg lance', reach: 14 },
     wiggles: { name: 'Shield charge', fast: 1 },
     bogwick: { name: 'Leap frog', rise: px(3.6), fast: 1 },
+    tribbles: { name: 'Cushion surf', fast: 1, reach: 4 },
   };
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
@@ -173,7 +182,7 @@
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
       bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
-      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, // Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
+      rope: 0, belly: 0, ate: 0, swim: 0, wade: 0, slip: 0, stood: 1, snackRest: 120, tad0: 0, tad1: 0, item: 0, drift: 80, drifting: 0, // item to drifting: Tribbles, see tribbles.js. The rest: Bogwick, see bogwick.js. wade and slip: what his water and slime do to you
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -316,7 +325,7 @@
       if (dir && !p.wallLock) p.face = dir;
       const accel = div((p.ground ? f.groundAccel : p.wallLock ? 0 : f.airAccel) * p.grip, 100);
       if (dir) p.vx = toward(p.vx, dir * slowed(p, p.run), accel);
-      else p.vx = toward(p.vx, 0, p.ground ? FRICTION : f.airAccel >> 2);
+      else p.vx = toward(p.vx, 0, p.ground ? f.slide || FRICTION : f.airAccel >> 2);
 
       if ((hit & IN.DOWN) && p.ground === 2) { p.drop = 10; p.dropY = p.y; p.ground = 0; p.coyote = 0; }
 

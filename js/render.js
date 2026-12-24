@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ROOT, WIRE, ballSize, areas, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt } = root;
+  const { Puppet, Acting, Icons, Skins, WigglesArt, BogwickArt, TribblesArt } = root;
   const Z = 4, W = MAP.width, H = MAP.height; // the map picture has 4 screen pixels for each map pixel
   const UP = 54, FULL = H + UP + 32, LEAST = 250; // the picture has 54 more rows at the top and 32 at the bottom, for taller screens
   const INK = '#0e0f0a', EMPTY = '#2b1b10';
@@ -297,7 +297,7 @@
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = lookOf(s, o.maker);
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
-      if (dog.trail(o, x, y, c) || frog.trail(o, x, y)) return;
+      if (dog.trail(o, x, y, c) || frog.trail(o, x, y) || cat.trail(o, x, y)) return;
       switch (o.type) {
         case 'boom': if (firstSeen(o, s)) explosion(o, c); break;
         case 'clone': {
@@ -423,9 +423,9 @@
       put(g, doll.canvas, x, y);
       if (doll.glows) { lit.globalAlpha = 0.75; put(lit, doll.glow, x, y); lit.globalAlpha = 1; }
       if (holds) { const [u, w] = Puppet.tip(p.kind, solved, 'claw'); rock(g, x + u, Math.min(y - r, y + w - (id === 'crash' ? r : 0)), r, 0); }
-      if (p.kind === 'bogwick') {
-        const [u, w] = Puppet.tip(p.kind, solved, 'mouth'), basic = m && m.box ? Object.assign(timing(p.kind, moveOf(p.kind, p.move), p.quick), { far: Math.abs((p.face > 0 ? areaOf(p, p.move).x1 : areaOf(p, p.move).x0) - p.x / ONE) }) : null;
-        frog.over(p, x, y, [x + u, y + w], s, basic);
+      if (p.kind === 'bogwick' || p.kind === 'tribbles') {
+        const [u, w] = Puppet.tip(p.kind, solved, p.kind === 'bogwick' ? 'mouth' : 'hatTip'), basic = m && m.box ? Object.assign(timing(p.kind, moveOf(p.kind, p.move), p.quick), { far: Math.abs((p.face > 0 ? areaOf(p, p.move).x1 : areaOf(p, p.move).x0) - p.x / ONE) }) : null;
+        own[p.kind].over(p, x, y, [x + u, y + w], s, basic);
       }
       if (p.cocoon) cocoon(p, i, x, y);
       if (p.chill) { // frost on their feet, and a cold shine
@@ -482,9 +482,9 @@
     const hexagon = (x, y, r, a) => Array.from({ length: 6 }, (_, k) => [x + Math.cos(a + (k * TAU) / 6) * r, y + Math.sin(a + (k * TAU) / 6) * r]);
     const ngon = (x, y, r, n, a) => Array.from({ length: n }, (_, k) => [x + Math.cos(a + (k * TAU) / n) * r, y + Math.sin(a + (k * TAU) / n) * r]);
     const ball2 = (x, y, r, color) => poly(lit, ngon(x, y, r, 10, 0), color);
-    // Everything only Mr. Wiggles or Bogwick draws is in wiggles-art.js and bogwick-art.js.
+    // Everything only Mr. Wiggles, Bogwick or Tribbles draws is in wiggles-art.js, bogwick-art.js and tribbles-art.js.
     const kit = { g, lit, burst, ring, line, flash, say, jolt, punch, poly, outline, ngon, ball2, crater, pick, rnd, skinOf: (i) => skins[i], add: (b) => bits.push(b), now: () => frame };
-    const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), own = { wiggles: dog, bogwick: frog };
+    const dog = WigglesArt.create(kit), frog = BogwickArt.create(kit), cat = TribblesArt.create(kit), own = { wiggles: dog, bogwick: frog, tribbles: cat };
     function strand(x0, y0, x1, y1, color, w) {
       lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); lit.moveTo(x0, y0);
       const n = 7; for (let k = 1; k <= n; k++) lit.lineTo(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n + (k < n ? Math.sin(frame * 0.9 + k * 2) * 1.6 : 0));
@@ -492,7 +492,7 @@
     }
     function thing(o, x, y, s) {
       const X = Math.round(x), Y = Math.round(y), me = s.players[o.maker], c = lookOf(s, o.maker), left = o.life - o.age;
-      if (dog.thing(o, x, y, c, me, left) || frog.thing(o, x, y, c, me, left)) return;
+      if (dog.thing(o, x, y, c, me, left) || frog.thing(o, x, y, c, me, left) || cat.thing(o, x, y, c, me, left)) return;
       switch (o.type) {
         case 'clone': {
           const { v, front } = clones[o.maker].pose(shadow(o, s), 1), doll = dolls[2], a = left < 90 && frame % 8 < 4 ? 0.35 : 0.9;
@@ -743,8 +743,8 @@
       out.globalAlpha = 1; out.imageSmoothingEnabled = false;
       const n = 13, px = (cut.side ? canvas.width - 520 : 520) + dir * k * 120;
       const act = Acting.acts[cut.kind].specials[SUPERS[cut.kind]];
-      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2, wiggles: 2, bogwick: 2 }[cut.kind]][1], 1, act.front, cut.skin);
-      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18, wiggles: 22, bogwick: 24 }[cut.kind]); out.restore();
+      doll.draw(cut.kind, act.keys[{ victor: 1, evenfall: 3, defeater: 3, narendra: 2, wiggles: 2, bogwick: 2, tribbles: 2 }[cut.kind]][1], 1, act.front, cut.skin);
+      out.translate(px, y - 10); out.scale(dir * n, n); out.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + { victor: 26, evenfall: 32, defeater: 32, narendra: 18, wiggles: 22, bogwick: 24, tribbles: 24 }[cut.kind]); out.restore();
       text(cut.name, canvas.width / 2 + dir * 190 - dir * k * 60, y + 36, 120, c.hot);
     }
     function text(t, x, y, size, color, align) {
