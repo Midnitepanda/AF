@@ -717,5 +717,5 @@
   }).catch(() => { $('hint').textContent = 'The pictures did not load. Refresh to try again.'; });
   screen('home');
   if (online.asked) { settings('onRules', online.rules); screen('online'); online.start(); }
-  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, menu, dev, pause, showcase }; // for tests
+  window.game = { get state() { return state; }, get online() { return online.debug; }, get view() { return view; }, get select() { return select; }, menu, dev, pause, showcase }; // for tests
 })();

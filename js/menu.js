@@ -3,7 +3,7 @@
 // Everything is measured in big pixels, --p in the page's styles, so the menu looks the same on every screen.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, M, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest, Profile } = root;
+  const { ONE, FIGHTERS } = root.Sim, { Puppet, Acting, Skins, Forest, Profile, Stage, Entrances } = root;
   const $ = (id) => document.getElementById(id);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
@@ -15,7 +15,6 @@
     dev: 'Change damage, speed, jump and more, and try it right away.',
     shop: 'Buy skins with the coins you win. Q and E change the fighter, or L and R on a controller.',
     locker: 'All your fighters and skins. Q and E change the fighter, or L and R on a controller.',
-    skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
     setup: 'Choose the rules, then start. After that you pick the fighters.',
   };
   const TITLES = { home: 'Main menu', campaign: 'Campaign', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', shop: 'Shop', locker: 'Locker' };
@@ -40,16 +39,6 @@
       return y === 2 ? top : y === 3 && (x + y) % 2 && !accent ? top : y >= BH - 4 ? low : fill;
     });
   }
-  // A box with two corners cut off
-  function box(w, h, cut, { fill, top, low }) {
-    return picture(w, h, (x, y) => {
-      const d = Math.min(x + (h - 1 - y), w - 1 - x + y) - cut; // how far inside the cut corners
-      if (d < 0) return null;
-      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2 || d < 3) return INK;
-      return y === 2 || x === 2 && y < h / 2 ? top : y >= h - 4 ? low : fill;
-    });
-  }
-
   // A list of slanted buttons: one is always chosen, by pointing at it or with keys.
   function list(nav, chosen) {
     const all = [...nav.querySelectorAll('button')], seen = () => all.filter((b) => !b.hidden);
@@ -85,14 +74,13 @@
     css.setProperty('--arrow', arrow('#f3f1e2')); css.setProperty('--arrow-on', arrow('#df8a2c'));
     css.setProperty('--coin', picture(9, 9, (x, y) => { const d = Math.hypot(x - 4, y - 4); return d > 4.4 ? null : d > 3.3 ? INK : x === 4 && y > 2 && y < 6 ? '#a86c10' : x + y < 6 ? '#fff0a0' : '#f0b83a'; }));
     const purse = () => { $('coins').textContent = Profile.coins; }; Profile.on(purse); purse();
-    css.setProperty('--crate', box(118, 122, 12, { fill: '#4a3220', top: '#7a5835', low: '#38251a' }));
 
     function size() {
       const w = innerWidth, h = innerHeight, narrow = w < 700;
       P = Math.max(2, Math.floor(narrow ? w / 180 : Math.min(w / 314, h / 168)));
       css.setProperty('--p', P + 'px');
       forest.size(w, h, Math.max(3, P));
-      $('skinView').width = 102 * P; $('skinView').height = 76 * P;
+      W = canvas.width = Math.ceil(w / P); H = canvas.height = Math.ceil(h / P); canvas.style.width = W * P + 'px'; canvas.style.height = H * P + 'px'; g.imageSmoothingEnabled = false;
     }
 
     // ---- The big buttons ----
@@ -103,57 +91,61 @@
     // ---- Skins ----
     const worn = Object.fromEntries(KINDS.map((k) => [k, 0]));
     try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Profile.owns(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
-    let kind = KINDS.includes(load('law-shown')) ? load('law-shown') : 'victor', doll = null, actor = Acting.create(), p = null, clock = 0;
-    const boulder = new Image(); boulder.src = 'assets/boulder.png';
-    function wear(k, n) {
-      worn[k] = n; save('law-skins', JSON.stringify(worn));
-      if (k === kind) tell();
-      game.worn(k, n);
-    }
-    function tell() {
-      const list = Skins.SKINS[kind];
-      $('skinWho').textContent = FIGHTERS[kind].name; $('skinName').textContent = list[worn[kind]].name;
-      $('skinDots').replaceChildren(...list.map((_, n) => n).filter((n) => Profile.owns(kind, n)).map((n) => { const d = document.createElement('i'); if (n === worn[kind]) d.className = 'on'; return d; }));
-      $('skinDots').setAttribute('aria-label', `Skin ${worn[kind] + 1} of ${list.length}`);
-    }
-    // Only the skins you own. The locker shows the others
-    function turnSkin(d) { const all = Skins.SKINS[kind].length; let n = worn[kind]; do n = (n + d + all) % all; while (!Profile.owns(kind, n)); wear(kind, n); hint('skins'); }
-    function turnFighter(d) { kind = KINDS[(KINDS.indexOf(kind) + d + KINDS.length) % KINDS.length]; save('law-shown', kind); p = null; tell(); hint('skins'); }
-    document.querySelectorAll('#skins button').forEach((b) => b.addEventListener('click', () => (b.dataset.turn === 'skin' ? turnSkin : turnFighter)(Number(b.dataset.d))));
-    $('skins').addEventListener('pointerenter', () => hint('skins'));
-    $('skins').addEventListener('pointerleave', () => buttons.again());
+    function wear(k, n) { worn[k] = n; save('law-skins', JSON.stringify(worn)); game.worn(k, n); }
 
-    const SHOW = [M.L2, M.DOWN]; // now and then they show an attack: the ones that stay inside the box
-    function act() { // one step of the fighter in the box
-      clock++;
-      if (!p) { p = root.Sim.makePlayer(kind, 0, 1); actor = Acting.create(); clock = 0; }
-      if (p.move) {
-        const t = timing(kind, moveOf(kind, p.move), 100);
-        if (++p.time >= t.start + t.on + t.end) { p.move = 0; p.time = 0; }
-      } else if (clock % 230 === 150) { p.move = SHOW[Math.floor(clock / 230) % SHOW.length]; p.time = 0; }
-      actor.step(p, { phase: 1, players: [p, p], frame: clock });
+    // ---- One fighter after the other: they leap in, show off (js/entrances.js) and leap out again ----
+    // Whoever is still locked comes by too, but only as a dark shape that doesn't show anything.
+    const LEAP = 26, WAIT = 16, REST = 60, STAND = 80, first = ['victor', 'wiggles', 'evenfall', 'bogwick', 'defeater', 'tribbles', 'narendra', 'fox', 'crow'];
+    const line = [...first.filter((k) => KINDS.includes(k)), ...KINDS.filter((k) => !first.includes(k))], canvas = $('show'), g = canvas.getContext('2d');
+    let clock = 0, turn = -1, star = null, jolt = 0, W = 0, H = 0, roof = 0;
+    const stage = Stage.create(g, {
+      get W() { return W; }, top: 0, get end() { return H; }, get roof() { return roof; },
+      pool: (s) => ({ left: s.x - 50, across: 100, lean: 0, up: 0 }), jolt(n) { if (!still) jolt = Math.max(jolt, n); }, bump() {},
+    });
+    function next() {
+      turn = (turn + 1) % line.length;
+      const kind = line[turn], open = Profile.has(kind), e = open ? Entrances[kind] : null;
+      star = { kind, open, e, p: root.Sim.makePlayer(kind, 0, 1), actor: Acting.create(), doll: star ? star.doll : Puppet.create(1), age: 0, t: 0, shift: 0, stay: LEAP + (e ? WAIT + e.len + REST : STAND), x: 0 };
+      star.p.aim = 3;
+    }
+    function act() {
+      clock++; jolt = jolt < 0.4 ? 0 : jolt * 0.84;
+      if (!star || star.age >= star.stay + LEAP) next();
+      const s = star, { p, e } = s, away = Math.max(0, 1 - s.age / LEAP, (s.age - s.stay) / LEAP); // 1: out of sight, 0: in their place
+      s.age++; p.ground = away > 0 ? 0 : 1; p.vy = away > 0 ? (s.age < s.stay ? (away > 0.5 ? -3 : 1) : away < 0.5 ? -3 : 1) * ONE : 0;
+      s.t = e ? Math.max(0, s.age - LEAP - WAIT) : 0;
+      if (e && s.t) Stage.play(s, e);
+      s.shift = e && e.shift && s.t ? e.shift(s.t) : 0; s.away = away;
+      s.actor.step(p, { phase: 1, players: [p, p], frame: clock });
     }
     function paint() {
-      const c = $('skinView'), g = c.getContext('2d'), look = Skins.look(kind, worn[kind]), W = 102, H = 76, x = W / 2, y = 66;
-      if (!p) act();
-      if (!doll) doll = Puppet.create(1.55);
-      g.setTransform(P, 0, 0, P, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
-      g.fillStyle = '#17251a'; g.fillRect(0, 0, W, H);
-      // Soft light in their color, and dust in it
-      const light = (cx, cy, r, color, a) => { const q = g.createRadialGradient(cx, cy, 0, cx, cy, r); q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
-      light(x, 34, 56, look.light, 0.5); light(x, 40, 30, look.hot, 0.28 + 0.05 * Math.sin(clock * 0.04));
-      for (let k = 0; k < 9; k++) { g.globalAlpha = 0.5 + 0.4 * Math.sin(clock * 0.05 + k * 2); g.fillStyle = look.hot; g.fillRect(Math.round((k * 37 + Math.sin(clock * 0.01 + k) * 5) % W), Math.round((((k * 23 - clock * 0.09) % 62) + 62) % 62), 1, 1); } g.globalAlpha = 1;
-      // A tree stump to stand on
-      const oval = (cy, rx, ry, color) => { g.fillStyle = color; for (let v = -ry; v <= ry; v++) { const half = Math.round(rx * Math.sqrt(1 - (v * v) / ((ry + 0.4) * (ry + 0.4)))); g.fillRect(x - half, cy + v, half * 2, 1); } };
-      g.fillStyle = INK; g.fillRect(x - 40, y, 80, 20); for (let k = -39; k < 39; k += 1) { g.fillStyle = k < -18 ? '#7a5835' : (k * 7) % 11 < 3 ? '#38251a' : k > 20 ? '#4a3220' : '#5f4229'; g.fillRect(x + k, y, 1, 20); }
-      oval(y, 40, 6, INK); oval(y, 38, 5, '#a87c4a'); oval(y, 30, 4, '#c79a62'); oval(y, 26, 3, '#a87c4a'); oval(y, 15, 2, '#c79a62'); oval(y, 11, 1, '#a87c4a');
-      g.globalAlpha = 0.35; oval(y, kind === 'evenfall' ? 13 : 24, 2, '#1c120a'); g.globalAlpha = 1;
-      const { v, front } = actor.pose(p, 1);
-      if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - 47, y - 23, 25, 25);
-      doll.draw(kind, v, 1, front, worn[kind]);
-      Skins.drawMotes(g, kind, worn[kind], clock, x, y);
-      g.drawImage(doll.canvas, x - Puppet.OX + (kind === 'defeater' ? 6 : 0), y - Puppet.OY + 1);
-      if (doll.glows) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      const s = star, { e, open, kind, t } = s, at = $('stage').getBoundingClientRect(), look = Stage.colors(kind, worn[kind]), z = innerWidth < 700 ? 1.5 : 1.75;
+      const mid = Math.round((at.left + at.width / 2) / P), feet = Math.round(at.bottom / P) - 12, leaving = s.age > s.stay, far = W - mid + 60 * z;
+      roof = Math.ceil(document.querySelector('#home>.bar').getBoundingClientRect().bottom / P);
+      s.x = mid;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+      if (jolt) g.translate(Math.round(Math.sin(clock * 2.1) * jolt), Math.round(Math.cos(clock * 1.7) * jolt * 0.6));
+      // Their light, and a trampled bit of grass
+      const lit = 1 - s.away, sun = g.createRadialGradient(mid, feet - 30, 4, mid, feet - 30, 70);
+      sun.addColorStop(0, look.light); sun.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = (open ? 0.4 : 0.12) * lit; g.fillStyle = sun; g.fillRect(mid - 70, feet - 100, 140, 100); g.globalAlpha = 1;
+      const show = (draw) => { if (e && e[draw] && t) e[draw](T, t, t); };
+      const q = s.actor.pose(s.p, 1), dir = leaving ? 1 : -1; // they look at the buttons, and turn around to go
+      s.doll.zoom = z; s.p.face = 1; s.solved = s.doll.draw(kind, q.v, dir, q.front, worn[kind]); s.skin = worn[kind];
+      const T = stage.tools(s, mid, feet, z, dir, look, s.solved);
+      g.save(); g.beginPath(); g.rect(0, 0, W, feet); g.clip(); if (leaving) g.translate(0, Math.round(130 * s.away)); show('under'); g.restore(); // a moon comes up from behind the grass, and goes down again when they leave
+      for (let x = -60; x <= 60; x++) {
+        const y = feet - 3 + Math.round(8 * (Math.abs(x) / 60) ** 4 + Math.sin(x * 0.21) * 1.2) - ((x * 7 + 420) % 11 === 0 ? 2 : 0), low = feet + 9;
+        g.fillStyle = INK; g.fillRect(mid + x, y - 1, 1, low + 1 - y); g.fillStyle = '#6ea862'; g.fillRect(mid + x, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(mid + x, y + 4, 1, Math.max(0, low - 1 - y - 4));
+      }
+      if (!leaving) show('behind');
+      const x = T.stay(mid + dir * s.shift * z) * (s.away ? 0 : 1) + (s.away ? mid + far * s.away : 0), y = feet - 150 * s.away * (1 - s.away);
+      g.globalAlpha = 0.35 * lit; g.fillStyle = INK; for (let k = -2; k <= 2; k++) { const w = Math.round(17 * z * Math.sqrt(1 - (k * k) / 6.5)); g.fillRect(Math.round(x) - w, feet + k, w * 2, 1); } g.globalAlpha = 1;
+      if (!(e && e.gone && t && e.gone(t))) {
+        if (open) Skins.drawMotes(g, kind, worn[kind], clock, Math.round(x), Math.round(y));
+        stage.fighter(g, kind, s.doll, x, y, { glow: look.hot, z, dir, hop: e && e.ball && t ? e.ball(t) : 0 });
+      }
+      if (!leaving) show('over');
+      for (const from of [LEAP, s.stay]) T.ring(0, 0, s.age - from, 34, look.hot, 0.25); // where they land, and push off
     }
 
     // ---- Name ----
@@ -168,16 +160,16 @@
       if (!name) return;
       $('where').textContent = TITLES[name];
       for (const id of ['mainMenu', 'campaign', 'setup', 'select', 'online', 'options', 'wares']) $(id).hidden = id !== ({ home: 'mainMenu', shop: 'wares', locker: 'wares' }[name] || name);
+      canvas.hidden = name !== 'home';
       $('toHome').hidden = name === 'home'; hint(name);
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
     }
-    // What the big buttons and the skins do with keys, and with a controller
+    // What the big buttons do with keys, and with a controller
     const DOES = {
-      up: () => buttons.move(-1), down: () => buttons.move(1), left: () => turnSkin(-1), right: () => turnSkin(1),
-      before: () => turnFighter(-1), after: () => turnFighter(1), yes: () => buttons.press(),
+      up: () => buttons.move(-1), down: () => buttons.move(1), yes: () => buttons.press(),
     };
-    const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'before', KeyE: 'after', Enter: 'yes' };
+    const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Enter: 'yes' };
     addEventListener('keydown', (e) => {
       if (!where || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
       if (e.code === 'Escape' && where !== 'home') { game.back(); return; }
@@ -186,11 +178,11 @@
       e.preventDefault(); DOES[KEYS[e.code]]();
     });
     addEventListener('resize', size);
-    size(); tell(); buttons.first();
+    size(); buttons.first();
 
     let owed = 0, last = 0, time = 0;
     return {
-      HINTS, show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; }, tell,
+      HINTS, show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; },
       press(what) { if (DOES[what]) DOES[what](); },
       get where() { return where; },
       get name() { return cleanName(field.value); },
