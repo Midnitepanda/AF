@@ -3,7 +3,7 @@
 // Everything is measured in big pixels, --p in the page's styles, so the menu looks the same on every screen.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, M, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest, Profile } = root;
+  const { ONE, IN, FIGHTERS, MOVES, moveOf, timing } = root.Sim, { Puppet, Acting, Skins, Forest, Profile } = root;
   const $ = (id) => document.getElementById(id);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
   // id, and what the bottom bar says about it
@@ -15,7 +15,6 @@
     dev: 'Change damage, speed, jump and more, and try it right away.',
     shop: 'Buy skins with the coins you win. Q and E change the fighter, or L and R on a controller.',
     locker: 'All your fighters and skins. Q and E change the fighter, or L and R on a controller.',
-    skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
     setup: 'Choose the rules, then start. After that you pick the fighters.',
   };
   const TITLES = { home: 'Main menu', campaign: 'Campaign', setup: 'Local', select: 'Choose your fighter', online: 'Online', options: 'Options', shop: 'Shop', locker: 'Locker' };
@@ -77,7 +76,8 @@
   // game: go(name) opens something, back() is Esc, worn(kind, skin) hears about a new skin.
   function create(game) {
     const css = document.documentElement.style, forest = Forest.create($('forest'));
-    let P = 0, where = 'home', still = false;
+    const HIGH = 126;
+    let P = 0, wide = 130, where = 'home', still = false;
     const green = { fill: '#214629', top: '#4c8052', low: '#183520' }, bright = { fill: '#f5f3e6', top: '#ffffff', low: '#d9d5bf', accent: '#df8a2c' };
     css.setProperty('--slab', bar(168, 15, 28, green)); css.setProperty('--slab-on', bar(168, 15, 28, bright));
     css.setProperty('--slim', bar(104, 15, 22, green)); css.setProperty('--slim-on', bar(104, 15, 22, bright));
@@ -85,14 +85,14 @@
     css.setProperty('--arrow', arrow('#f3f1e2')); css.setProperty('--arrow-on', arrow('#df8a2c'));
     css.setProperty('--coin', picture(9, 9, (x, y) => { const d = Math.hypot(x - 4, y - 4); return d > 4.4 ? null : d > 3.3 ? INK : x === 4 && y > 2 && y < 6 ? '#a86c10' : x + y < 6 ? '#fff0a0' : '#f0b83a'; }));
     const purse = () => { $('coins').textContent = Profile.coins; }; Profile.on(purse); purse();
-    css.setProperty('--crate', box(118, 122, 12, { fill: '#4a3220', top: '#7a5835', low: '#38251a' }));
 
     function size() {
       const w = innerWidth, h = innerHeight, narrow = w < 700;
       P = Math.max(2, Math.floor(narrow ? w / 180 : Math.min(w / 314, h / 168)));
       css.setProperty('--p', P + 'px');
       forest.size(w, h, Math.max(3, P));
-      $('skinView').width = 102 * P; $('skinView').height = 76 * P;
+      // The crowd gets the room beside the buttons, or the whole width below them
+      const c = $('crowd'); wide = Math.max(130, Math.min(200, Math.floor(w / P) - (narrow ? 8 : 16 + 168 + 6))); c.width = wide; c.height = HIGH; c.style.width = wide * P + 'px'; c.style.height = HIGH * P + 'px';
     }
 
     // ---- The big buttons ----
@@ -103,57 +103,72 @@
     // ---- Skins ----
     const worn = Object.fromEntries(KINDS.map((k) => [k, 0]));
     try { const old = JSON.parse(load('law-skins')) || {}; for (const k of KINDS) if (Profile.owns(k, old[k])) worn[k] = old[k]; } catch (e) { /* nothing saved */ }
-    let kind = KINDS.includes(load('law-shown')) ? load('law-shown') : 'victor', doll = null, actor = Acting.create(), p = null, clock = 0;
-    const boulder = new Image(); boulder.src = 'assets/boulder.png';
-    function wear(k, n) {
-      worn[k] = n; save('law-skins', JSON.stringify(worn));
-      if (k === kind) tell();
-      game.worn(k, n);
-    }
-    function tell() {
-      const list = Skins.SKINS[kind];
-      $('skinWho').textContent = FIGHTERS[kind].name; $('skinName').textContent = list[worn[kind]].name;
-      $('skinDots').replaceChildren(...list.map((_, n) => n).filter((n) => Profile.owns(kind, n)).map((n) => { const d = document.createElement('i'); if (n === worn[kind]) d.className = 'on'; return d; }));
-      $('skinDots').setAttribute('aria-label', `Skin ${worn[kind] + 1} of ${list.length}`);
-    }
-    // Only the skins you own. The locker shows the others
-    function turnSkin(d) { const all = Skins.SKINS[kind].length; let n = worn[kind]; do n = (n + d + all) % all; while (!Profile.owns(kind, n)); wear(kind, n); hint('skins'); }
-    function turnFighter(d) { kind = KINDS[(KINDS.indexOf(kind) + d + KINDS.length) % KINDS.length]; save('law-shown', kind); p = null; tell(); hint('skins'); }
-    document.querySelectorAll('#skins button').forEach((b) => b.addEventListener('click', () => (b.dataset.turn === 'skin' ? turnSkin : turnFighter)(Number(b.dataset.d))));
-    $('skins').addEventListener('pointerenter', () => hint('skins'));
-    $('skins').addEventListener('pointerleave', () => buttons.again());
+    function wear(k, n) { worn[k] = n; save('law-skins', JSON.stringify(worn)); game.worn(k, n); }
 
-    const SHOW = [M.L2, M.DOWN]; // now and then they show an attack: the ones that stay inside the box
-    function act() { // one step of the fighter in the box
+    // ---- Everyone in one big brawl, in the skin they wear. Whoever is still locked is only a dark shape ----
+    // From the back to the front: how far across (0 to 1), how high up, which way they look, how far they lean, and how they hang in the air (0: they stand).
+    const PLACES = {
+      crow: [0.12, 50, 1, -14, 'fall'], tribbles: [0.85, 56, -1, 16, 'fall'], bogwick: [0.37, 30, 1, 20, 'rise'], fox: [0.64, 60, -1, -18, 'rise'], wiggles: [0.75, 27, -1, 12, 'rise'],
+      evenfall: [0.35, 54, 1, 10, 'glide'], narendra: [0.15, 6, 1, 0, 0], defeater: [0.85, 3, -1, 0, 0], victor: [0.5, 0, 1, 0, 0],
+    };
+    const ids = (...names) => names.map((name) => MOVES.findIndex((m) => m && m.id === name));
+    const HITS = { ground: ids('light1', 'light2', 'light3', 'side', 'up', 'heavyside'), air: ids('air', 'airside', 'airup', 'airdown', 'airheavy') };
+    const boulder = new Image(); boulder.src = 'assets/boulder.png';
+    const crowd = [...Object.keys(PLACES).filter((k) => KINDS.includes(k)), ...KINDS.filter((k) => !PLACES[k])].map((kind, n) => {
+      const [across, up, dir, lean, air] = PLACES[kind] || [0.5, 40, 1, 0, 'fall'], p = root.Sim.makePlayer(kind, 0, dir);
+      if (air) { p.ground = 0; p.vy = air === 'rise' ? -3 * ONE : ONE; if (air === 'glide') p.prev = IN.JUMP; }
+      return { kind, n, across, up, dir, lean, air, p, doll: Puppet.create(1.1), actor: Acting.create(), hop: 0, rest: 50 + n * 31, drawn: false };
+    });
+    const HOP = 22;
+    let clock = 0;
+    function act() {
       clock++;
-      if (!p) { p = root.Sim.makePlayer(kind, 0, 1); actor = Acting.create(); clock = 0; }
-      if (p.move) {
-        const t = timing(kind, moveOf(kind, p.move), 100);
-        if (++p.time >= t.start + t.on + t.end) { p.move = 0; p.time = 0; }
-      } else if (clock % 230 === 150) { p.move = SHOW[Math.floor(clock / 230) % SHOW.length]; p.time = 0; }
-      actor.step(p, { phase: 1, players: [p, p], frame: clock });
+      for (const f of crowd) {
+        const { p, actor, kind, n } = f;
+        if (p.move) { const t = timing(kind, moveOf(kind, p.move), 100); if (++p.time >= t.start + t.on + t.end) { p.move = 0; p.time = 0; } }
+        if (f.hop) f.hop--;
+        // Every second or three each of them swings at somebody, or hops
+        else if (!p.move && --f.rest <= 0) {
+          const dice = (clock * 7 + n * 13) % 10, list = f.air ? HITS.air : HITS.ground; f.rest = 70 + dice * 14;
+          if (dice < 7) { p.move = list[(clock + n) % list.length]; p.time = 0; } else if (!f.air) f.hop = HOP;
+        }
+        if (!f.air) { p.ground = f.hop ? 0 : 1; p.vy = f.hop > HOP / 2 ? -3 * ONE : ONE; }
+        actor.step(p, { phase: 1, players: [p, p], frame: clock + n * 17 });
+      }
+    }
+    // Where somebody is right now: they drift and jostle a little around their place
+    function spot(f) {
+      const u = f.hop / HOP, sway = clock / (34 + f.n * 3) + f.n * 2.1;
+      return [Math.round(26 + (wide - 52) * f.across + Math.sin(sway) * (f.air ? 3 : 1.5)), Math.round(HIGH - 9 - f.up - (f.air ? Math.sin(sway * 1.7) * 4 : 36 * u * (1 - u)))];
     }
     function paint() {
-      const c = $('skinView'), g = c.getContext('2d'), look = Skins.look(kind, worn[kind]), W = 102, H = 76, x = W / 2, y = 66;
-      if (!p) act();
-      if (!doll) doll = Puppet.create(1.55);
-      g.setTransform(P, 0, 0, P, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
-      g.fillStyle = '#17251a'; g.fillRect(0, 0, W, H);
-      // Soft light in their color, and dust in it
-      const light = (cx, cy, r, color, a) => { const q = g.createRadialGradient(cx, cy, 0, cx, cy, r); q.addColorStop(0, color); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
-      light(x, 34, 56, look.light, 0.5); light(x, 40, 30, look.hot, 0.28 + 0.05 * Math.sin(clock * 0.04));
-      for (let k = 0; k < 9; k++) { g.globalAlpha = 0.5 + 0.4 * Math.sin(clock * 0.05 + k * 2); g.fillStyle = look.hot; g.fillRect(Math.round((k * 37 + Math.sin(clock * 0.01 + k) * 5) % W), Math.round((((k * 23 - clock * 0.09) % 62) + 62) % 62), 1, 1); } g.globalAlpha = 1;
-      // A tree stump to stand on
-      const oval = (cy, rx, ry, color) => { g.fillStyle = color; for (let v = -ry; v <= ry; v++) { const half = Math.round(rx * Math.sqrt(1 - (v * v) / ((ry + 0.4) * (ry + 0.4)))); g.fillRect(x - half, cy + v, half * 2, 1); } };
-      g.fillStyle = INK; g.fillRect(x - 40, y, 80, 20); for (let k = -39; k < 39; k += 1) { g.fillStyle = k < -18 ? '#7a5835' : (k * 7) % 11 < 3 ? '#38251a' : k > 20 ? '#4a3220' : '#5f4229'; g.fillRect(x + k, y, 1, 20); }
-      oval(y, 40, 6, INK); oval(y, 38, 5, '#a87c4a'); oval(y, 30, 4, '#c79a62'); oval(y, 26, 3, '#a87c4a'); oval(y, 15, 2, '#c79a62'); oval(y, 11, 1, '#a87c4a');
-      g.globalAlpha = 0.35; oval(y, kind === 'evenfall' ? 13 : 24, 2, '#1c120a'); g.globalAlpha = 1;
-      const { v, front } = actor.pose(p, 1);
-      if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - 47, y - 23, 25, 25);
-      doll.draw(kind, v, 1, front, worn[kind]);
-      Skins.drawMotes(g, kind, worn[kind], clock, x, y);
-      g.drawImage(doll.canvas, x - Puppet.OX + (kind === 'defeater' ? 6 : 0), y - Puppet.OY + 1);
-      if (doll.glows) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, x - Puppet.OX, y - Puppet.OY + 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      const g = $('crowd').getContext('2d'), base = HIGH - 9;
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, wide, HIGH);
+      // A trampled bit of grass under them
+      const half = (wide >> 1) - 1;
+      for (let x = -half; x <= half; x++) {
+        const y = base - 5 + Math.round(8 * (Math.abs(x) / half) ** 4 + Math.sin(x * 0.21) * 1.2) - ((x * 7) % 11 === 0 ? 2 : 0), at = (wide >> 1) + x;
+        if (y >= HIGH - 2) continue;
+        g.fillStyle = INK; g.fillRect(at, y - 1, 1, HIGH - y); g.fillStyle = '#6ea862'; g.fillRect(at, y, 1, 4); g.fillStyle = '#34643a'; g.fillRect(at, y + 4, 1, Math.max(0, HIGH - 2 - y - 4));
+      }
+      // Dust they kick up
+      for (let k = 0; k < 9; k++) {
+        const u = ((clock + k * 13) % 80) / 80, x = Math.round(wide * (0.12 + 0.095 * k) + Math.sin(k * 5) * 6 + u * 6 * (k % 2 ? 1 : -1)), r = Math.round(3 + u * 5);
+        g.globalAlpha = 0.5 * (1 - u); g.fillStyle = '#d8d3a8';
+        for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); g.fillRect(x - w, base - 3 - Math.round(u * 12) + y, w * 2, 1); }
+      }
+      g.globalAlpha = 1;
+      for (const f of crowd) {
+        const { kind, doll, n, dir } = f, open = Profile.has(kind), [x, y] = spot(f), left = x - Puppet.OX, top = y - Puppet.OY + 1;
+        // A third of them get a new picture each time, which is plenty
+        if (!f.drawn || clock % 3 === n % 3) { const { v, front } = f.actor.pose(f.p, 1); v[Puppet.rigs[kind].slot.turn] += f.lean + (f.air ? Math.sin(clock / 41 + n) * 5 : 0); doll.draw(kind, v, dir, front, worn[kind]); f.drawn = true; }
+        if (!f.air) { g.globalAlpha = 0.35; g.fillStyle = INK; for (let k = -2; k <= 2; k++) { const w = Math.round(19 * Math.sqrt(1 - (k * k) / 6.5)); g.fillRect(x - w, base - f.up + k, w * 2, 1); } g.globalAlpha = 1; }
+        if (open) Skins.drawMotes(g, kind, worn[kind], clock, x, y);
+        else { Puppet.shade(doll, '#4d6b57'); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(doll.canvas, left + a, top + b); Puppet.shade(doll); } // a thin light edge, so that dark shapes in front of each other stay apart
+        if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) g.drawImage(boulder, x - dir * 24 - 9, base - f.up - 18, 19, 19);
+        g.drawImage(doll.canvas, left, top);
+        if (doll.glows && open) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; g.drawImage(doll.glow, left, top); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      }
     }
 
     // ---- Name ----
@@ -172,12 +187,11 @@
       if (name === 'home') buttons.again();
       scrollTo(0, 0); size();
     }
-    // What the big buttons and the skins do with keys, and with a controller
+    // What the big buttons do with keys, and with a controller
     const DOES = {
-      up: () => buttons.move(-1), down: () => buttons.move(1), left: () => turnSkin(-1), right: () => turnSkin(1),
-      before: () => turnFighter(-1), after: () => turnFighter(1), yes: () => buttons.press(),
+      up: () => buttons.move(-1), down: () => buttons.move(1), yes: () => buttons.press(),
     };
-    const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyQ: 'before', KeyE: 'after', Enter: 'yes' };
+    const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Enter: 'yes' };
     addEventListener('keydown', (e) => {
       if (!where || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input')) return;
       if (e.code === 'Escape' && where !== 'home') { game.back(); return; }
@@ -186,11 +200,11 @@
       e.preventDefault(); DOES[KEYS[e.code]]();
     });
     addEventListener('resize', size);
-    size(); tell(); buttons.first();
+    size(); buttons.first();
 
     let owed = 0, last = 0, time = 0;
     return {
-      HINTS, show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; }, tell,
+      HINTS, show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; },
       press(what) { if (DOES[what]) DOES[what](); },
       get where() { return where; },
       get name() { return cleanName(field.value); },

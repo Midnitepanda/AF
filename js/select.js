@@ -6,6 +6,9 @@
   'use strict';
   const { FIGHTERS, IN, MOVES, makePlayer } = root.Sim, { Puppet, Acting, Skins, Entrances, Profile } = root;
   const $ = (id) => document.getElementById(id);
+  // The colors around a fighter who is still locked. They are only a dark shape, so freeing them is a surprise
+  const SHUT = { light: '#8a9088', base: '#3f463e', dark: '#1d211c', magic: '#6a7068', hot: '#c8ccc2', night: '#141713' };
+  const colors = (kind, skin) => (Profile.has(kind) ? Skins.look(kind, skin) : SHUT);
   const KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a', SEAT = ['#df8a2c', '#5fb4f0'], SLANT = 14, PLATE = 13, REST = 170;
   // SEAT: the color of each player. PLATE: the dark part with the name. REST: steps between two shows
   const moveNumber = (id) => MOVES.findIndex((m) => m && m.id === id && m.special);
@@ -15,6 +18,9 @@
     const canvas = $('roster'), g = canvas.getContext('2d'), { menu } = game;
     const layer = () => { const c = document.createElement('canvas'); c.width = Puppet.W; c.height = Puppet.H; return c.getContext('2d'); };
     const base = layer(), toned = layer(), rim = layer(), boulder = new Image(); boulder.src = 'assets/boulder.png';
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const TOP = 120, LOW = 40; // room to draw above and below the frames, so nothing is cut off flat
+    let roof = 0; // the highest row you can see, right below the bar with the title
     let P = 4, columns = 6, pad = 8, from = 0, W = 0, H = 0, high = 0, wide = 0, clock = 0, jolt = 0, seats = [], plan = null, soon = 0, last = 0, owed = 0;
     // One frame for each fighter. k: how far it popped out, 0 to about 1. v: how fast.
     const frames = KINDS.map((kind) => ({ kind, k: 0, v: 0, wide: 0, x: 0, y: 0, shake: 0, skin: 0, doll: Puppet.create(1), still: null, stood: null }));
@@ -24,7 +30,7 @@
       let lo = Infinity, hi = -Infinity;
       for (const [, y] of points) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
       g.globalAlpha = Math.max(0, alpha); g.fillStyle = color;
-      for (let y = Math.max(0, Math.floor(lo)); y <= Math.min(H, Math.ceil(hi)); y++) {
+      for (let y = Math.max(-TOP, Math.floor(lo)); y <= Math.min(H + LOW, Math.ceil(hi)); y++) {
         const cuts = [], at = y + 0.5;
         points.forEach(([bx, by], i) => { const [ax, ay] = points[(i || points.length) - 1]; if (ay <= at !== by <= at) cuts.push(ax + ((at - ay) * (bx - ax)) / (by - ay)); });
         cuts.sort((a, b) => a - b);
@@ -45,9 +51,12 @@
     function tools(s, x, y, z, dir, look, solved) {
       const X = (v) => x + dir * v * z, Y = (v) => y + v * z;
       const strip = (list, more) => { const up = [], down = []; for (const [a, b, w] of list) { up.push([a, b - w - more]); down.unshift([a, b + w + more]); } return up.concat(down); };
+      const stay = (at) => (s.box.half ? at : clamp(at, 24 * z, W - 24 * z)); // a whole fighter inside the window
       const T = {
-        look,
+        look, stay,
         tip(name) { const t = Puppet.tip(s.kind, solved, name); return t && [(t[0] * dir) + s.shift, t[1]]; },
+        // The nearest place where something this wide and tall, measured from its middle, is whole on the screen
+        keep(a, b, across, tall) { const w = across * z + 1, h = tall * z + 1; return [(clamp(X(a), w, W - w) - x) * dir / z, (clamp(Y(b), roof + h, H + LOW - h) - y) / z]; },
         ball: (a, b, r, color, alpha) => { if (r > 0.3) poly(round(X(a), Y(b), r * z), color, alpha); },
         poly: (points, color, alpha) => poly(points.map(([a, b]) => [X(a), Y(b)]), color, alpha),
         dot: (a, b, n, color) => { g.fillStyle = color; g.fillRect(Math.round(X(a) - n / 2), Math.round(Y(b) - n / 2), n, n); },
@@ -74,7 +83,7 @@
           if (deep < 1) return;
           for (let k = 2; k < across - 1; k++) { const h = Math.round(deep * z * 0.6 + Math.sin(k * 0.22 + t * 0.09) * 1.6 + Math.sin(k * 0.09 - t * 0.05) * 1.4), at = Math.round(left + k + (SLANT * (PLATE + h * 0.5)) / high); g.globalAlpha = 0.6; g.fillStyle = look.magic; g.fillRect(at, Math.round(y) + 2 - h, 1, h); g.globalAlpha = 1; g.fillStyle = look.hot; g.fillRect(at, Math.round(y) + 2 - h, 1, 1); }
         },
-        ghost(a, alpha) { shape(s.doll, X(a), y, look.magic, alpha); },
+        ghost(a, alpha) { shape(s.doll, stay(X(a)), y, look.magic, alpha); },
         jolt(n) { if (!game.still()) jolt = Math.max(jolt, n); },
         // Something flies past: the gray fighters there get a shove
         bump(a, n) { if (together()) return; const f = frames.find((q) => q.k < 0.2 && q.y === frames[s.at].y && X(a) > q.x && X(a) < q.x + q.wide); if (f && f.shake < n) f.shake = n; },
@@ -88,6 +97,7 @@
     }
     // A fighter with everything that belongs to them. gray: 1 is all gray. white: a flash. glow: the color of light around them.
     function fighter(ctx, kind, doll, x, y, { gray = 0, white = 0, glow = '', z = 1, dir = 1, hop = 0 }) {
+      if (!Profile.has(kind)) { Puppet.shade(doll); gray = 0; }
       base.globalCompositeOperation = 'source-over'; base.clearRect(0, 0, Puppet.W, Puppet.H);
       if (kind === 'defeater' && boulder.complete && boulder.naturalWidth) { const r = Math.round(17 * z); base.imageSmoothingEnabled = false; base.drawImage(boulder, Math.round(Puppet.OX - dir * 21 * z - r / 2), Math.round(Puppet.OY - 1 - r - hop * z), r, r); }
       base.drawImage(doll.canvas, 0, 0);
@@ -101,7 +111,7 @@
       if (gray > 0) { all('saturation', '#808080', gray); all('multiply', '#8d938c', gray); toned.globalCompositeOperation = 'destination-in'; toned.drawImage(base.canvas, 0, 0); }
       if (white > 0) all('source-atop', '#ffffff', white);
       ctx.drawImage(toned.canvas, px, py);
-      if (doll.glows && gray < 0.5) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(doll.glow, px, py); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      if (doll.glows && gray < 0.5 && Profile.has(kind)) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(doll.glow, px, py); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     }
 
     // ---- Where everything is ----
@@ -113,8 +123,9 @@
       W = Math.ceil(across / P);
       high = Math.max(62, Math.min(narrow ? 78 : 116, Math.floor(room / rows) - 21)); wide = Math.min(66, Math.floor((W - 12 - SLANT) / columns));
       H = rows * (high + 21);
-      canvas.width = W; canvas.height = H; canvas.style.width = W * P + 'px'; canvas.style.height = H * P + 'px'; canvas.style.left = -pad * P + 'px';
+      canvas.width = W; canvas.height = TOP + H + LOW; canvas.style.width = W * P + 'px'; canvas.style.height = (TOP + H + LOW) * P + 'px'; canvas.style.left = -pad * P + 'px'; canvas.style.top = -TOP * P + 'px';
       $('fighters').style.height = H * P + 'px'; g.imageSmoothingEnabled = false;
+      const bar = document.querySelector('#home>.bar'); roof = Math.max(-TOP, Math.ceil((bar.offsetHeight - scrollY - $('select').getBoundingClientRect().top) / P));
       from = Math.round((W - columns * wide - SLANT) / 2);
       frames.forEach((f, n) => {
         f.face = n % columns === columns - 1 ? -1 : 1; // the last one looks back at the others
@@ -203,18 +214,18 @@
     // Everything in words: names, flags, and the two boxes at the bottom
     function tell() {
       if (!plan) return;
-      frames.forEach((f, n) => { const on = seats.some((s) => s.at === n); f.name.classList.toggle('on', on); f.name.style.color = on ? Skins.look(f.kind, f.skin).hot : ''; });
+      frames.forEach((f, n) => { const on = seats.some((s) => s.at === n); f.name.classList.toggle('on', on); f.name.style.color = on ? colors(f.kind, f.skin).hot : ''; });
       tags.forEach((t, i) => { const s = seats[i]; t.hidden = !s || (seats.length < 2 && !s.locked); if (s) { t.textContent = s.locked ? 'Ready!' : plan.solo ? ['You', 'Bot'][i] : `P${i + 1}`; t.classList.toggle('set', s.locked); place(s, i); } });
       document.querySelectorAll('#select [data-seat]').forEach((card, i) => {
         const s = seats[i], foe = i && plan.foe, [who, skins, does] = card.children;
         card.hidden = !s && !foe; card.style.setProperty('--c', SEAT[i]); card.classList.toggle('set', s ? s.locked : !!foe && foe.ready);
         who.textContent = foe ? foe.name : plan.names[i]; skins.hidden = !s;
-        if (s) skins.querySelector('span').textContent = Skins.SKINS[s.kind][s.skin].name;
+        if (s) skins.querySelector('span').textContent = Profile.has(s.kind) ? Skins.SKINS[s.kind][s.skin].name : '???';
         does.textContent = s && !Profile.has(s.kind) ? 'Locked' : foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : plan.solo && i !== turn() ? 'Next' : `Press ${game.answer(plan.solo ? 0 : i, 0)}`;
       });
       const waits = plan.foe && seats[0].locked, shut = seats.find((s) => !Profile.has(s.kind));
       frames.forEach((f) => { f.name.textContent = Profile.has(f.kind) ? FIGHTERS[f.kind].name : 'Locked'; });
-      $('hint').textContent = shut ? `${FIGHTERS[shut.kind].name} is locked.` : waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
+      $('hint').textContent = shut ? 'This fighter is locked.' : waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
     }
 
     // ---- Keys and controllers ----
@@ -254,7 +265,7 @@
       });
       spread(game.still() ? 1 : 0.25);
       for (const s of seats) {
-        const e = Entrances[s.kind] || { len: 1, moves: [] }, p = s.p;
+        const e = Profile.has(s.kind) && Entrances[s.kind] || { len: 1, moves: [] }, p = s.p; // no show from someone who is locked
         if (s.white > 0) s.white--;
         s.all++; s.t++;
         if (s.locked) { s.since++; s.t = 1e6; p.move = p.bare = p.caught = 0; } else {
@@ -285,7 +296,7 @@
     }
     // One frame, or one half of it. here: who is pointing at it
     function drawBox(f, here) {
-      const lit = Math.min(1, f.k), look = Skins.look(f.kind, f.skin), jig = f.shake ? Math.round(Math.sin(clock * 2.3) * f.shake) : 0;
+      const lit = Math.min(1, f.k), look = colors(f.kind, f.skin), jig = f.shake ? Math.round(Math.sin(clock * 2.3) * f.shake) : 0;
       const top = f.y - high - 7 * f.k, floor = Math.round(f.y + 3 * f.k - PLATE - 1), face = f.face, cx = f.x + f.wide / 2 + (SLANT * (PLATE + 18)) / high + jig;
       g.save(); g.translate(jig, 0);
       g.fillStyle = INK; for (const [x, y, w] of rows(f, 0)) g.fillRect(x, y, w, 1);
@@ -321,16 +332,17 @@
       // Lit, with their entrance behind and in front of them
       const z = f.half ? z0 * (0.85 + 0.2 * f.k) : z0 + (z1 - z0) * f.k, over = [], feet = floor - Math.round(5 * lit); // a little higher, so their feet don't cover the name
       here.forEach((s) => {
-        const dir = f.half || face, x = cx - jig, e = Entrances[s.kind], q = s.actor.pose(s.p, 1);
+        // Whoever stands at the edge of the window comes in a little, so an arm or a tail that swings back isn't cut off
+        const side = 26 * z, dir = f.half || face, x = f.half ? cx - jig : clamp(cx - jig, side, W - side), open = Profile.has(s.kind), e = open && Entrances[s.kind], q = s.actor.pose(s.p, 1);
         s.doll.zoom = z; s.p.face = 1; s.box = f;
         s.solved = s.doll.draw(s.kind, q.v, dir, q.front, s.skin);
-        const T = tools(s, x, feet, z, dir, Skins.look(s.kind, s.skin), s.solved);
+        const T = tools(s, x, feet, z, dir, colors(s.kind, s.skin), s.solved);
         if (e && e.under) e.under(T, s.t, s.all);
         over.push(() => {
           const away = e && e.gone && e.gone(s.t), pop = s.locked ? Math.max(0, 1 - s.since / 12) * 4 : 0;
           if (e && e.behind) e.behind(T, s.t, s.all);
-          if (!away) Skins.drawMotes(g, s.kind, s.skin, clock, x + dir * s.shift * z, feet - pop);
-          if (!away) fighter(g, s.kind, s.doll, x + dir * s.shift * z, feet - pop, { white: Math.max(s.white > 0 ? Math.min(1, s.white / 8) : 0, s.all < 9 ? 1 - s.all / 9 : 0), glow: T.look.hot, z, dir, hop: e && e.ball ? e.ball(s.t) : 0 });
+          if (!away && open) Skins.drawMotes(g, s.kind, s.skin, clock, T.stay(x + dir * s.shift * z), feet - pop);
+          if (!away) fighter(g, s.kind, s.doll, T.stay(x + dir * s.shift * z), feet - pop, { white: Math.max(s.white > 0 ? Math.min(1, s.white / 8) : 0, s.all < 9 ? 1 - s.all / 9 : 0), glow: T.look.hot, z, dir, hop: e && e.ball ? e.ball(s.t) : 0 });
           if (e) e.over(T, s.t, s.all);
           // Sparks, and a burst when they're chosen
           for (let k = 0; k < 8; k++) { const u = (clock * 0.011 + k * 0.37) % 1; g.globalAlpha = (1 - u) * lit; g.fillStyle = k % 2 ? T.look.hot : T.look.light; g.fillRect(Math.round(x + ((k * 23) % 56) - 28 + Math.sin(clock * 0.04 + k) * 3), Math.round(floor - u * (high - 8)), 1 + (k % 2), 1 + (k % 2)); } g.globalAlpha = 1;
@@ -342,7 +354,7 @@
       if (f.half) g.restore();
     }
     function picture() {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, TOP + H + LOW); g.translate(0, TOP);
       if (jolt) g.translate(Math.round(Math.sin(clock * 2.1) * jolt), Math.round(Math.cos(clock * 1.7) * jolt * 0.6));
       frames.map((f, n) => [f, n, seats.some((s) => s.at === n) ? 2 + f.k : f.k]).sort((a, b) => a[2] - b[2]).forEach(([f, n]) => drawFrame(f, n));
     }
@@ -362,7 +374,7 @@
       press, tell,
       back() { plan.back(); },
       get set() { return seats.length > 0 && seats.every((s) => s.locked); },
-      get seats() { return seats; }, // for tests
+      get seats() { return seats; }, get room() { return { TOP, LOW, roof, W, H, P }; }, // for tests
     };
   }
   root.Select = { create };

@@ -115,18 +115,13 @@ td{color:#e9dfc4;text-transform:none}
 #buttons button.on{background-image:var(--slab-on);color:#0e0f0a}
 .slim button.on{background-image:var(--slim-on);color:#0e0f0a}
 #buttons button:focus-visible,.slim button:focus-visible{outline:0}
-#skins{width:calc(118*var(--p));height:calc(122*var(--p));flex:none;padding:calc(5*var(--p)) calc(8*var(--p));background:var(--crate) 0 0/100% 100%;image-rendering:pixelated;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#crowd{flex:none;image-rendering:pixelated;pointer-events:none}
 .turn{display:flex;align-items:center;justify-content:space-between;width:calc(94*var(--p));height:calc(14*var(--p));text-align:center}
 .turn span{flex:1;color:#f3f1e2;font-size:calc(11*var(--p));white-space:nowrap}
-.turn #skinName{color:#f0c987;font-size:calc(10*var(--p))}
 .turn button{width:calc(13*var(--p));height:calc(13*var(--p));min-height:0;padding:0;border:0;background:var(--arrow) center/calc(7*var(--p)) calc(9*var(--p)) no-repeat;image-rendering:pixelated}
 .turn button:first-child{transform:scaleX(-1)}
 .turn button:hover{background-image:var(--arrow-on)}
 .turn button:focus-visible{outline:var(--p) solid #df8a2c;outline-offset:calc(-1*var(--p))}
-#skinView{width:calc(102*var(--p));height:calc(76*var(--p));border:var(--p) solid var(--ink2);image-rendering:pixelated}
-#skinDots{display:flex;gap:calc(3*var(--p));height:calc(4*var(--p))}
-#skinDots i{width:calc(4*var(--p));height:calc(4*var(--p));background:#1c130b}
-#skinDots i.on{background:#f0c987}
 /* The campaign (js/journey.js) fills everything between the bars. --q is one of its big pixels. */
 .mid:has(#campaign:not([hidden])){padding:0;min-height:calc(130*var(--p))}
 #campaign{position:absolute;inset:0;overflow:hidden;--q:4px}
@@ -328,20 +323,7 @@ td{color:#e9dfc4;text-transform:none}
       <button type="button" data-go="shop">Shop</button>
       <button type="button" data-go="locker">Locker</button>
     </nav>
-    <section id="skins" aria-label="Skins">
-      <div class="turn">
-        <button type="button" data-turn="fighter" data-d="-1" aria-label="Fighter before this one"></button>
-        <span id="skinWho" aria-live="polite"></span>
-        <button type="button" data-turn="fighter" data-d="1" aria-label="Next fighter"></button>
-      </div>
-      <canvas id="skinView" aria-hidden="true"></canvas>
-      <div class="turn">
-        <button type="button" data-turn="skin" data-d="-1" aria-label="Skin before this one"></button>
-        <span id="skinName" aria-live="polite"></span>
-        <button type="button" data-turn="skin" data-d="1" aria-label="Next skin"></button>
-      </div>
-      <div id="skinDots" role="img"></div>
-    </section>
+    <canvas id="crowd" aria-hidden="true"></canvas>
   </div>
   <section id="campaign" hidden>
     <canvas id="journeyView" aria-hidden="true"></canvas>
