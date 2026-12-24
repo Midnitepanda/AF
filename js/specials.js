@@ -197,23 +197,23 @@
       // ---------------------------------------------------------------- Evenfall
       moon: {
         name: 'Moon orb', total: 200, cool: 240,
-        pick: (c) => (mine(c, 'moon').length ? null : 'moon'),
+        pick: (c) => (mine(c, 'moon').length ? null : 'moon'), // Twin Moons: the second one does everything mirrored
         run(c) {
           const { p, t } = c;
           c.hover();
-          if (!p.stage && t === 10) { c.spawn('moon', p.x + p.face * 18 * ONE, mid(p), { vx: p.face * px(3), steer: 1 }); c.fx('cast'); }
+          if (!p.stage && t === 10) { for (const g of p.c_twins ? [1, -1] : [1]) c.spawn('moon', p.x + g * p.face * 18 * ONE, mid(p), { vx: g * p.face * px(3), steer: 1, side: g }); c.fx('cast'); }
           if (!p.stage && t < 11) return;
-          const o = mine(c, 'moon')[0];
-          if (!p.stage && o && (c.input & IN.SPECIAL) && t < 170) {
+          const moons = mine(c, 'moon');
+          if (!p.stage && moons.length && (c.input & IN.SPECIAL) && t < 170) {
             // While you hold special, the arrows fly the orb instead of you.
             const up = c.input & IN.JUMP ? 1 : 0, down = c.input & IN.DOWN ? 1 : 0;
             const v = px(up !== down && c.dir ? 2.9 : 3.7);
-            if (c.dir || up !== down) { o.vx = toward(o.vx, c.dir * v, px(0.34)); o.vy = toward(o.vy, (down - up) * v, px(0.34)); }
+            if (c.dir || up !== down) for (const o of moons) { o.vx = toward(o.vx, c.dir * o.side * v, px(0.34)); o.vy = toward(o.vy, (down - up) * v, px(0.34)); }
             return;
           }
           if (!p.stage) {
             p.stage = 1; p.time = 0;
-            if (o) { o.steer = 0; if (t > 20) o.life = o.age + 1; }
+            for (const o of moons) { o.steer = 0; if (t > 20) o.life = o.age + 1; }
           } else if (t > 11) c.end();
         },
       },
@@ -343,7 +343,13 @@
         run(c) {
           if (c.t !== 14) return;
           c.fx('crater');
-          for (const g of [-1, 1]) [30, 60, 90].forEach((d, k) => c.spawn('pillar', c.p.x + g * d * ONE, c.p.y, { delay: k * 6, tall: 34 + c.p.ball * 12, side: g, size: Math.max(1, c.p.ball) }));
+          // Fault Line: on the ground, the spikes don't stop until the walls.
+          const far = c.p.c_fault && c.p.ground === 1 ? 14 : 3;
+          for (const g of [-1, 1]) for (let k = 0; k < far; k++) {
+            const x = c.p.x + g * (k + 1) * 30 * ONE;
+            if (k > 2 && x !== inside(x)) break;
+            c.spawn('pillar', x, c.p.y, { delay: k * 6, tall: 34 + c.p.ball * 12, side: g, size: Math.max(1, c.p.ball) });
+          }
         },
       },
       crash: {
@@ -464,7 +470,7 @@
           const { p } = c;
           if (c.t !== 9) return;
           p.silk -= 2;
-          c.spawn('web', inside(p.x + p.face * 38 * ONE), p.ground ? p.y - 24 * ONE : mid(p), p.c_loom ? { life: 1200 } : {});
+          c.spawn('web', inside(p.x + p.face * 38 * ONE), p.ground ? p.y - 24 * ONE : mid(p), p.c_loom ? { life: 900 } : {});
           c.fx('cast');
         },
       },
@@ -507,9 +513,18 @@
     // step(k): k.o is the thing, k.me its owner, k.foe the other player.
     const offMap = (k) => { const { o } = k, y = o.y >> 8; return o.x < K.leftAt(y) * ONE || o.x > K.rightAt(y) * ONE || y > MAP.ground || y < MAP.ceiling - 10; };
     const fly = (k) => { k.o.x += k.o.vx; k.o.y += k.o.vy; };
+    // Falls until it stands on something.
+    function settle({ o }) {
+      const foot = o.y + o.h * ONE;
+      o.vy = Math.min(o.vy + px(0.5), px(9));
+      const floor = K.floorBetween(o.x, foot, foot + o.vy), low = o.x < K.leftAt((foot >> 8) + 4) * ONE;
+      if (foot + o.vy >= MAP.ground * ONE) { o.y = (MAP.ground - o.h) * ONE; o.stuck = 1; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
+      if (o.stuck) o.vy = 0;
+    }
     const THINGS = {
       clone: {
         w: 12, h: 17, life: 540, most: 1, clash: 1,
+        broken(k) { if (k.me.c_doll) boom(k, k.o.x, k.o.y, { damage: 74, w: 30, h: 28 }); }, // Trick Clone
         step(k) {
           const { o, me } = k;
           if (me.time === 4 && !me.charge && K.isNormal(me.move)) { if (o.d1) { o.q2 = me.move; o.d2 = 10; } else { o.q1 = me.move; o.d1 = 10; } }
@@ -536,19 +551,30 @@
           if (o.time > 34) o.life = o.age;
         },
       },
-      ice: { w: 10, h: 16, life: 80, most: 1, clash: 1 }, // sim.js freezes whoever breaks it
+      ice: { w: 10, h: 16, life: 80, most: 1, clash: 1 }, // sim.js slows whoever breaks it
       thunder: {
-        w: 10, h: 104, life: 28, most: 2, hit: { damage: 46, stun: 32, push: [0.2, 3.8], any: 1 }, keep: 1, from: 13, to: 18,
+        w: 10, h: 104, life: 28, most: 2, hit: { damage: 34, stun: 32, push: [0.2, 3.8], any: 1 }, keep: 1, from: 13, to: 18,
         step(k) { if (k.o.age < 9) k.o.x = k.foe.x; if (k.o.age === 13) k.fx('thunder'); },
       },
       grove: {
         w: 11, h: 18, life: 270, most: 1, clash: 1, hit: { damage: 34, stun: 38, push: [0.4, 7.4] }, keep: 1, every: 70, from: 16,
         step(k) {
-          const { o } = k, foot = o.y + o.h * ONE;
-          if (o.stuck) return;
-          o.vy = Math.min(o.vy + px(0.5), px(9));
-          const floor = K.floorBetween(o.x, foot, foot + o.vy), low = o.x < K.leftAt((foot >> 8) + 4) * ONE;
-          if (foot + o.vy >= MAP.ground * ONE) { o.y = (MAP.ground - o.h) * ONE; o.stuck = 1; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
+          if (!k.o.stuck) settle(k);
+        },
+      },
+      // Bramble Dash
+      bramble: { w: 15, h: 6, life: 170, most: 2, clash: 1, from: 8, hit: { damage: 14, stun: 12, push: [0, 0], hold: 1, multi: 1, any: 1 }, onHit(k, r) { if (r === 'hit') k.foe.chill = Math.max(k.foe.chill, 75); } },
+      stomp: { w: 44, h: 8, life: 10, most: 1, from: 1, to: 4, keep: 1, hit: { damage: 28, stun: 28, push: [0.8, 4.8], out: 1 }, step(k) { if (k.o.age === 1) k.fx('stomp'); } }, // Boulder Drop
+      // Mirror Fur and Shadow Blade: flies straight on, through everything.
+      crescent: { w: 8, h: 14, life: 90, most: 2, keep: 1, hit: { damage: 36, stun: 26, push: [2.2, 2.6] }, step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; } },
+      // Fertilizer
+      flower: {
+        w: 8, h: 8, life: 540, most: 2, clash: 1,
+        step(k) {
+          const { o, me } = k;
+          if (!o.stuck) settle(k);
+          if (o.age < 24 || me.stun || me.health >= me.maxHealth || me.health <= 0 || !k.over(me)) return;
+          me.health = Math.min(me.maxHealth, me.health + 55); o.life = o.age; k.fx('heal');
         },
       },
       log: { w: 6, h: 14, life: 46, most: 2, step(k) { k.o.vy += px(0.3); fly(k); k.o.y = Math.min(k.o.y, (MAP.ground - 6) * ONE); } },
@@ -568,7 +594,7 @@
       moon: {
         w: 8, h: 8, life: 200, most: 1, clash: 1, hit: { damage: 0, stun: 2, push: [0, 0] }, trigger: 1,
         step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; if (k.o.steer && k.me.stun) k.o.steer = 0; },
-        onEnd(k) { boom(k, k.o.x, k.o.y, { damage: 68, w: 28, h: 28, tint: 1 }); },
+        onEnd(k) { boom(k, k.o.x, k.o.y, { damage: k.o.side < 0 ? 44 : 68, w: 28, h: 28, tint: 1 }); },
       },
       feather: {
         w: 6, h: 4, life: 120, most: 10, clash: 1, hit: { damage: 14, stun: 20, push: [1, 2.6], multi: 1 },
@@ -599,15 +625,15 @@
           const { o, me, foe } = k;
           if (o.burst) o.life = o.age;
           if (o.zap) o.zap--;
-          // Tripwire: a line of light to the next mine
-          if (!me.c_wire || o.zap || !k.live || o.age < 30) return;
+          // Tripwire: a line of light to the next mine. It fizzles out half the time, which is the moment to get through.
+          if (!me.c_wire || !K.wireOn(k.s.frame) || o.zap || !k.live || o.age < 30) return;
           const next = k.s.things.slice(k.s.things.indexOf(o) + 1).find((q) => q.type === 'rune' && q.maker === o.maker && q.age >= 30);
           if (next && crosses(k, o, next) && k.hurt({ damage: 22, stun: 22, push: [0.6, 3], multi: 1, any: 1 }, away(o, foe))) o.zap = 45;
         },
         onEnd(k) {
           const { o, me } = k;
           if (o.age >= 1500) return;
-          boom(k, o.x, o.y, { damage: me.c_store ? 48 : 74, w: 26, h: 30, tint: 1, up: 1 });
+          boom(k, o.x, o.y, { damage: me.c_store ? 36 : 74, w: 26, h: 30, tint: 1, up: 1 });
           // Stored Spell
           if (me.c_store === 1) k.spawn('tornado', o.x, Math.min(o.y + 10 * ONE, MAP.ground * ONE) - 42 * ONE, {});
           if (me.c_store === 2) [[-5, -3], [-3, -5.6], [0, -6.6], [3, -5.6], [5, -3]].forEach(([vx, vy], n) => k.spawn('feather', o.x, o.y, { vx: px(vx), vy: px(vy), slot: n }));
@@ -669,7 +695,8 @@
           if (me.c_sticky && !o.small && y > MAP.ceiling && y < MAP.ground - 4) k.spawn('web', clamp(o.x, (K.leftAt(y) + 6) * ONE, (K.rightAt(y) - 6) * ONE), o.y, { small: 1, w: 7, h: 13, life: 270 });
         },
       },
-      spear: { w: 12, h: 5, life: 60, most: 2, hit: { damage: 92, stun: 46, push: [8, 3.6], splat: 1, breaks: 1 }, silk: 1, keep: 1, step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; } },
+      spear: { w: 12, h: 5, life: 60, most: 2, hit: { damage: 92, stun: 46, push: [8, 3.6], splat: 1, breaks: 1 }, silk: 1, keep: 1, step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; },
+        onHit(k, r) { if (k.me.c_venom && r !== 'block') Object.assign(k.foe, { burn: 241, venom: 1, chill: 110 }); } }, // Venom Tip
       hook: {
         w: 7, h: 7, life: 14, most: 1, clash: 1, hit: { damage: 28, stun: 40, push: [0, 1] },
         step(k) {
@@ -679,14 +706,14 @@
           if (!(web || offMap(k)) || me.stun) return;
           me.stage = 2; me.time = 0; me.tx = clamp(o.x, 20 * ONE, 505 * ONE); me.ty = Math.min(o.y, (MAP.ground - 20) * ONE); o.life = o.age; k.fx('thread');
         },
-        onHit(k, r) { if ((r === 'hit' || r === 'break') && !k.me.stun) { k.me.stage = 1; k.me.time = 0; } },
+        onHit(k, r) { if ((r === 'hit' || r === 'break') && !k.me.stun) { k.me.stage = 1; k.me.time = 0; if (k.me.c_puppet) k.foe.tied = 300; } },
       },
       web: {
         w: 9, h: 25, life: 600, most: 3, clash: 1,
         step(k) {
           const { o, me, foe } = k;
           // Royal Loom: pulls them in.
-          if (me.c_loom && k.live && !foe.cocoon && !k.safe(foe) && Math.abs(foe.x - o.x) < 150 * ONE && Math.abs(mid(foe) - o.y) < 70 * ONE && Math.abs(foe.x - o.x) > 6 * ONE) foe.x += away(foe, o) * px(1.2);
+          if (me.c_loom && k.live && !foe.cocoon && !k.safe(foe) && Math.abs(foe.x - o.x) < 150 * ONE && Math.abs(mid(foe) - o.y) < 70 * ONE && Math.abs(foe.x - o.x) > 6 * ONE) foe.x += away(foe, o) * px(0.8);
           if (k.over(me) && !me.ground) { me.airJumps = Math.max(me.airJumps, 1); me.airUsed = 0; } // his own webs are footholds
           if (!k.live || !k.over(foe) || k.safe(foe)) return;
           // Slammed in hard enough to stick to a wall: the web wraps them up instead.
@@ -695,7 +722,7 @@
           foe.vx = clamp(foe.vx, -px(0.45), px(0.45)); foe.vy = clamp(foe.vy, -px(0.6), px(0.4));
           foe.fast = 0; foe.rising = 0;
           if (++o.held > 75) o.life = o.age;
-          if (me.c_loom && o.held % 18 === 9) k.hurt({ damage: 13, stun: 14, push: [0, 0], hold: 1, multi: 1, any: 1 }, away(o, foe));
+          if (me.c_loom && o.held % 18 === 9) k.hurt({ damage: 10, stun: 14, push: [0, 0], hold: 1, multi: 1, any: 1 }, away(o, foe));
         },
         // Little Ones
         broken(k) { if (k.me.c_brood) for (const n of k.o.small ? [0] : [-1, 0, 1]) k.spawn('spider', k.o.x + n * 5 * ONE, k.o.y, { vx: n * px(2), vy: -px(3), slot: n + 1, wait: 12 }); },
@@ -718,10 +745,11 @@
         step(k) {
           const { o, foe } = k;
           o.face = away(o, foe);
+          if (o.burst) { o.life = o.age; k.fx('snap'); return; }
           if (o.ride) { o.x = k.me.x - k.me.face * 9 * ONE; o.y = k.me.y - (FIGHTERS[k.me.kind].h + 13) * ONE; }
           if (o.age % 64 !== 48) return;
           const [vx, vy] = toward2(foe.x - o.x, mid(foe) - o.y, px(8));
-          k.spawn('bolt', o.x, o.y - 4 * ONE, { vx, vy, small: 1, damage: o.ride ? 22 : 32 }); k.fx('cast');
+          k.spawn('bolt', o.x, o.y - 4 * ONE, { vx, vy, small: 1, damage: o.ride ? 30 : 32 }); k.fx('cast');
         },
       },
     };

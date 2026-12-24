@@ -7,6 +7,7 @@
 //   both: covers your back too, front is then used on both sides.   flat: how high a low attack reaches, instead of high.
 //   out: pushes them away from you, whichever side they are on.     breaks: wears down a guard.
 //   charges: hold heavy to charge it.                               chase: jump right after it lands to follow them up.
+//   root: a spike plants them in the floor for a moment, once per combo.
 //   bounce: they bounce off the floor.                              splat: they stick to a wall for a moment.
 //   hop: you bounce up off them.                                    lag: how long landing takes if it's still going.
 //
@@ -38,7 +39,7 @@
     { id: 'airheavy', air: 1, start: 10, on: 6, end: 17, damage: 70, stun: 30, push: [4, 3.4], step: 0, box: [0, 27, -10, 8], both: 1, out: 1, breaks: 1, lag: 10 },
     { id: 'airheavyside', air: 1, start: 12, on: 4, end: 19, damage: 86, stun: 34, push: [6.4, 1.6], step: 0, box: [-8, 43, -8, 4], breaks: 1, splat: 1, lag: 11 },
     { id: 'airheavyup', air: 1, start: 9, on: 6, end: 18, damage: 72, stun: 36, push: [0.3, 6.8], step: 0, box: [0, 18, 8, 46], both: 1, breaks: 1, chase: 1, lag: 10 },
-    { id: 'airheavydown', air: 1, start: 13, on: 6, end: 20, damage: 86, stun: 46, push: [0.4, -7.6], step: 0, box: [0, 10, -34, 0], both: 1, breaks: 1, bounce: 1, lag: 12 },
+    { id: 'airheavydown', air: 1, start: 13, on: 6, end: 20, damage: 86, stun: 46, push: [0.4, -7.6], step: 0, box: [0, 10, -34, 0], both: 1, breaks: 1, root: 1, bounce: 1, lag: 12 },
     // Everyone's big move (down, forward, heavy) and the throw
     { id: 'big', start: 15, on: 7, end: 22, damage: 135, stun: 40, push: [5.4, 5], step: 4.2, box: [-14, 38, -2, 10], breaks: 1 },
     { id: 'throw', start: 6, on: 2, end: 22, damage: 95, stun: 30, push: [4.2, 4.4], step: 1.4, box: [-10, 17, 3, -3], grabs: 1 },

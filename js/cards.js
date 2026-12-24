@@ -11,7 +11,7 @@
 
   const CARDS = {
     // ---------------------------------------------------------------- Common
-    hide: { name: 'Thick Hide', tier: 0, most: 5, text: '12% more health', stats(p, n) { p.maxHealth = part(p.maxHealth, 100 + 12 * n); } },
+    hide: { name: 'Thick Hide', tier: 0, most: 5, text: '8% more health', stats(p, n) { p.maxHealth = part(p.maxHealth, 100 + 8 * n); } },
     claws: { name: 'Sharp Claws', tier: 0, most: 5, text: 'Everything you do hurts 8% more', stats(p, n) { p.power = part(p.power, 100 + 8 * n); } },
     feet: { name: 'Swift Paws', tier: 0, most: 4, text: 'Run and dash 10% faster', stats(p, n) { p.run = part(p.run, 100 + 10 * n); p.dashSpeed = part(p.dashSpeed, 100 + 10 * n); } },
     strikes: { name: 'Quick Strikes', tier: 0, most: 3, text: 'Light and heavy attacks are 10% faster', stats(p, n) { p.quick -= 10 * n; } },
@@ -23,17 +23,24 @@
     breath: { name: 'Deep Breath', tier: 1, most: 2, text: 'Specials come back 20% sooner', stats(p, n) { p.rests -= 20 * n; } },
     cloud: { name: 'Cloud Step', tier: 1, most: 2, text: 'One more jump and one more dash in the air', stats(p, n) { p.jumps += n; p.airDashes += n; } },
     ember: { name: 'Ember Paw', tier: 1, most: 1, text: 'The second light hit in a string sets them on fire' },
-    frost: { name: 'Frost Roll', tier: 1, most: 1, text: 'Rolling leaves an ice copy of you. Whoever hits it freezes' },
+    frost: { name: 'Frost Roll', tier: 1, most: 1, text: 'Rolling leaves an ice copy of you. Whoever hits it is slowed for 2 seconds' },
     thunder: { name: 'Thunder Drop', tier: 1, most: 1, text: 'A heavy hit on someone in the air calls down lightning' },
     echo: { name: 'Echo Charm', tier: 1, most: 1, text: 'A ghost of you repeats your heavy hits and string enders' },
     bell: { name: 'Cursed Bell', tier: 1, most: 1, text: '30% more damage, but you can’t block or parry', stats(p) { p.power = part(p.power, 130); } },
+    thorns: { name: 'Thorn Coat', tier: 1, most: 1, text: 'Whoever hits your block pricks themselves on thorns' },
+    bramble: { name: 'Bramble Dash', tier: 1, most: 1, text: 'Dashing on the ground leaves brambles that sting and slow' },
+    stomp: { name: 'Boulder Drop', tier: 1, most: 1, text: 'Landing from a fast fall shakes the ground and pops them up' },
+    mirror: { name: 'Mirror Fur', tier: 1, most: 1, text: 'A parry sends a crescent of light back at them' },
+    leech: { name: 'Hungry Bite', tier: 1, most: 1, text: 'Every throw bites off some health and gives it to you' },
 
     // ---------------------------------------------------------------- Victor
     water: { name: 'Endless Water', tier: 2, kind: 'victor', most: 1, text: 'Countering a hit makes Still water ready again right away' },
     belly: { name: 'Belly Bounce', tier: 2, kind: 'victor', most: 1, text: 'Meteor belly bounces you off them and is ready again, up to 3 times' },
     grove: { name: 'Bamboo Grove', tier: 2, kind: 'victor', most: 1, text: 'Bamboo cyclone plants bamboo that launches whoever walks into it' },
+    doll: { name: 'Trick Clone', tier: 2, kind: 'victor', most: 1, text: 'Your Shadow clone blows up on whoever breaks it' },
     shade: { name: 'Shadow Panda', tier: 3, kind: 'victor', most: 1, text: 'Every roll leaves a shadow that repeats your last hit' },
     lastlog: { name: 'Just a Log', tier: 3, kind: 'victor', most: 1, text: 'Once a round, the hit that would knock you out hits a log. You’re behind them with a little health left' },
+    blade: { name: 'Shadow Blade', tier: 3, kind: 'victor', most: 1, text: 'A fully charged heavy sends a crescent of shadow across the arena' },
 
     // ---------------------------------------------------------------- Evenfall
     store: { name: 'Stored Spell', tier: 2, kind: 'evenfall', most: 1, text: 'Put a spell in your mines. It comes out when they blow up', choices: [
@@ -41,33 +48,40 @@
       { name: 'Razor feathers', text: 'Five feathers fly out and hunt them' },
       { name: 'Moonbeam', text: 'A beam of moonlight falls on the mine' },
     ] },
-    wire: { name: 'Tripwire', tier: 2, kind: 'evenfall', most: 1, text: 'A line of light joins your mines and hurts whoever crosses it' },
+    wire: { name: 'Tripwire', tier: 2, kind: 'evenfall', most: 1, text: 'A line of light joins your mines and hurts whoever crosses it. It goes out half the time' },
     molt: { name: 'Falling Feathers', tier: 2, kind: 'evenfall', most: 1, text: 'Sharp feathers rain down while you glide' },
+    swoop: { name: 'Razor Swoop', tier: 2, kind: 'evenfall', most: 1, text: 'Your dash in the air goes right through them and cuts' },
     dark: { name: 'Pitch Black', tier: 3, kind: 'evenfall', most: 1, text: 'Night falls, your mines turn invisible, and you can have 5' },
     trip: { name: 'Round Trip', tier: 3, kind: 'evenfall', most: 1, text: 'Warping to a mine plants a new one where you were, and warp comes back twice as fast' },
+    twins: { name: 'Twin Moons', tier: 3, kind: 'evenfall', most: 1, text: 'Moon orb brings a second moon that flies the other way. You steer both' },
 
     // ---------------------------------------------------------------- Dung Defeater
     magnet: { name: 'Magnet Dung', tier: 2, kind: 'defeater', most: 1, text: 'A lost ball rolls back to you by itself' },
     snow: { name: 'Snowball', tier: 2, kind: 'defeater', most: 1, text: 'Your ball grows as you run' },
     flight: { name: 'Hidden Wings', tier: 2, kind: 'defeater', most: 1, text: 'Hold jump in the air to fly for a moment' },
+    bloom: { name: 'Fertilizer', tier: 2, kind: 'defeater', most: 1, text: 'Hitting them with your ball grows a flower. Walk over it to heal' },
     rolled: { name: 'Rolled Up', tier: 3, kind: 'defeater', most: 1, text: 'Dung roller sticks them inside the ball. Roll them around, or throw it with them in it' },
     comet: { name: 'Dung Meteor', tier: 3, kind: 'defeater', most: 1, text: 'A full-size ball flies up and drops on them from the sky' },
+    fault: { name: 'Fault Line', tier: 3, kind: 'defeater', most: 1, text: 'Quake splits the ground all the way to both walls' },
 
     // ---------------------------------------------------------------- Narendra
     climb: { name: 'Wall Crawler', tier: 2, kind: 'narendra', most: 1, text: 'Climb walls, hang from them and shoot from there. Hold toward the wall, then up or down' },
     sticky: { name: 'Sticky Bolts', tier: 2, kind: 'narendra', most: 1, text: 'A bolt that hits a wall turns into a small web' },
     brood: { name: 'Little Ones', tier: 2, kind: 'narendra', most: 1, text: 'Three baby spiders come out of every web that breaks or fades' },
-    loom: { name: 'Royal Loom', tier: 3, kind: 'narendra', most: 1, text: 'Your webs pull enemies in, sting them and last twice as long' },
-    back: { name: 'Royal Guard', tier: 3, kind: 'narendra', most: 1, text: 'The Ballista nest rides on your back, so nobody can break it' },
+    venom: { name: 'Venom Tip', tier: 2, kind: 'narendra', most: 1, text: 'A fully charged Ballista shot poisons them. They lose health and get slower' },
+    loom: { name: 'Royal Loom', tier: 3, kind: 'narendra', most: 1, text: 'Your webs pull enemies in, sting them and last longer' },
+    back: { name: 'Royal Guard', tier: 3, kind: 'narendra', most: 1, text: 'The Ballista nest rides on your back. It falls off after two hits on you' },
+    puppet: { name: 'Marionette', tier: 3, kind: 'narendra', most: 1, text: 'Silk line ties them to you for 5 seconds. They can’t get far until they hit you' },
   };
   for (const [id, c] of Object.entries(CARDS)) c.id = id;
   const LIST = Object.keys(CARDS);
   const TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'];
-  // Out of 100, for each tier: [whoever won the round, whoever lost it].
+  // Out of 100, for each tier: [whoever won the round, whoever lost it, whoever skipped a card before].
+  // After a skip there are no commons, and at least one card is rare or legendary.
   const LUCK = [
-    { name: 'Normal', odds: [[60, 28, 10, 2], [45, 30, 19, 6]] },
-    { name: 'Lucky', odds: [[35, 33, 23, 9], [25, 30, 30, 15]] },
-    { name: 'Only rare and legendary', odds: [[0, 0, 72, 28], [0, 0, 60, 40]] },
+    { name: 'Normal', odds: [[60, 28, 10, 2], [45, 30, 19, 6], [0, 45, 37, 18]] },
+    { name: 'Lucky', odds: [[35, 33, 23, 9], [25, 30, 30, 15], [0, 30, 42, 28]] },
+    { name: 'Only rare and legendary', odds: [[0, 0, 72, 28], [0, 0, 60, 40], [0, 0, 40, 60]] },
   ];
   // What you can set before a match. The first number of each is the normal one.
   const RULES = { wins: 3, cards: 1, choice: 3, loserOnly: 0, start: 0, luck: 0, health: 100 };
@@ -79,12 +93,13 @@
   // held is a list of [id, how many, choice].
   const count = (held, id) => { const h = held.find((q) => q[0] === id); return h ? h[1] : 0; };
   // Cards to choose from, all different.
-  function offer(s, i, lost) {
-    const kind = s.players[i].kind, odds = LUCK[s.rules.luck].odds[lost ? 1 : 0], out = [];
+  function offer(s, i, lost, lucky) {
+    const kind = s.players[i].kind, odds = LUCK[s.rules.luck].odds[lucky ? 2 : lost ? 1 : 0], out = [];
     const free = (tier) => LIST.filter((id) => { const c = CARDS[id]; return c.tier === tier && (!c.kind || c.kind === kind) && count(s.cards[i], id) < c.most && !out.includes(id); });
     while (out.length < s.rules.choice) {
       let roll = random(s, 100), tier = 0;
       while (tier < 3 && roll >= odds[tier]) roll -= odds[tier++];
+      if (lucky && !out.length) tier = Math.max(tier, 2);
       // If that tier is used up, take the nearest one that isn't.
       const from = [tier, tier - 1, tier + 1, tier - 2, tier + 2, tier - 3, tier + 3].map(free).find((list) => list.length);
       if (!from) break;

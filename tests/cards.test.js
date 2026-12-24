@@ -77,7 +77,7 @@ function match(rules, seed, pick, frames) {
   }
   return { s, picks: picks.map((v) => JSON.parse(v)), rounds };
 }
-const chooser = (i) => (i % 9 === 0 ? RIGHT : i % 9 === 4 ? LIGHT : 0);
+const chooser = (i) => (i % 9 === 4 ? LIGHT : 0);
 test('match settings: rounds to win, health, cards per round, who gets them, and cards at the start', () => {
   const three = match({}, 5, chooser);
   assert.deepStrictEqual([three.s.wins, three.s.cards.map((c) => c.reduce((n, q) => n + q[1], 0)), three.rounds], [[3, 0], [2, 2], [1, 2, 3]]);
@@ -86,7 +86,7 @@ test('match settings: rounds to win, health, cards per round, who gets them, and
   assert.deepStrictEqual([two.s.wins, two.s.cards.map((c) => c.reduce((n, q) => n + q[1], 0)), two.rounds], [[2, 0], [1, 4], [0, 1, 2]]);
   assert.strictEqual(two.picks[0][1][0][1].length, 4);
   assert.deepStrictEqual(match({ wins: 5, cards: 0 }, 5, chooser).s.wins, [5, 0]);
-  assert.strictEqual(Sim.create(['victor', 'victor'], { rules: { health: 150 } }).players[0].health, 1680);
+  assert.strictEqual(Sim.create(['victor', 'victor'], { rules: { health: 150 } }).players[0].health, 1830);
 });
 test('cards: the same seed gives the same cards, all different, and never another fighter’s', () => {
   assert.deepStrictEqual(match({}, 9, chooser), match({}, 9, chooser));
@@ -103,6 +103,21 @@ test('cards: the same seed gives the same cards, all different, and never anothe
   const share = seen.map((list) => list.map((n) => Math.round((n / 9000) * 100)));
   [[60, 28, 10, 2], [45, 30, 19, 6]].forEach((want, k) => want.forEach((v, t) => assert.ok(Math.abs(share[k][t] - v) <= 2, `${share[k]}`)));
 });
+test('skipping a card gives one hand with no commons and something rare after the next round, to whoever skipped', () => {
+  const RIGHT3 = [0, RIGHT, 0, RIGHT, 0, RIGHT, 0], s = Sim.create(['victor', 'narendra'], { rules: { start: 2 }, seed: 3 });
+  for (const v of RIGHT3) Sim.step(s, [v, 0]);
+  assert.strictEqual(s.pick[0].at, 3);
+  for (let i = 0; i < 20; i++) Sim.step(s, [0, 0]);
+  Sim.step(s, [LIGHT, 0]); // skips with the keys, then takes a card
+  assert.deepStrictEqual([s.lucky, s.pick[0].left, s.pick[0].lucky, s.cards[0]], [[1, 0], 1, 0, []]);
+  Sim.step(s, [0, 0]); Sim.step(s, [1 << Sim.PICK_BIT, 1 << (Sim.PICK_BIT + 3)]);
+  Sim.step(s, [0, 0]); Sim.step(s, [0, 1 << (Sim.PICK_BIT + 3)]); // player 2 skips both with the mouse
+  assert.deepStrictEqual([s.phase, s.lucky, s.cards.map((c) => c.length)], [0, [1, 2], [1, 0]]);
+  for (let i = 0; i < 800 && s.phase !== 4; i++) { if (s.phase === 1) s.players[1].health = 0; Sim.step(s, [0, 0]); }
+  assert.deepStrictEqual([s.pick.map((q) => q.lucky), s.lucky], [[1, 1], [0, 0]]);
+  for (const q of s.pick) { const tiers = q.offers.map((id) => Cards.CARDS[id].tier); assert.ok(Math.min(...tiers) > 0 && Math.max(...tiers) > 1, `${tiers}`); }
+  for (let n = 0; n < 400; n++) for (const kind of [0, 1]) { const tiers = Cards.offer(s, kind, 0, 1).map((id) => Cards.CARDS[id].tier); assert.ok(Math.min(...tiers) > 0 && Math.max(...tiers) > 1); }
+});
 test('cards: clicking a card takes it, and Stored Spell asks which spell', () => {
   const s = Sim.create(['evenfall', 'victor'], { rules: { start: 1 }, seed: 1 });
   s.pick[0].offers = ['hide', 'store', 'claws'];
@@ -112,17 +127,17 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 34 of them make a pool of 7 common, 7 uncommon and 5 for each fighter', () => {
+test('every card is complete, and 47 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 7, 12, 8]);
-  for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 5);
+  assert.deepStrictEqual(tiers, [7, 12, 16, 12]);
+  for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
 // ------------------------------------------------------------------ What the shared cards do
 test('common cards change the numbers they say', () => {
   const base = Sim.makePlayer('victor', 200, 1), all = Sim.makePlayer('victor', 200, 1, [['hide', 2], ['claws', 1], ['feet', 1], ['strikes', 2], ['reach', 1], ['heart', 1], ['stone', 2], ['breath', 2], ['cloud', 1]]);
-  assert.deepStrictEqual([all.maxHealth, all.health, all.guard, all.jumps - base.jumps, all.airDashes, all.quick, all.rests, all.charm], [Math.trunc(base.maxHealth * 1.24), Math.trunc(base.maxHealth * 1.24), 5, 1, 2, 80, 60, 125]);
+  assert.deepStrictEqual([all.maxHealth, all.health, all.guard, all.jumps - base.jumps, all.airDashes, all.quick, all.rests, all.charm], [Math.trunc(base.maxHealth * 1.16), Math.trunc(base.maxHealth * 1.16), 5, 1, 2, 80, 60, 125]);
   const hurt = (cards) => { const r = duel(['victor', 'victor'], { frames: 60, cards: [cards, []], one: press([0, HEAVY]) }); return [r.of('hit')[0].damage, r.of('hit')[0].i, r.p.energy]; };
   const [d0, t0, e0] = hurt([]), [d1] = hurt(['claws']), [, t1] = hurt([['strikes', 3]]), [, , e1] = hurt(['heart']);
   assert.ok(d1 > d0 && t1 < t0 && e1 > e0, `${[d0, d1, t0, t1, e0, e1]}`);
@@ -137,13 +152,15 @@ test('Ember Paw burns after the second light, and can’t finish someone off', (
   const low = duel(['victor', 'victor'], { frames: 200, at: (s, p, q) => { s.practice = 0; s.phase = 1; q.burn = 121; q.health = 5; } });
   assert.deepStrictEqual([low.q.health, low.s.phase], [1, 1]);
 });
-test('Frost Roll freezes whoever hits the ice copy', () => {
+test('Frost Roll slows whoever hits the ice copy, without stopping them', () => {
   const r = duel(['victor', 'victor'], { frames: 60, cards: [['frost'], []], one: press([0, ROLL | LEFT]), two: press([14, LEFT | LIGHT]) });
-  assert.strictEqual(r.of('freeze', 1).length, 1);
-  assert.ok(r.of('freeze')[0].i < 40);
+  assert.strictEqual(r.of('chill', 1).length, 1);
+  assert.ok(r.of('chill')[0].i < 40 && !r.q.stun);
+  const ran = (chill) => { const w = duel(['victor', 'victor'], { frames: 60, gap: 60, two: () => RIGHT, at: (s, p, q) => { q.chill = chill; } }); return w.q.x - 290 * ONE; };
+  assert.ok(ran(110) < ran(0) * 0.65, `${[ran(110), ran(0)]}`);
   // One swing that hits the ice and a dung ball together
   const both = duel(['victor', 'defeater'], { frames: 30, cards: [['frost'], []], one: press([0, ROLL | LEFT]), two: press([14, LEFT | LIGHT]), at: (s, p, q) => { q.ball = 0; }, each: (i, s) => { const ice = s.things.find((o) => o.type === 'ice'); if (i === 13 && ice) s.things.push(Object.assign({}, ice, { type: 'dung', x: ice.x, w: 8, h: 8 })); } });
-  assert.strictEqual(both.of('freeze', 1).length, 1);
+  assert.strictEqual(both.of('chill', 1).length, 1);
 });
 test('Thunder Drop strikes someone in the air, and Echo Charm repeats a heavy', () => {
   const go = (cards, high) => duel(['victor', 'victor'], { frames: 90, cards: [cards, []], one: press([0, HEAVY]), at: (s, p, q) => { if (high) air(q, 60); } });
@@ -157,7 +174,50 @@ test('Cursed Bell hits harder and takes away block and parry', () => {
   assert.ok(r.of('hit', 1).length === 1 && r.of('hit')[0].damage > plain.of('hit')[0].damage * 1.25);
 });
 
+test('Thorn Coat, Hungry Bite and Mirror Fur', () => {
+  const block = (cards) => duel(['victor', 'victor'], { frames: 30, cards: [[], cards], one: press([0, HEAVY]), two: () => BLOCK, at: (s) => { s.practice = 0; s.phase = 1; } });
+  assert.deepStrictEqual([block([]).p.health - block(['thorns']).p.health, block(['thorns']).of('prick', 0).length], [26, 1]);
+  const bite = duel(['victor', 'victor'], { frames: 40, gap: 24, cards: [['leech'], []], one: press([0, LIGHT | BLOCK]), at: (s, p) => { s.practice = 0; s.phase = 1; p.health = 500; } });
+  assert.strictEqual(bite.p.health, 545);
+  const parry = (cards) => { const lands = duel(['victor', 'victor'], { frames: 40, one: press([0, LIGHT]) }).of('hit')[0].i; return duel(['victor', 'victor'], { frames: 40, cards: [[], cards], one: press([0, LIGHT]), two: press([lands - 3, BLOCK, 2]) }).of('hit', 0).filter((e) => e.thing === 'crescent').length; };
+  assert.deepStrictEqual([parry([]), parry(['mirror'])], [0, 1]);
+});
+test('Bramble Dash slows them, and Boulder Drop pops up whoever stands near', () => {
+  const bramble = duel(['victor', 'victor'], { frames: 90, gap: 40, cards: [['bramble'], []], one: press([0, LEFT, 2], [5, LEFT, 2]), two: () => LEFT, at: (s, p) => { p.x = 250 * ONE; } });
+  assert.strictEqual(bramble.of('hit', 1).filter((e) => e.thing === 'bramble').length, 1);
+  const drop = (cards) => duel(['victor', 'victor'], { frames: 60, gap: 45, cards: [cards, []], at: (s, p) => air(p, 80), one: press([1, DOWN, 2]) }).of('hit', 1).filter((e) => e.thing === 'stomp').length;
+  assert.deepStrictEqual([drop([]), drop(['stomp'])], [0, 1]);
+});
+
 // ------------------------------------------------------------------ What the fighters' own cards do
+test('Victor: Trick Clone blows up on whoever breaks it, and Shadow Blade needs a full charge', () => {
+  const trick = (cards) => duel(['victor', 'victor'], { frames: 90, gap: 30, cards: [cards, []], one: press([0, SPECIAL], [24, LEFT, 40]), two: press([60, LEFT | LIGHT]) }).of('hit', 1).filter((e) => e.thing === 'boom').length;
+  assert.deepStrictEqual([trick([]), trick(['doll'])], [0, 1]);
+  const blade = (hold) => duel(['victor', 'victor'], { frames: 150, gap: 200, cards: [['blade'], []], one: (i) => (i < hold ? HEAVY : 0) }).of('hit', 1).filter((e) => e.thing === 'crescent').length;
+  assert.deepStrictEqual([blade(60), blade(4)], [1, 0]);
+});
+test('Evenfall: Razor Swoop goes through them once, and Twin Moons fly mirrored', () => {
+  const dive = (cards) => { const r = duel(['evenfall', 'victor'], { frames: 24, gap: 50, cards: [cards, []], at: (s, p, q) => { air(p, 60); air(q, 60); }, one: press([0, RIGHT], [4, RIGHT]) }); return r.of('hit', 1).filter((e) => e.thing === 'swoop').length; };
+  assert.deepStrictEqual([dive([]), dive(['swoop'])], [0, 1]);
+  let moons = [];
+  duel(['evenfall', 'victor'], { frames: 60, gap: 250, cards: [['twins'], []], one: () => SPECIAL | RIGHT, each: (i, s) => { if (i === 50) moons = s.things.filter((o) => o.type === 'moon').map((o) => Math.sign(o.vx)); } });
+  assert.deepStrictEqual(moons, []); // holding right is another special
+  duel(['evenfall', 'victor'], { frames: 60, gap: 250, cards: [['twins'], []], one: (i) => (i < 12 ? SPECIAL : SPECIAL | RIGHT), each: (i, s) => { if (i === 40) moons = s.things.filter((o) => o.type === 'moon').map((o) => Math.sign(o.vx)); } });
+  assert.deepStrictEqual(moons, [1, -1]);
+});
+test('Dung Defeater: Fertilizer grows a flower that heals, and Fault Line reaches the wall', () => {
+  const bloom = duel(['defeater', 'victor'], { frames: 200, gap: 70, cards: [['bloom'], []], one: (i, s) => (i === 0 ? SPECIAL : i > 60 ? RIGHT : 0), at: (s, p) => { s.practice = 0; s.phase = 1; p.health = 600; } });
+  assert.strictEqual(bloom.p.health, 655);
+  const quake = (cards) => duel(['defeater', 'victor'], { frames: 130, gap: 250, cards: [cards, []], one: press([0, DOWN | SPECIAL]), at: (s, p) => { p.x = 200 * ONE; } }).of('hit', 1).filter((e) => e.thing === 'pillar').length;
+  assert.strictEqual(quake([]), 0);
+  assert.ok(quake(['fault']) >= 1);
+});
+test('Narendra: Venom Tip poisons on a full charge, and Marionette keeps them close until they hit back', () => {
+  const venom = (hold) => { const r = duel(['narendra', 'victor'], { frames: 100, gap: 120, cards: [['venom'], []], one: (i) => (i < hold ? SPECIAL : 0) }); return [r.q.venom, r.q.burn > 0]; };
+  assert.deepStrictEqual([venom(60), venom(2)], [[1, true], [0, false]]);
+  const run = (cards) => { let far = 0; duel(['narendra', 'victor'], { frames: 260, gap: 90, cards: [cards, []], one: press([0, RIGHT | SPECIAL]), two: (i) => (i > 90 ? RIGHT : 0), each: (i, s, p, q) => { if (i > 120 && i < 250) far = Math.max(far, (q.x - p.x) >> 8); } }); return far; };
+  assert.ok(run([]) > 160 && run(['puppet']) <= 110, `${[run([]), run(['puppet'])]}`);
+});
 test('Victor: Endless Water, Belly Bounce, Bamboo Grove', () => {
   const still = (cards) => duel(['victor', 'victor'], { frames: 40, cards: [cards, []], one: press([0, DOWN | SPECIAL]), two: press([2, LEFT | LIGHT]) });
   assert.ok(still(['water']).of('counter').length === 1 && still(['water']).p.cool3 === 0 && still([]).p.cool3 > 0);
@@ -185,7 +245,9 @@ test('Evenfall: Tripwire, Falling Feathers, Pitch Black and Round Trip', () => {
   const mines = (s, p, places) => places.forEach((x) => { s.things.push(Object.assign({}, blank, { type: 'rune', x: x * ONE, y: 214 * ONE, w: 11, h: 11, age: 40, life: 1500 })); });
   const blank = { owner: 0, maker: 0, vx: 0, vy: 0, face: 1, size: 1, damage: 0, hot: 1, wait: 0, held: 0, done: 0, stuck: 0, burst: 0, d1: 0, d2: 0, q1: 0, q2: 0, act: 0, time: 0, zap: 0 };
   const wire = (cards) => duel(['evenfall', 'victor'], { frames: 100, gap: 60, cards: [cards, []], at: (s, p, q) => { mines(s, p, [240, 360]); q.x = 300 * ONE; } }).of('hit').filter((e) => e.thing === 'rune').length;
-  assert.deepStrictEqual([wire([]), wire(['wire']) >= 2], [0, true]);
+  assert.deepStrictEqual([wire([]), wire(['wire']) >= 1], [0, true]);
+  const when = duel(['evenfall', 'victor'], { frames: 700, gap: 60, cards: [['wire'], []], at: (s, p) => mines(s, p, [240, 360]), each: (i, s, p, q) => { q.x = 300 * ONE; q.y = MAP.ground * ONE; } }).of('hit').filter((e) => e.thing === 'rune');
+  assert.ok(when.length > 3 && when.every((e) => Sim.wireOn(e.i + 1)), 'only while it is lit');
   let quills = 0;
   duel(['evenfall', 'victor'], { frames: 90, gap: 150, cards: [['molt'], []], at: (s, p) => air(p, 180), one: () => JUMP, each: (i, s) => { quills = Math.max(quills, s.things.filter((o) => o.type === 'quill').length); } });
   assert.ok(quills >= 2);
@@ -237,6 +299,9 @@ test('Narendra: Sticky Bolts, Little Ones, Royal Loom and Royal Guard', () => {
   const back = things({ frames: 560, gap: 140, cards: [['back'], []], one: (i) => (i === 0 ? BLOCK : i === 1 ? BLOCK | SPECIAL : i > 60 && i < 80 ? LEFT : 0) });
   const nest = back.s.things.find((o) => o.type === 'nest');
   assert.ok(nest && Math.abs(nest.x - back.p.x) < 20 * ONE);
+  const hits = [];
+  things({ frames: 200, gap: 34, cards: [['back'], []], one: (i) => (i === 0 ? BLOCK : i === 1 ? BLOCK | SPECIAL : 0), two: press([70, LEFT | LIGHT], [160, LEFT | LIGHT]), each: (i, s) => { s.players[1].x = s.players[0].x + 34 * ONE; if (i === 60 || i === 110 || i === 199) hits.push(s.things.filter((o) => o.type === 'nest').length); } });
+  assert.deepStrictEqual(hits, [1, 1, 0], 'two hits knock it off');
 });
 
 test('fights with every card stay exact, in whole numbers, inside the arena, and never get stuck', () => {

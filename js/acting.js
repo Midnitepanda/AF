@@ -57,7 +57,6 @@
   function doing(p, s) {
     if (p.cocoon) return ['cocoon', 4];
     if (p.roll) return ['roll', 2];
-    if (p.frozen) return ['hurt', 2];
     if (p.stun || (p.health <= 0 && s.phase > 1)) {
       if (p.health <= 0 && p.ground) return ['ko', 7];
       return p.pinned ? ['pinned', 2] : p.launched ? ['launched', 3] : ['hurt', 2];
@@ -98,7 +97,7 @@
         if (p.charge && u < 1) { v = Puppet.mix(v, a.wind, Math.min(1, p.charge / 5)); v[0] += Math.sin(clock * 2.6) * Math.min(1, p.charge / 36); }
       } else {
         a = set[name] || set.idle;
-        if (a.once) { const k = clamp(u / a.len, 0, 0.999) * (a.keys.length - 1), i = Math.floor(k); v = Puppet.mix(a.keys[i], a.keys[i + 1], EASE.both(k - i)); } else if (a.loop && !p.frozen) v = cycle(a, name === 'run' ? phase : (clock + at) / a.len); else v = Float32Array.from(a.keys[0]);
+        if (a.once) { const k = clamp(u / a.len, 0, 0.999) * (a.keys.length - 1), i = Math.floor(k); v = Puppet.mix(a.keys[i], a.keys[i + 1], EASE.both(k - i)); } else if (a.loop) v = cycle(a, name === 'run' ? phase : (clock + at) / a.len); else v = Float32Array.from(a.keys[0]);
         if (name === 'roll') { const f = FIGHTERS[p.kind]; v[Puppet.rigs[p.kind].slot.turn] += (a.spin || 1) * ((f.rollFrames - p.roll + at) / f.rollFrames) * 360 * p.rollDir * p.face; }
         if (name === 'launched') v[Puppet.rigs[p.kind].slot.turn] -= (clock + at) * 12;
         if ((name === 'rise' || name === 'fall') && hop > 0 && set.airjump) { const j = set.airjump, k = (1 - (hop - at) / j.len) * (j.keys.length - 1), i = clamp(Math.floor(k), 0, j.keys.length - 2); v = Puppet.mix(j.keys[i], j.keys[i + 1], clamp(k - i, 0, 1)); if (hop < 5) v = Puppet.blend(p.kind, a.keys[0], v, hop / 5); }

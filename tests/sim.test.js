@@ -191,11 +191,13 @@ test('up and down attacks start juggles for everyone', () => {
     assert.ok(Math.max(0, ...r.of('hit').map((e) => e.combo)) >= 2, `${kind} ${start}`);
   }
 });
-test('a spike sends them down and bounces them, a stomp bounces you', () => {
+test('a spike sends them down and roots them, a stomp bounces you', () => {
   for (const kind of Object.keys(FIGHTERS)) {
     const spike = basic(kind, 6, 70, press([0, H | DOWN]), { me: high(110), them: high(90) });
     assert.strictEqual(first(spike), M.AIRHEAVY_DOWN, kind);
-    assert.strictEqual(spike.of('bounce').length, 1, kind);
+    assert.deepStrictEqual([spike.of('root').length, spike.of('bounce').length], [1, 0], kind);
+    const floor = basic(kind, 0, 70, press([0, H | DOWN]), { me: high(40), them: {} });
+    assert.ok(!floor.of('hit').length || floor.of('root').length === 1, `${kind}: also when they stand on the floor`);
     const stomp = basic(kind, 0, 60, (i, s) => (s.players[0].y > (MAP.ground - 80) * ONE && !s.players[0].move && i < 40 && i % 2 ? L | DOWN : 0), { me: high(90) });
     assert.strictEqual(first(stomp), M.AIR_DOWN, kind);
   }
