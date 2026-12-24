@@ -27,6 +27,23 @@
     const mine = (c, type) => c.s.things.filter((o) => o.type === type && o.maker === c.i);
     const inside = (x) => clamp(x, 44 * ONE, 496 * ONE);
     function boom(c, x, y, more) { c.spawn('boom', x, y, more); }
+    // A copy of a fighter doing one of their basic attacks. share: how much of the damage it does.
+    function swing(k, share) {
+      const { o, me } = k;
+      o.time++;
+      const box = K.normalBox({ kind: me.kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act, time: o.time });
+      if (!box || o.done || !k.touches(box)) return;
+      const m = K.moveOf(me.kind, o.act);
+      if (k.hurt({ damage: div(m.damage * share, 100), stun: m.stun, push: m.push, bounce: m.bounce }, o.face)) o.done = 1;
+    }
+    // Does the enemy stand on the line between two things?
+    function crosses(k, a, b) {
+      for (let n = 1; n < 32; n++) {
+        const x = (a.x + div((b.x - a.x) * n, 32)) >> 8, y = (a.y + div((b.y - a.y) * n, 32)) >> 8;
+        if (k.touches({ x0: x - 2, x1: x + 2, y0: y - 2, y1: y + 2 })) return true;
+      }
+      return false;
+    }
 
     const SPECIALS = {
       // ---------------------------------------------------------------- Victor
@@ -83,7 +100,7 @@
           { at: [27, 30], box: [-34, 38, -8, 52], damage: 52, stun: 40, push: [2.6, 5.8], out: 1 },
         ],
         run(c) {
-          if (c.t === 5) { c.p.vy = -px(8.2); c.p.vx = c.p.face * px(1.7); c.p.ground = 0; c.p.coyote = 0; c.fx('dust'); }
+          if (c.t === 5) { c.p.vy = -px(8.2); c.p.vx = c.p.face * px(1.7); if (c.p.c_grove) c.spawn('grove', c.p.x, c.p.y - 18 * ONE, {}); c.p.ground = 0; c.p.coyote = 0; c.fx('dust'); }
           if (c.t > 5 && c.t < 30) c.p.vy = Math.min(c.p.vy, px(1));
         },
       },
@@ -97,6 +114,7 @@
           p.x = inside(foe.x - foe.face * 22 * ONE); p.y = Math.max(foe.y - 34 * ONE, (MAP.ceiling + 40) * ONE);
           p.ground = 0; p.coyote = 0; p.vx = 0; p.vy = 0; p.face = away(p, foe);
           c.go('answer');
+          if (p.c_water) p.cool3 = 0;
           c.fx('smoke');
         },
       },
@@ -115,6 +133,9 @@
           const { p, t } = c;
           if (!p.stage) {
             c.hang();
+            if (p.c_belly && p.hitIt && p.bellies < 3) { // bounces off them, ready to do it again
+              p.bellies++; p.cool3 = 0; p.airUsed &= ~8; p.vy = -px(7.6); p.vx = p.face * px(1.2); c.fx('dust'); c.end(); return;
+            }
             if (t < 9) { p.vy = -px(1.2); p.vx = toward(p.vx, 0, px(0.4)); } else { p.vy = px(10.5); p.vx = p.face * px(1.6); }
             if (p.ground && t > 1) { p.stage = 1; p.time = 0; p.bits = 0; p.vx = 0; c.fx('crater'); }
           } else if (t >= 24) c.end();
@@ -228,12 +249,15 @@
         run(c) {
           const { p, foe } = c;
           c.hang(); p.vx = 0; p.vy = 0;
+          if (c.t === 9 && p.c_trip && p.stage) { p.stage = 0; c.spawn('rune', inside(p.tx), p.ty, {}); }
           if (c.t !== 7) return;
+          if (p.c_trip) p.cool4 >>= 1;
           c.fx('feathers');
           const runes = mine(c, 'rune').filter((o) => o.age > 30).sort((a, b) => Math.abs(a.x - foe.x) + Math.abs(a.y - foe.y) - Math.abs(b.x - foe.x) - Math.abs(b.y - foe.y) || b.age - a.age);
           if (runes.length) {
             // Both ends blow up: the mine you go to, and the spot you left.
             const o = runes[0];
+            p.tx = p.x; p.ty = mid(p); p.stage = 1;
             boom(c, p.x, mid(p), { damage: 56, w: 28, h: 28, tint: 1 });
             p.x = o.x; p.y = Math.min(o.y + 12 * ONE, MAP.ground * ONE); o.burst = 1;
           } else {
@@ -269,7 +293,9 @@
             if (p.charge > 8) { c.end(); return; }
             p.stage = 1;
           }
-          if (t === 8) { c.dropBall(p.face * px(p.ground ? 6.4 : 5.2), p.ground ? -px(2.4) : px(5), 1); c.fx('cast'); }
+          if (t === 8 && p.c_comet && p.ball === BALL_MAX && !c.foe.trapped) {
+            c.spawn('comet', p.x, mid(p) - 10 * ONE, {}); p.ball = 0; c.fx('cast');
+          } else if (t === 8) { c.dropBall(p.face * px(p.ground ? 6.4 : 5.2), p.ground ? -px(2.4) : px(5), 1); c.fx('cast'); }
         },
       },
       scoop: {
@@ -384,7 +410,7 @@
         },
       },
       line: {
-        name: 'Silk line', total: 70, cool: 180,
+        name: 'Silk line', total: 70, cool: 180, pulls: 1,
         run(c) {
           const { p, t, foe } = c;
           c.hang();
@@ -438,7 +464,7 @@
           const { p } = c;
           if (c.t !== 9) return;
           p.silk -= 2;
-          c.spawn('web', inside(p.x + p.face * 38 * ONE), p.ground ? p.y - 24 * ONE : mid(p), {});
+          c.spawn('web', inside(p.x + p.face * 38 * ONE), p.ground ? p.y - 24 * ONE : mid(p), p.c_loom ? { life: 1200 } : {});
           c.fx('cast');
         },
       },
@@ -449,7 +475,7 @@
           const { p } = c;
           if (c.t !== 12) return;
           p.silk -= 4;
-          c.spawn('nest', inside(p.x + p.face * 20 * ONE), p.ground ? p.y - 9 * ONE : mid(p), { face: p.face });
+          c.spawn('nest', inside(p.x + p.face * 20 * ONE), p.ground ? p.y - 9 * ONE : mid(p), Object.assign({ face: p.face }, p.c_back ? { ride: 1, life: 800 } : null));
           c.fx('cast');
         },
       },
@@ -492,13 +518,37 @@
           if (o.d2 && --o.d2 === 0) go = o.q2;
           if (go) { o.act = go; o.time = 0; o.done = 0; o.face = away(o, k.foe); }
           if (!o.act) return;
-          o.time++;
-          const box = K.normalBox({ kind: me.kind, face: o.face, x: o.x, y: o.y + o.h * ONE, move: o.act, time: o.time });
-          if (box && !o.done && k.touches(box)) {
-            const m = K.moveOf(me.kind, o.act);
-            if (k.hurt({ damage: m.damage >> 1, stun: m.stun, push: m.push, bounce: m.bounce }, o.face)) o.done = 1;
-          }
+          swing(k, 50);
           if (o.time > 30) o.act = 0;
+        },
+      },
+      // Echo Charm and Shadow Panda: waits for delay steps, then does the attack in act. near: goes to the enemy first.
+      echo: {
+        w: 12, h: 17, life: 70, most: 2,
+        step(k) {
+          const { o, foe } = k;
+          if (o.age <= o.delay) {
+            o.face = away(o, foe);
+            if (o.near) { o.x += div(foe.x - o.face * 22 * ONE - o.x, 5); o.y += div(foe.y - o.h * ONE - o.y, 5); }
+            return;
+          }
+          swing(k, o.share);
+          if (o.time > 34) o.life = o.age;
+        },
+      },
+      ice: { w: 10, h: 16, life: 80, most: 1, clash: 1 }, // sim.js freezes whoever breaks it
+      thunder: {
+        w: 10, h: 104, life: 28, most: 2, hit: { damage: 46, stun: 32, push: [0.2, 3.8], any: 1 }, keep: 1, from: 13, to: 18,
+        step(k) { if (k.o.age < 9) k.o.x = k.foe.x; if (k.o.age === 13) k.fx('thunder'); },
+      },
+      grove: {
+        w: 11, h: 18, life: 270, most: 1, clash: 1, hit: { damage: 34, stun: 38, push: [0.4, 7.4] }, keep: 1, every: 70, from: 16,
+        step(k) {
+          const { o } = k, foot = o.y + o.h * ONE;
+          if (o.stuck) return;
+          o.vy = Math.min(o.vy + px(0.5), px(9));
+          const floor = K.floorBetween(o.x, foot, foot + o.vy), low = o.x < K.leftAt((foot >> 8) + 4) * ONE;
+          if (foot + o.vy >= MAP.ground * ONE) { o.y = (MAP.ground - o.h) * ONE; o.stuck = 1; } else if (floor) { o.y = (floor.y - o.h) * ONE; o.stuck = 1; } else if (low) o.stuck = 1; else o.y += o.vy;
         },
       },
       log: { w: 6, h: 14, life: 46, most: 2, step(k) { k.o.vy += px(0.3); fly(k); k.o.y = Math.min(k.o.y, (MAP.ground - 6) * ONE); } },
@@ -539,10 +589,30 @@
           if (foe.stun && k.over(foe)) foe.vx = clamp((o.x - foe.x) >> 3, -px(2), px(2));
         },
       },
+      quill: {
+        w: 3, h: 6, life: 90, most: 8, clash: 1, hit: { damage: 16, stun: 16, push: [0.4, 1], multi: 1 },
+        step(k) { const { o } = k, y0 = o.y; o.vy = Math.min(o.vy + px(0.25), px(4.6)); fly(k); if (offMap(k) || K.floorBetween(o.x, y0, o.y)) o.life = o.age; },
+      },
       rune: {
         w: 11, h: 11, life: 1500, most: 3, clash: 1, trigger: 1, from: 30, hit: { damage: 0, stun: 2, push: [0, 0] },
-        step(k) { if (k.o.burst) k.o.life = k.o.age; },
-        onEnd(k) { if (k.o.age < 1500) boom(k, k.o.x, k.o.y, { damage: 74, w: 26, h: 30, tint: 1, up: 1 }); },
+        step(k) {
+          const { o, me, foe } = k;
+          if (o.burst) o.life = o.age;
+          if (o.zap) o.zap--;
+          // Tripwire: a line of light to the next mine
+          if (!me.c_wire || o.zap || !k.live || o.age < 30) return;
+          const next = k.s.things.slice(k.s.things.indexOf(o) + 1).find((q) => q.type === 'rune' && q.maker === o.maker && q.age >= 30);
+          if (next && crosses(k, o, next) && k.hurt({ damage: 22, stun: 22, push: [0.6, 3], multi: 1, any: 1 }, away(o, foe))) o.zap = 45;
+        },
+        onEnd(k) {
+          const { o, me } = k;
+          if (o.age >= 1500) return;
+          boom(k, o.x, o.y, { damage: me.c_store ? 48 : 74, w: 26, h: 30, tint: 1, up: 1 });
+          // Stored Spell
+          if (me.c_store === 1) k.spawn('tornado', o.x, Math.min(o.y + 10 * ONE, MAP.ground * ONE) - 42 * ONE, {});
+          if (me.c_store === 2) [[-5, -3], [-3, -5.6], [0, -6.6], [3, -5.6], [5, -3]].forEach(([vx, vy], n) => k.spawn('feather', o.x, o.y, { vx: px(vx), vy: px(vy), slot: n }));
+          if (me.c_store === 3) k.spawn('beam', o.x, 134 * ONE, {});
+        },
       },
       night: {
         w: 1, h: 1, life: 134, most: 1,
@@ -550,6 +620,19 @@
       },
       beam: { w: 10, h: 104, life: 30, most: 9, hit: { damage: 46, stun: 30, push: [0, 3.4], any: 1, quiet: 1 }, keep: 1, from: 17, to: 24 },
       dung: { w: 8, h: 8, life: 0, most: 1 }, // rolled by sim.js
+      // Dung Meteor: flies off the top, hangs over the enemy, then comes down.
+      comet: {
+        w: 14, h: 14, life: 0, most: 1, trigger: 1, from: 56, hit: { damage: 0, stun: 2, push: [0, 0] },
+        step(k) {
+          const { o, foe } = k;
+          if (o.age < 20) o.y -= px(13);
+          else if (o.age < 50) { o.y = -60 * ONE; o.x = o.age === 20 ? foe.x : toward(o.x, foe.x, px(5)); } else if (o.age > 55) {
+            o.vy = px(12); o.y += o.vy;
+            if (o.y > (MAP.ground - o.h) * ONE) { o.y = (MAP.ground - o.h) * ONE; o.life = o.age; }
+          }
+        },
+        onEnd(k) { boom(k, k.o.x, k.o.y, { damage: 125, w: 50, h: 44, big: 1 }); k.fx('crater', { big: 1 }); },
+      },
       pillar: {
         w: 10, h: 17, life: 60, most: 12, hit: { damage: 38, stun: 36, push: [0.9, 6.4] }, keep: 1,
         step(k) {
@@ -576,7 +659,16 @@
         },
         onEnd(k) { boom(k, k.o.x, k.o.y, { damage: 120, w: 70, h: 60, big: 1 }); },
       },
-      bolt: { w: 7, h: 3, life: 60, most: 6, clash: 1, hit: { damage: 44, stun: 20, push: [1.2, 0.6] }, silk: 1, step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; } },
+      bolt: { w: 7, h: 3, life: 60, most: 6, clash: 1, hit: { damage: 44, stun: 20, push: [1.2, 0.6] }, silk: 1,
+        step(k) {
+          const { o, me } = k, y = o.y >> 8;
+          fly(k);
+          if (!offMap(k)) return;
+          o.life = o.age;
+          // Sticky Bolts
+          if (me.c_sticky && !o.small && y > MAP.ceiling && y < MAP.ground - 4) k.spawn('web', clamp(o.x, (K.leftAt(y) + 6) * ONE, (K.rightAt(y) - 6) * ONE), o.y, { small: 1, w: 7, h: 13, life: 270 });
+        },
+      },
       spear: { w: 12, h: 5, life: 60, most: 2, hit: { damage: 92, stun: 46, push: [8, 3.6], splat: 1, breaks: 1 }, silk: 1, keep: 1, step(k) { fly(k); if (offMap(k)) k.o.life = k.o.age; } },
       hook: {
         w: 7, h: 7, life: 14, most: 1, clash: 1, hit: { damage: 28, stun: 40, push: [0, 1] },
@@ -593,6 +685,8 @@
         w: 9, h: 25, life: 600, most: 3, clash: 1,
         step(k) {
           const { o, me, foe } = k;
+          // Royal Loom: pulls them in.
+          if (me.c_loom && k.live && !foe.cocoon && !k.safe(foe) && Math.abs(foe.x - o.x) < 150 * ONE && Math.abs(mid(foe) - o.y) < 70 * ONE && Math.abs(foe.x - o.x) > 6 * ONE) foe.x += away(foe, o) * px(1.2);
           if (k.over(me) && !me.ground) { me.airJumps = Math.max(me.airJumps, 1); me.airUsed = 0; } // his own webs are footholds
           if (!k.live || !k.over(foe) || k.safe(foe)) return;
           // Slammed in hard enough to stick to a wall: the web wraps them up instead.
@@ -601,6 +695,22 @@
           foe.vx = clamp(foe.vx, -px(0.45), px(0.45)); foe.vy = clamp(foe.vy, -px(0.6), px(0.4));
           foe.fast = 0; foe.rising = 0;
           if (++o.held > 75) o.life = o.age;
+          if (me.c_loom && o.held % 18 === 9) k.hurt({ damage: 13, stun: 14, push: [0, 0], hold: 1, multi: 1, any: 1 }, away(o, foe));
+        },
+        // Little Ones
+        broken(k) { if (k.me.c_brood) for (const n of k.o.small ? [0] : [-1, 0, 1]) k.spawn('spider', k.o.x + n * 5 * ONE, k.o.y, { vx: n * px(2), vy: -px(3), slot: n + 1, wait: 12 }); },
+        onEnd(k) { THINGS.web.broken(k); },
+      },
+      spider: {
+        w: 5, h: 4, life: 260, most: 6, clash: 1, hit: { damage: 11, stun: 14, push: [0.6, 1.8], multi: 1 },
+        step(k) {
+          const { o, foe } = k, foot = o.y + o.h * ONE, y = o.y >> 8;
+          o.vx = toward(o.vx, away(o, foe) * px(2), px(0.18)); o.vy = Math.min(o.vy + px(0.3), px(6));
+          o.x = clamp(o.x + o.vx, (K.leftAt(y) + 6) * ONE, (K.rightAt(y) - 6) * ONE); o.y += o.vy;
+          const floor = K.floorBetween(o.x, foot, foot + o.vy), ground = foot + o.vy >= MAP.ground * ONE;
+          if (o.vy < 0 || !ground && !floor) return;
+          o.y = ((ground ? MAP.ground : floor.y) - o.h) * ONE; o.vy = 0;
+          if (foe.y < o.y - 26 * ONE && (o.age + o.slot * 13) % 40 === 0) o.vy = -px(6.8);
         },
       },
       nest: {
@@ -608,9 +718,10 @@
         step(k) {
           const { o, foe } = k;
           o.face = away(o, foe);
+          if (o.ride) { o.x = k.me.x - k.me.face * 9 * ONE; o.y = k.me.y - (FIGHTERS[k.me.kind].h + 13) * ONE; }
           if (o.age % 64 !== 48) return;
           const [vx, vy] = toward2(foe.x - o.x, mid(foe) - o.y, px(8));
-          k.spawn('bolt', o.x, o.y - 4 * ONE, { vx, vy, small: 1, damage: 32 }); k.fx('cast');
+          k.spawn('bolt', o.x, o.y - 4 * ONE, { vx, vy, small: 1, damage: o.ride ? 22 : 32 }); k.fx('cast');
         },
       },
     };

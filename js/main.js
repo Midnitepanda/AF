@@ -1,7 +1,7 @@
 // Keyboard, menus and the 60-steps-a-second loop.
 (function () {
   'use strict';
-  const { IN, FIGHTERS, ONE } = Sim;
+  const { IN, FIGHTERS, ONE } = Sim, { CARDS, TIERS, LUCK, RULES } = Cards;
   const KEYS = {
     KeyA: [0, IN.LEFT], KeyD: [0, IN.RIGHT], KeyS: [0, IN.DOWN], KeyW: [0, IN.JUMP], Space: [0, IN.JUMP],
     KeyF: [0, IN.ROLL], KeyG: [0, IN.LIGHT], KeyH: [0, IN.HEAVY], KeyR: [0, IN.BLOCK], KeyT: [0, IN.SPECIAL],
@@ -67,20 +67,32 @@
       'a beam across the whole field that pins them to the wall',
     ],
   };
+  // The settings before a match: [name, what it's called, [value, label] for each choice].
+  const SETTINGS = [
+    ['wins', 'Rounds to win', [1, 2, 3, 5, 7].map((n) => [n, n])],
+    ['cards', 'Cards after each round', [0, 1, 2, 3].map((n) => [n, n])],
+    ['choice', 'Cards to choose from', [2, 3, 4].map((n) => [n, n])],
+    ['start', 'Cards before round 1', [0, 1, 2, 3].map((n) => [n, n])],
+    ['loserOnly', 'Who gets cards', [[0, 'Both players'], [1, 'Only the loser']]],
+    ['luck', 'Card luck', LUCK.map((l, n) => [n, l.name])],
+    ['health', 'Health', [[50, 'Half'], [100, 'Normal'], [150, 'More'], [200, 'Double']]],
+  ];
   const held = new Set();
   const tapped = new Set(); // so a very quick tap between two steps still counts
   const kinds = ['victor', 'evenfall'];
-  let state, prev, view, practice = true, dummy = 'stand', playing = false;
+  const rules = Object.assign({}, RULES), trying = [[], []], clicks = [0, 0];
+  let state, prev, view, practice = true, dummy = 'stand', playing = false, shown = '';
   const $ = (id) => document.getElementById(id);
 
   function reset() {
-    state = Sim.create(kinds, { practice }); prev = structuredClone(state);
+    state = Sim.create(kinds, { practice, rules: practice ? {} : rules, seed: Math.floor(Math.random() * 2 ** 31), cards: practice ? trying : undefined }); prev = structuredClone(state);
     if (view) view.clear();
   }
   function inputs() {
     const r = [0, 0];
     for (const k of [...held, ...tapped]) r[KEYS[k][0]] |= KEYS[k][1];
     tapped.clear();
+    clicks.forEach((bits, i) => { r[i] |= bits; clicks[i] = 0; });
     if (practice) {
       const [a, b] = state.players, away = (a.x - b.x) / ONE;
       r[1] = DUMMY[dummy].press(state, away < 0 ? IN.LEFT : IN.RIGHT, Math.abs(away));
@@ -98,25 +110,108 @@
       return row;
     }));
   }
+  const make = (tag, text, name) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (name) e.className = name; return e; };
   function press(buttons, on) { buttons.forEach((b) => b.setAttribute('aria-pressed', b === on)); }
   function choices(box, list, first, pick) {
     for (const [id, label, color] of list) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', id === first);
+      const b = make('button', label);
+      b.type = 'button'; b.setAttribute('aria-pressed', id === first);
       if (color) b.style.setProperty('--c', color);
       b.addEventListener('click', () => { press([...box.children], b); b.blur(); pick(id); });
       box.append(b);
     }
   }
-  function start(alone) {
-    practice = alone; playing = true;
-    $('menu').hidden = true; $('dummy').hidden = !alone; $('keys2').hidden = alone;
+  function picture(id) {
+    const from = Icons.icon(id), c = make('canvas');
+    c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0);
+    return c;
+  }
+  // ---- Before the match ----
+  function settings() {
+    $('rules').replaceChildren(...SETTINGS.map(([id, label, list]) => {
+      const row = make('div'), box = make('div', undefined, 'pick2');
+      choices(box, list, rules[id], (v) => { rules[id] = v; remember(); });
+      row.append(make('h3', label), box);
+      return row;
+    }));
+  }
+  // Keeps your settings for next time, where the browser allows it.
+  function remember() { try { localStorage.setItem('law-rules', JSON.stringify(rules)); } catch (e) { /* not allowed here */ } }
+  try {
+    const old = JSON.parse(localStorage.getItem('law-rules')) || {};
+    for (const [id, , list] of SETTINGS) if (list.some(([v]) => v === old[id])) rules[id] = old[id];
+  } catch (e) { /* nothing saved */ }
+  function setup(on) {
+    $('setup').hidden = !on; document.querySelector('.stage').hidden = on;
+    document.querySelector('main').classList.toggle('choosing', on);
+    if (on) { playing = false; held.clear(); labels(false); }
+  }
+  function labels(alone) {
+    $('dummy').hidden = !alone; $('keys2').hidden = alone;
     $('who2').textContent = alone ? 'Training dummy' : 'Player 2';
+    document.querySelectorAll('.try').forEach((box) => { box.hidden = !alone; });
+  }
+  function start(alone) {
+    setup(false);
+    practice = alone; playing = true;
+    $('menu').hidden = true; labels(alone);
     reset();
   }
-  function menu(title) {
-    playing = false; held.clear();
+  function menu(title, over) {
+    setup(false);
+    playing = false; held.clear(); $('cards').hidden = true;
     $('menuTitle').textContent = title; $('menu').hidden = false;
+    $('again').hidden = !over; $('versus').textContent = over ? 'Match settings' : 'Two players';
+  }
+
+  // ---- Choosing cards between rounds ----
+  function dealt() {
+    const on = playing && state.phase === 4, now = on ? JSON.stringify(state.pick.map((q) => [q.left, q.at, q.offers, q.asking])) : '';
+    if (now === shown) return;
+    shown = now; $('cards').hidden = !on;
+    if (!on) return;
+    state.pick.forEach((q, i) => {
+      const side = $('cards').children[i], title = make('h2', FIGHTERS[kinds[i]].name), color = Render.LOOK[kinds[i]].light;
+      title.style.color = color;
+      const why = !state.round ? 'Before round 1' : state.winner < 0 ? 'Double knockout: better luck for both' : state.winner === i ? 'Won the round' : 'Lost the round: better luck';
+      if (!q.left) { side.replaceChildren(title, make('p', why), make('div', q.total ? 'Ready!' : 'No card this time', 'done')); return; }
+      const asking = q.asking && CARDS[q.asking], hand = make('div', undefined, 'hand');
+      const list = asking ? asking.choices.map((c) => [q.asking, c.name, c.text]) : q.offers.map((id) => [id, CARDS[id].name, CARDS[id].text]);
+      list.forEach(([id, name, text], n) => {
+        const c = CARDS[id], b = make('button', undefined, `card t${c.tier}${n === q.at ? ' on' : ''}`), have = Cards.count(state.cards[i], id);
+        b.type = 'button';
+        b.append(picture(id), make('strong', name), make('small', asking ? 'Put it in your mines' : TIERS[c.tier] + (have ? `, you have ${have}` : '')), make('span', text));
+        b.addEventListener('click', () => { clicks[i] = 1 << (Sim.PICK_BIT + n); });
+        hand.append(b);
+      });
+      side.replaceChildren(title, make('p', asking ? 'Which spell goes in your mines?' : why + (q.left > 1 ? `. ${q.left} cards to pick` : '')), hand, make('p', i ? '← → to look, period or comma to take' : 'A D to look, G or H to take'));
+    });
+  }
+
+  // ---- Cards to try in practice, and the list of all of them ----
+  function tryouts(i) {
+    const box = document.querySelector(`.try[data-player="${i}"]`), grid = make('div', undefined, 'grid'), about = make('p', i ? 'Give the dummy cards too.' : 'Click a card to try it. Click again for more of the same.');
+    trying[i] = trying[i].filter(([id]) => !CARDS[id].kind || CARDS[id].kind === kinds[i]);
+    for (const c of Object.values(CARDS).filter((q) => !q.kind || q.kind === kinds[i])) {
+      const b = make('button', undefined, `t${c.tier}`);
+      const tell = () => { const h = trying[i].find((q) => q[0] === c.id); about.textContent = `${c.name}: ${c.text}.` + (h && c.choices ? ` Now: ${c.choices[h[2] - 1].name}.` : ''); };
+      const mark = () => { const h = trying[i].find((q) => q[0] === c.id); if (h) b.dataset.n = c.choices ? h[2] : h[1]; else delete b.dataset.n; };
+      b.type = 'button'; b.setAttribute('aria-label', c.name); b.append(picture(c.id)); mark();
+      b.addEventListener('mouseenter', tell); b.addEventListener('focus', tell);
+      b.addEventListener('click', () => {
+        const h = trying[i].find((q) => q[0] === c.id), k = c.choices ? 2 : 1;
+        if (!h) trying[i].push([c.id, 1, c.choices ? 1 : 0]); else if (h[k] < (c.choices ? c.choices.length : c.most)) h[k]++; else trying[i].splice(trying[i].indexOf(h), 1);
+        mark(); tell(); b.blur(); if (practice && playing) reset();
+      });
+      grid.append(b);
+    }
+    box.replaceChildren(make('h3', 'Try cards'), grid, about);
+  }
+  function catalog() {
+    const row = (c) => { const d = make('div', undefined, `t${c.tier}`); d.append(picture(c.id), make('dt', `${c.name} (${TIERS[c.tier].toLowerCase()})`), make('dd', c.text + (c.choices ? `: ${c.choices.map((q) => q.name.toLowerCase()).join(', ')}` : ''))); return d; };
+    const all = Object.values(CARDS);
+    $('list').append(...all.filter((c) => !c.kind).map(row));
+    for (const [kind, f] of Object.entries(FIGHTERS)) { const dl = make('dl', undefined, 'list'); dl.append(...all.filter((c) => c.kind === kind).map(row)); $('own').append(make('h3', `Only for ${f.name}`), dl); }
   }
 
   addEventListener('keydown', (e) => {
@@ -130,15 +225,22 @@
   addEventListener('blur', () => held.clear());
 
   document.querySelectorAll('.pick').forEach((box) => {
-    const i = Number(box.dataset.player);
-    choices(box, Object.entries(FIGHTERS).map(([id, f]) => [id, f.name, Render.LOOK[id].base]), kinds[i], (id) => { kinds[i] = id; help(i); reset(); });
-    help(i);
+    const i = Number(box.dataset.player), ids = Object.keys(FIGHTERS);
+    choices(box, ids.map((id) => [id, FIGHTERS[id].name, Render.LOOK[id].base]), kinds[i], (id) => {
+      kinds[i] = id; help(i); tryouts(i); reset();
+      document.querySelectorAll(`.pick[data-player="${i}"]`).forEach((other) => press([...other.children], other.children[ids.indexOf(id)]));
+    });
   });
+  for (const i of [0, 1]) { help(i); tryouts(i); }
+  settings(); catalog();
   choices($('dummy'), Object.entries(DUMMY).map(([id, d]) => [id, d.name]), dummy, (id) => { dummy = id; });
   $('alone').addEventListener('click', (e) => { e.currentTarget.blur(); start(true); });
-  $('versus').addEventListener('click', (e) => { e.currentTarget.blur(); start(false); });
+  $('versus').addEventListener('click', (e) => { e.currentTarget.blur(); setup(true); });
+  $('go').addEventListener('click', (e) => { e.currentTarget.blur(); start(false); });
+  $('again').addEventListener('click', (e) => { e.currentTarget.blur(); start(false); });
+  $('normal').addEventListener('click', (e) => { e.currentTarget.blur(); Object.assign(rules, RULES); remember(); settings(); });
   $('back').addEventListener('click', (e) => { e.currentTarget.blur(); menu('Law of the Wild'); });
-  $('reset').addEventListener('click', (e) => { e.currentTarget.blur(); reset(); });
+  $('reset').addEventListener('click', (e) => { e.currentTarget.blur(); if (playing) reset(); });
 
   reset();
   Render.loadAll().then((art) => {
@@ -154,8 +256,9 @@
         const events = Sim.step(state, inputs());
         if (state.round !== prev.round) prev = structuredClone(state);
         view.react(events, state); view.tick(state);
-        if (state.phase === 3) menu(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`);
+        if (state.phase === 3) menu(`${FIGHTERS[state.players[state.winner].kind].name} wins the match!`, true);
       }
+      dealt();
       view.draw(prev, state, playing ? owed / STEP : 1);
       requestAnimationFrame(frame);
     }

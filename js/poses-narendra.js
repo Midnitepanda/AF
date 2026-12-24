@@ -23,6 +23,12 @@
     airjump: { len: 14, keys: [{ ...spreadUp }, { ...down, up: 2, L4: [4, 40], L5: [-4, 40] }, { ...down, up: 2 }, { ...down }] },
     // Climbs like a spider should
     wall: { go: 4, turn: -90, head: 12, L0: [-6, 4], L1: [-4, 2], L2: [6, 4], L3: [4, 2] },
+    // Wall Crawler: hugs the wall and climbs hand over hand. go and turn put the feet on the wall behind him.
+    cling: { len: 16, keys: [{ go: -6, turn: 90, head: -14, L0: [-6, 4], L1: [-4, 2], L2: [6, 4], L3: [4, 2] }], live(v, slot, p, clock) { const move = p.vy ? 1 : 0, way = p.vy > 0 ? 1 : -1; for (let i = 0; i < 6; i++) { const a = clock * 0.55 * way + (i % 2 ? Math.PI : 0); v[slot['L' + i]] += Math.cos(a) * 9 * move; v[slot['L' + i] + 1] -= Math.max(0, Math.sin(a)) * 8 * move; } } },
+    // Flat to the ground, all the legs shoving at once
+    dash: { len: 10, once: 1, keys: [{ go: -4, body: [-6, -2, 10], head: 4, ...brace, ballista: -110 }, { go: 6, up: 1, body: [12, 4, 8], head: -10, L0: [-46, -4], L1: [-40, 4], L2: [30, -16], L3: [24, -10], L4: [-38, 0], L5: [20, -14], ballista: [-160, 0.9] }, { go: 6, up: 2, body: [14, 4, 6], head: -10, L0: [-40, -12], L1: [-46, -2], L2: [36, -8], L3: [18, -16], L4: [-44, -6], L5: [26, -8], ballista: [-164, 0.9] }] },
+    // Crosses two front legs under the hit and throws it upward
+    parry: { len: 15, once: 1, keys: [{ go: -2, ...brace, body: [-4, -4, 8], head: 6, L2: [20, -24], L3: [30, -10], ballista: -104 }, { go: 5, ...brace, body: [-16, 2, -6], head: 4, L2: [56, -96], L3: [40, -112], L5: [16, -10], ballista: -118 }, { go: 4, ...brace, body: [-20, 0, -8], head: 8, L2: [26, -128], L3: [66, -118], L5: [16, -14], ballista: -124 }, { go: 1, ...brace, body: [-8, 0, -2], head: 4, L2: [24, -60], L3: [30, -50], ballista: -100 }] },
     roll: { keys: [curl], spin: 1 },
     block: { len: 60, keys: [{ ...brace, body: [-12, -6, 4], head: 8, ballista: -108, L2: [-26, -70], L3: [-4, -84], L5: [14, -30] }, { ...brace, body: [-11, -6, 5], head: 8, ballista: -106, L2: [-24, -66], L3: [-6, -88], L5: [14, -28] }] },
     land: { ...stand, body: [0, 0, 14], head: [0, 0, 4], bowF: 10, bowB: -10 },

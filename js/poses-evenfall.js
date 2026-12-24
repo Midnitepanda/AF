@@ -22,6 +22,10 @@
     wall: { body: -14, head: 12, wingF: [-70, 0.9], wingB: [-150, 1], footF: [10, 1.6], footB: [30, 1.4], tail: 100 },
     roll: { keys: [wrap], spin: 1, front: BOTH },
     block: { len: 50, keys: [{ up: 2, body: -4, head: [4, 0, 4], wingF: [104, 0.95], wingB: [44, 0.95], fanF: -5, fanB: -5 }, { up: 3, body: -4, head: [4, 0, 4], wingF: [108, 0.95], wingB: [48, 0.95], fanF: -5, fanB: -5 }], front: BOTH },
+    // Folds her wings back and shoots forward like a dart
+    dash: { len: 10, once: 1, keys: [{ go: -3, up: 5, body: -10, head: 6, ...wings(-70, 1.1, 6) }, { go: 6, up: 6, body: 66, head: -52, wingF: [-192, 1.25], wingB: [-174, 1.25], fanF: -9, fanB: -9, tail: [178, 1.3], footF: 176, footB: 180 }, { go: 6, up: 6, body: 60, head: -48, wingF: [-200, 1.2], wingB: [-180, 1.2], fanF: -8, fanB: -8, tail: [174, 1.2], footF: 170, footB: 176 }] },
+    // Slaps it aside with one open wing
+    parry: { len: 15, once: 1, front: WF, keys: [{ go: -1, up: 3, body: -10, head: [8, 0, 3], wingF: [120, 0.9], wingB: [-160, 1], fanF: -6 }, { go: 6, up: 5, body: 8, head: -10, wingF: [-24, 1.45], wingB: [-190, 1.05], fanF: 7, tail: 112 }, { go: 5, up: 6, body: 2, head: -8, wingF: [-84, 1.35], wingB: [-196, 1.05], fanF: 9, tail: 108 }, { go: 2, up: 5, ...wings(-60, 1.1, 5) }] },
     land: { body: [4, 0, 9], head: [4, 0, 6], ...wings(-4, 0.95, -4), footF: 80, footB: 100, tail: [90, 0.7] },
     hurt: { up: 2, body: -22, head: -18, wingF: [-10, 0.95], wingB: [-96, 0.95], fanF: 7, fanB: 7, footF: 60, footB: 70, tail: 66 },
     launched: { ...wings(-70, 0.95, 5), body: -4, head: -16, footF: 70, footB: 106 },

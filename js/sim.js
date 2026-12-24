@@ -8,11 +8,13 @@
   'use strict';
   const Specials = typeof module !== 'undefined' ? require('./specials.js') : root.Specials;
   const Attacks = typeof module !== 'undefined' ? require('./attacks.js') : root.Attacks;
+  const Cards = typeof module !== 'undefined' ? require('./cards.js') : root.Cards;
 
   const ONE = 256;
   const div = (a, b) => Math.trunc(a / b);
   const px = (n) => Math.round(n * ONE); // only for the constants below
   const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128, SPECIAL: 256 };
+  const PICK_BIT = 9; // clicking card n sets bit PICK_BIT + n, so a click travels like any other button
 
   const FIGHTERS = {
     victor: {
@@ -20,24 +22,28 @@
       w: 28, h: 35, run: px(2.9), groundAccel: px(0.42), airAccel: px(0.26),
       gravity: px(0.305), jump: px(6.7), airJump: px(6.1), airJumps: 1, maxFall: px(6),
       rollSpeed: px(4.4), rollFrames: 26, rollSafe: 16, rollRest: 10, glide: 0,
+      dash: px(6.6), dashFrames: 9,
     },
     evenfall: {
       name: 'Evenfall', speed: 88, power: 88, reach: 6, health: 900,
       w: 18, h: 26, run: px(2.6), groundAccel: px(0.36), airAccel: px(0.3),
       gravity: px(0.26), jump: px(6.3), airJump: px(4.9), airJumps: 3, maxFall: px(5),
       rollSpeed: px(4.2), rollFrames: 20, rollSafe: 11, rollRest: 12, glide: px(0.9),
+      dash: px(6.4), dashFrames: 8,
     },
     defeater: {
       name: 'Dung Defeater', speed: 125, power: 116, reach: 3, health: 1100,
       w: 28, h: 32, run: px(2.1), groundAccel: px(0.28), airAccel: px(0.18),
       gravity: px(0.36), jump: px(7.25), airJump: px(6.3), airJumps: 1, maxFall: px(7.5),
       rollSpeed: px(3.1), rollFrames: 32, rollSafe: 21, rollRest: 14, glide: 0,
+      dash: px(5.5), dashFrames: 10,
     },
     narendra: {
       name: 'Narendra', speed: 90, power: 122, reach: 5, health: 1060,
       w: 28, h: 20, run: px(3.1), groundAccel: px(0.55), airAccel: px(0.24),
       gravity: px(0.32), jump: px(6.9), airJump: px(6), airJumps: 1, maxFall: px(6.5),
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
+      dash: px(7.2), dashFrames: 8,
     },
   };
 
@@ -66,11 +72,17 @@
   // Hold heavy on the ground to charge it. It's full after CHARGE steps and lets go by itself at CHARGE_MAX.
   const CHARGE = 36, CHARGE_MAX = 80;
   const isCharged = (p) => p.move > 0 && !!MOVES[p.move].charges && p.charge >= CHARGE;
-  const WINS_NEEDED = 3, READY = 80, KO_TIME = 130;
+  const READY = 80, KO_TIME = 130;
+  // Tap a direction twice within TAP steps to dash. A dash can also cut short an attack that just hit, CHASES times per combo.
+  const TAP = 14, DASH_REST = 16, CHASES = 2;
+  // Tap block just before a hit lands to parry it. The attacker is stuck for longer than you are.
+  const PARRY = 7, PARRY_REST = 30, PARRY_STUCK = 17, PARRY_FREE = 4;
+  const BURN = 121, FREEZE = 48, TRAPPED = 180, FLY = 75;
   // Later hits in a combo do less damage, so no combo lasts forever.
   const damageScale = (n) => Math.max(20, 100 - (n - 1) * 8);
-  const timing = (kind, m) => {
-    const speed = FIGHTERS[kind].speed, t = (n) => Math.max(1, div(n * speed + 50, 100));
+  // quick: 100 is normal, less is faster.
+  const timing = (kind, m, quick) => {
+    const speed = div(FIGHTERS[kind].speed * (quick || 100), 100), t = (n) => Math.max(1, div(n * speed + 50, 100));
     return { start: t(m.start), on: m.on, end: t(m.end) };
   };
 
@@ -117,32 +129,46 @@
     return c.y0 * ONE + div(clamp(x, 0, c.x1 * ONE) * (c.y1 - c.y0), c.x1);
   }
 
-  function makePlayer(kind, x, face) {
-    return {
+  // held: the cards this player has, as a list of [id, how many, choice].
+  function makePlayer(kind, x, face, held, rules) {
+    const f = FIGHTERS[kind];
+    const p = {
       kind, x: x * ONE, y: MAP.ground * ONE, vx: 0, vy: 0, face,
       ground: 1, // 0 air, 1 solid ground, 2 floating platform, 3 cliff top
-      coyote: 0, buffer: 0, airJumps: FIGHTERS[kind].airJumps, airRoll: 1,
+      // Numbers that cards can change. quick and rests are percentages of normal, lower is better; charm is how fast energy fills.
+      maxHealth: div(f.health * (rules ? rules.health : 100), 100), power: f.power, run: f.run, dashSpeed: f.dash, reach: f.reach, jumps: f.airJumps, airDashes: 1, guardMax: GUARD, quick: 100, rests: 100, charm: 100,
+      coyote: 0, buffer: 0, airJumps: 0, airRoll: 1,
       roll: 0, rollDir: 0, rest: 0, wall: 0, wallLock: 0, drop: 0, fast: 0, rising: 0,
+      tapFor: 0, tapDir: 0, dashWant: 0, dash: 0, dashDir: 0, dashRest: 0, airDash: 0, chased: 0, hitIt: 0,
+      parry: 0, parryRest: 0, parried: 0,
       stun: 0, hitWait: 0, dodgeWait: 0, hits: 0, dodges: 0, prev: 0,
-      health: FIGHTERS[kind].health, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, wantIn: 0, airHits: 0, used: 0, linked: 0, leftY: 0, leftFrom: 0, leftFor: 0,
-      block: 0, guard: GUARD, guardWait: 0, charge: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
+      health: 0, move: 0, time: 0, landed: 0, want: 0, wantFor: 0, wantIn: 0, airHits: 0, used: 0, linked: 0, leftY: 0, leftFrom: 0, leftFor: 0,
+      block: 0, guard: 0, guardWait: 0, charge: 0, combo: 0, launched: 0, mercy: 0, lag: 0, downFor: 0, motion: 0, motionDir: 0, calm: 0, best: 0,
       cool0: 0, cool1: 0, cool2: 0, cool3: 0, cool4: 0, // steps until each special is ready again
-      energy: 0, silk: SILK, ball: 1, hover: HOVER, // what the specials use up
+      energy: 0, spare: 0, silk: SILK, ball: 1, hover: HOVER, // what the specials use up
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
+      burn: 0, frozen: 0, trapped: 0, // more of that, from cards
+      thunderWait: 0, echoWait: 0, frostWait: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
+    Cards.equip(p, held || []);
+    p.health = p.maxHealth; p.airJumps = p.jumps; p.airDash = p.airDashes; p.guard = p.guardMax;
+    return p;
   }
   // options.practice: no rounds, and health comes back. options.ball: the practice ball.
+  // options.rules: see Cards.RULES. options.seed: decides which cards come up. options.cards: cards to start with, for each player.
   function create(kinds, options) {
-    const o = options || {};
-    return {
-      frame: 0, practice: o.practice ? 1 : 0,
-      phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over
-      timer: READY, round: 1, wins: [0, 0], winner: -1,
-      players: [makePlayer(kinds[0], 200, 1), makePlayer(kinds[1], 360, -1)],
-      things: [], quiet: 0,
+    const o = options || {}, rules = Object.assign({}, Cards.RULES, o.rules), cards = o.cards ? o.cards.map((list) => list.map((c) => c.slice())) : [[], []];
+    const s = {
+      frame: 0, practice: o.practice ? 1 : 0, rules, cards, seed: (o.seed | 0) & 0x7fffffff,
+      phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards
+      timer: READY, round: 1, wins: [0, 0], winner: -1, pick: null,
+      players: [], things: [], quiet: 0,
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
+    s.players = kinds.map((kind, i) => makePlayer(kind, i ? 360 : 200, i ? -1 : 1, cards[i], rules));
+    if (!o.practice && rules.start) { s.round = 0; deal(s, [rules.start, rules.start]); }
+    return s;
   }
   const within = (range, t) => !!range && t >= range[0] && t <= range[1];
   function isSafe(p) {
@@ -154,29 +180,43 @@
   }
 
   function stepPlayer(s, i, input, events) {
-    const p = s.players[i];
+    const p = s.players[i], foe = s.players[1 - i];
     const f = FIGHTERS[p.kind];
     const say = (type, more) => events.push(Object.assign({ type, player: i, kind: p.kind, x: p.x, y: p.y, dir: p.face }, more));
     const hit = input & ~p.prev;
     p.prev = input;
-    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4']) if (p[t]) p[t]--;
+    for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'frozen', 'thunderWait', 'echoWait', 'frostWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
-    p.hang = 0;
+    p.hang = 0; p.flying = 0;
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
+    if (hit & (IN.LEFT | IN.RIGHT)) {
+      const way = hit & IN.RIGHT ? 1 : -1;
+      if (p.tapFor && p.tapDir === way) { p.tapFor = 0; p.dashWant = p.move ? 10 : 5; } else { p.tapFor = TAP; p.tapDir = way; }
+    }
+    if (!foe.stun) p.chased = 0;
+    // A fresh press of block is also a try at a parry.
+    if ((hit & IN.BLOCK) && !p.parryRest && !p.stun && !p.move && !p.lag && !p.roll && !p.c_bell) { p.parry = PARRY; p.parryRest = PARRY_REST; }
+    if (p.burn && p.health > 0) { p.burn--; if (p.burn % 20 === 0) { p.health = Math.max(1, p.health - 6); say('burn'); } }
     const dir = (input & IN.RIGHT ? 1 : 0) - (input & IN.LEFT ? 1 : 0);
 
     readAttack(p, input, hit, dir);
     // A worn guard comes back once nothing has hit it for a while.
     if (p.guardWait) p.guardWait--;
-    else if (p.guard < GUARD) { p.guard++; p.guardWait = GUARD_REFILL; }
+    else if (p.guard < p.guardMax) { p.guard++; p.guardWait = GUARD_REFILL; }
+
+    // An attack, a jump, a roll or a block cuts a dash short.
+    if (p.dash && (p.wantFor || p.buffer || hit & IN.ROLL || input & IN.BLOCK)) p.dash = 0;
+    if (p.cling && (p.stun || p.roll || p.dash || p.ground || !p.wall)) { if (!p.wall && !p.stun && !p.ground && p.vy < 0) p.vy = -px(4); p.cling = 0; }
+    const busy = p.move || p.lag;
 
     if (p.cocoon) {
-      // Wrapped in silk. Mash anything to get out.
-      p.cocoon = Math.max(0, p.cocoon - 1 - (hit ? MASH : 0));
+      // Wrapped in silk, or stuck in the dung ball. Mash anything to get out.
+      p.cocoon = Math.max(0, p.cocoon - 1 - (hit ? p.trapped ? MASH - 3 : MASH : 0));
       p.vx = 0; p.vy = 0; p.hang = 1; p.buffer = 0; p.wantFor = 0;
       p.stun = p.cocoon ? p.cocoon + 1 : 0;
       if (hit) say('mash');
-      if (!p.cocoon) { p.combo = 0; p.wear = 0; p.launched = 0; p.mercy = 24; p.hang = 0; p.vy = -px(3); p.ground = 0; p.coyote = 0; say('free'); }
+      if (p.trapped) ride(s, p, foe, 1 - i, say);
+      if (!p.cocoon) { if (p.trapped) breakOut(s, p, foe, 1 - i); p.combo = 0; p.wear = 0; p.launched = 0; p.mercy = 24; p.hang = 0; p.vy = -px(3); p.ground = 0; p.coyote = 0; say('free'); }
     } else if (p.stun) {
       p.stun--;
       p.buffer = 0;
@@ -189,7 +229,7 @@
         p.vx = clamp(p.vx + dir * steer, -most, most);
         if (input & IN.DOWN) p.vy += steer; else if (input & IN.JUMP) p.vy -= steer;
       }
-      if (!p.stun) { p.combo = 0; p.wear = 0; p.launched = 0; p.bounce = 0; p.splat = 0; }
+      if (!p.stun) { p.combo = 0; p.wear = 0; p.launched = 0; p.bounce = 0; p.splat = 0; p.frozen = 0; }
     } else if (p.lag) {
       if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
     } else if (p.move) {
@@ -202,10 +242,19 @@
       p.vx = p.rollDir * f.rollSpeed;
       if (p.roll * 3 < f.rollFrames) p.vx = div(p.vx * (p.roll * 3 + f.rollFrames), f.rollFrames * 2);
       if (!p.roll) p.rest = f.rollRest;
+    } else if (p.dash) {
+      p.dash--;
+      p.vx = p.dashDir * (p.dash ? p.dashSpeed : p.run);
+      if (!p.ground) { p.vy = 0; p.hang = 1; }
+      // A dash stops right in front of the enemy, ready to hit. Only a roll goes through them.
+      const g = FIGHTERS[foe.kind], gap = (foe.x - p.x) * p.dashDir, close = ((f.w + g.w) >> 1) * ONE - 4 * ONE;
+      if (gap > 0 && gap < close + p.dashSpeed && !foe.trapped && foe.health > 0 && foe.y > p.y - f.h * ONE && foe.y - g.h * ONE < p.y) { p.vx = p.dashDir * Math.max(0, gap - close); p.dash = 0; }
     } else if (p.wantFor) {
       p.block = 0;
       startMove(s, i, input, dir, say);
-    } else if ((input & IN.BLOCK) && p.ground && !(hit & IN.ROLL)) {
+    } else if (p.cling) {
+      climb(p, f, input, hit, dir, say);
+    } else if ((input & IN.BLOCK) && p.ground && !(hit & IN.ROLL) && !p.c_bell) {
       if (dir) p.face = dir;
       p.block = 1;
       p.vx = toward(p.vx, 0, FRICTION);
@@ -214,7 +263,7 @@
       p.block = 0;
       if (dir && !p.wallLock) p.face = dir;
       const accel = p.ground ? f.groundAccel : p.wallLock ? 0 : f.airAccel;
-      if (dir) p.vx = toward(p.vx, dir * f.run, accel);
+      if (dir) p.vx = toward(p.vx, dir * p.run, accel);
       else p.vx = toward(p.vx, 0, p.ground ? FRICTION : f.airAccel >> 2);
 
       if ((hit & IN.DOWN) && p.ground === 2) { p.drop = 10; p.dropY = p.y; p.ground = 0; p.coyote = 0; }
@@ -227,6 +276,11 @@
         p.rising = 0;
         p.fast = 0;
         say('roll');
+        // Cards that leave something behind when you roll
+        if (p.c_shade) addThing(s, i, 'echo', p.x, p.y - 17 * ONE, { act: p.lastMove || M.L3, delay: 12, share: 60 });
+        if (p.c_frost && !p.frostWait) { p.frostWait = 150; addThing(s, i, 'ice', p.x, p.y - ((f.h * ONE) >> 1), { w: f.w >> 1, h: f.h >> 1 }); }
+      } else if (p.dashWant && !p.dashRest && (p.ground || p.airDash)) {
+        startDash(p, f, say);
       } else if (p.buffer) {
         if (p.coyote) {
           p.leftY = p.y; p.leftFrom = p.ground; p.leftFor = p.ground ? UP_WINDOW + 1 : 0;
@@ -238,7 +292,7 @@
           say('wall');
         } else if (p.airJumps) {
           p.airJumps--; p.airJumped = 1; p.vy = -f.airJump; p.buffer = 0; p.rising = 1; p.fast = 0;
-          if (dir) p.vx = dir * f.run;
+          if (dir) p.vx = dir * p.run;
           say('airjump');
         }
       }
@@ -246,13 +300,26 @@
       if (p.rising && !(input & IN.JUMP) && p.vy < 0) { p.vy = p.vy >> 1; p.rising = 0; }
       if (p.vy >= 0) p.rising = 0;
       if ((hit & IN.DOWN) && !p.ground && p.vy > -px(1) && !p.drop) p.fast = 1;
+      if (p.c_climb && !p.ground && p.wall && dir === p.wall && !p.wallLock && !p.roll && !p.dash) { p.cling = 1; p.fast = 0; p.rising = 0; p.vy = 0; p.hang = 1; p.face = -p.wall; }
+      // Snowball: running grows the ball.
+      if (p.c_snow && p.ground && p.ball && p.ball < BALL_MAX) {
+        p.ran += Math.abs(p.vx);
+        if (p.ran > px(160)) { p.ran = 0; p.ball++; events.push({ type: 'fx', fx: 'grow', player: i, kind: p.kind, x: p.x, y: p.y - ((f.h * ONE) >> 1), dir: p.face }); }
+      }
     }
+    // Still holding on to the wall while attacking from it
+    if (p.cling && (busy || p.move)) { if (p.move && (MOVES[p.move].rises || MOVES[p.move].pulls)) p.cling = 0; else { p.vx = p.wall * ONE; p.vy = 0; p.hang = 1; p.face = -p.wall; } }
+    // Hidden Wings
+    if (p.c_flight && !p.ground && (input & IN.JUMP) && p.fly && p.vy > -px(1.4) && !p.rising && !p.stun && !p.roll && !p.fast && !p.hang) { p.fly--; p.flying = 1; p.hang = 1; p.vy = toward(p.vy, -px(1.3), px(0.7)); }
 
     // Falling, unless a special is holding you up. Long combos make you fall faster, so they end.
     if (!p.ground && !p.hang) {
       p.vy += (p.roll ? f.gravity >> 1 : f.gravity) + (p.stun ? Math.min(p.wear, 14) * 3 : 0);
       let limit = p.stun ? px(8.5) : p.fast ? FAST_FALL : f.maxFall;
-      if (f.glide && (input & IN.JUMP) && !p.fast && !p.roll && !p.stun) limit = f.glide;
+      if (f.glide && (input & IN.JUMP) && !p.fast && !p.roll && !p.stun) {
+        limit = f.glide;
+        if (p.c_molt && p.vy >= limit && ++p.molt % 24 === 0) addThing(s, i, 'quill', p.x, p.y, {});
+      }
       if (p.wall && dir === p.wall && !p.fast && !p.roll && !p.stun) limit = Math.min(limit, WALL_SLIDE);
       if (p.vy > limit) p.vy = limit;
     }
@@ -260,6 +327,42 @@
     move(p, f, say);
   }
 
+  function startDash(p, f, say) {
+    if (!p.ground) { p.airDash--; p.vy = 0; }
+    p.dash = f.dashFrames; p.dashRest = f.dashFrames + DASH_REST; p.dashWant = 0;
+    p.dashDir = p.tapDir; p.face = p.tapDir; p.vx = p.dashDir * p.dashSpeed;
+    p.block = 0; p.fast = 0; p.rising = 0; p.parry = 0;
+    say('dash');
+  }
+  // Wall Crawler: stuck to a wall until you press away from it. Up and down climb.
+  function climb(p, f, input, hit, dir, say) {
+    const up = input & IN.JUMP ? 1 : 0, down = input & IN.DOWN ? 1 : 0;
+    p.hang = 1; p.buffer = 0; p.block = 0; p.face = -p.wall;
+    p.airJumps = p.jumps; p.airDash = p.airDashes; p.airRoll = 1; p.airUsed = 0; p.airHits = 0;
+    if (hit & IN.ROLL) { p.cling = 0; p.rollDir = p.face; p.roll = f.rollFrames; p.vy = 0; say('roll'); } else if (dir === -p.wall) {
+      p.cling = 0; p.vx = dir * WALL_PUSH; p.vy = up ? -WALL_JUMP : -px(2); p.wallLock = WALL_LOCK; p.rising = up; say('wall');
+    } else { p.vx = p.wall * ONE; p.vy = (down - up) * px(2.3); }
+  }
+  // Rolled Up: whoever is stuck in the ball goes where it goes.
+  const ballOf = (s, i) => s.things.find((o) => o.type === 'dung' && o.maker === i);
+  function trap(s, i, events) {
+    const p = s.players[i], q = s.players[1 - i];
+    Object.assign(q, { trapped: 1, cocoon: TRAPPED, stun: TRAPPED + 1, splat: 0, bounce: 0, pinned: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, burn: 0 });
+    p.ball = BALL_MAX; p.cool0 = 0;
+    events.push({ type: 'trapped', player: 1 - i, x: q.x, y: q.y, dir: p.face });
+  }
+  function ride(s, p, owner, i, say) {
+    const o = ballOf(s, i), v = owner.ball ? owner.vx : o ? o.vx : 0;
+    // Getting rolled around hurts.
+    if (Math.abs(v) > px(2) && p.cocoon % 8 === 0) { p.health = Math.max(1, p.health - 13); p.calm = 0; say('tumble'); }
+    if (owner.ball) { p.x = owner.x - owner.face * ((FIGHTERS[owner.kind].w >> 1) + 6) * ONE; p.y = owner.y; } else if (o) { p.x = o.x; p.y = o.y + o.h * ONE; } else p.cocoon = 0;
+    p.x = clamp(p.x, 40 * ONE, 492 * ONE); p.ground = 0;
+  }
+  function breakOut(s, p, owner, i) {
+    const o = ballOf(s, i);
+    p.trapped = 0;
+    if (owner.ball) owner.ball = 0; else if (o) o.burst = 1;
+  }
   // Works out which attack was asked for. It's remembered for a few steps so combos flow.
   function readAttack(p, input, hit, dir) {
     if (hit & IN.DOWN) p.downFor = 16;
@@ -331,7 +434,7 @@
   }
   function begin(p, id) {
     p.move = id; p.time = 0; p.charge = 0; p.landed = 0; p.wantFor = 0; p.rising = 0; p.fast = 0;
-    p.stage = 0; p.again = 0; p.marked = 0; p.bits = 0; p.hidden = 0; p.block = 0; p.linked = 0;
+    p.stage = 0; p.again = 0; p.marked = 0; p.bits = 0; p.hidden = 0; p.block = 0; p.linked = 0; p.hitIt = 0; p.parry = 0; p.dash = 0; p.dashWant = 0;
   }
   function startSpecial(s, i, want, input, dir, say) {
     const p = s.players[i], slot = want - M.SPECIAL;
@@ -351,7 +454,7 @@
       if ((p.airUsed >> slot) & 1) return;
       p.airUsed |= 1 << slot;
     }
-    if (rests) p['cool' + slot] = m.cool;
+    if (rests) p['cool' + slot] = div(m.cool * p.rests, 100);
     if (m.rises && p.upFor && p.airJumped) p.airJumps++; // the jump you pressed for this doesn't count
     p.buffer = 0; p.airJumped = 0;
     if (dir) p.face = dir;
@@ -369,7 +472,7 @@
     if (p.wantFor && p.want === M.SUPER && !m.isSuper && (p.landed === 1 || p.time <= 7)) { startMove(s, i, input, dir, say); return; }
     p.time++;
     if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
-    else if (dir) p.vx = toward(p.vx, dir * f.run, f.airAccel >> 1);
+    else if (dir) p.vx = toward(p.vx, dir * p.run, f.airAccel >> 1);
     m.run(context(s, i, events, input, press, dir));
     if (p.move && MOVES[p.move] === m && p.time >= m.total) { p.move = 0; p.hidden = 0; }
   }
@@ -399,7 +502,7 @@
       },
     };
   }
-  const canHit = (q) => !isSafe(q) && !q.mercy && q.health > 0;
+  const canHit = (q) => !isSafe(q) && !q.mercy && !q.trapped && q.health > 0;
   function stepMove(s, i, f, input, press, dir, say) {
     const p = s.players[i];
     if (p.wantFor && p.want === M.SUPER && (p.landed === 1 || p.time <= 7)) { startMove(s, i, input, dir, say); return; }
@@ -409,13 +512,13 @@
       const id = pickAttack(p);
       if (id !== p.move) { p.move = id; p.used |= 1 << id; p.buffer = 0; if (dir) p.face = dir; }
     }
-    const m = moveOf(p.kind, p.move), t = timing(p.kind, m), big = p.move === M.BIG ? BIG[p.kind] : null;
+    const m = moveOf(p.kind, p.move), t = timing(p.kind, m, p.quick), big = p.move === M.BIG ? BIG[p.kind] : null;
     if (m.charges && p.time === Math.max(1, t.start - 4) && (input & IN.HEAVY) && p.charge < CHARGE_MAX) {
       p.charge++;
       if (p.charge === CHARGE) say('charged');
     } else p.time++;
     if (p.ground) p.vx = toward(p.vx, 0, FRICTION);
-    else if (dir && !big) p.vx = toward(p.vx, dir * f.run, f.airAccel >> 1);
+    else if (dir && !big) p.vx = toward(p.vx, dir * p.run, f.airAccel >> 1);
     if (p.time === Math.max(1, t.start - 3) && m.step) {
       p.vx = p.face * div(px(m.step) * (big && big.fast ? 135 : 100), 100);
       if (big && big.rise) { p.vy = -big.rise; p.ground = 0; p.coyote = 0; }
@@ -433,11 +536,15 @@
         p.used = used; p.linked = 1; p.buffer = 0;
         say('swing'); return;
       }
+      // Dash after them. It ends the attack early.
+      if (p.dashWant && p.hitIt && p.chased < CHASES && (p.ground || p.airDash) && p.move !== M.BIG && p.move !== M.THROW) {
+        p.chased++; p.move = 0; p.airHits = 0; startDash(p, f, say); return;
+      }
       // Jump after a launcher or an air hit to chase them.
       if (p.buffer && m.chase && (p.ground || p.airJumps)) {
         if (!p.ground) p.airJumps--;
         p.vy = -(p.ground ? f.jump : f.airJump); p.ground = 0; p.coyote = 0; p.buffer = 0; p.rising = 0; p.move = 0; p.airHits = 0;
-        p.vx = dir ? dir * (f.run >> 1) : 0;
+        p.vx = dir ? dir * (p.run >> 1) : 0;
         say('jump'); return;
       }
     }
@@ -446,10 +553,11 @@
   function addThing(s, owner, type, x, y, more) {
     const d = THINGS[type];
     const old = s.things.filter((o) => o.type === type && o.maker === owner);
-    if (old.length >= d.most) s.things.splice(s.things.indexOf(old[0]), 1);
+    const me = s.players[owner], most = d.most + (type === 'rune' && me.c_dark || type === 'web' && me.c_sticky ? 2 : 0);
+    if (old.length >= most) s.things.splice(s.things.indexOf(old[0]), 1);
     const o = Object.assign({
       type, owner, maker: owner, x, y, vx: 0, vy: 0, w: d.w, h: d.h, age: 0, life: d.life, face: s.players[owner].face,
-      size: 1, damage: 0, hot: 1, wait: 0, held: 0, done: 0, stuck: 0, burst: 0, d1: 0, d2: 0, q1: 0, q2: 0, act: 0, time: 0,
+      size: 1, damage: 0, hot: 1, wait: 0, held: 0, done: 0, stuck: 0, burst: 0, d1: 0, d2: 0, q1: 0, q2: 0, act: 0, time: 0, zap: 0,
     }, more);
     s.things.push(o);
     return o;
@@ -471,8 +579,27 @@
   function stepThings(s, events, live) {
     const gone = new Set();
     const say = (type, o, player, extra) => events.push(Object.assign({ type, player, x: o.x, y: o.y, dir: o.vx < 0 ? -1 : 1, thing: o.type, size: o.size }, extra));
+    // Everything a thing may touch. See specials.js.
+    const tools = (o) => {
+      const me = s.players[o.owner], foe = s.players[1 - o.owner];
+      return {
+        s, o, me, foe, live, safe: isSafe,
+        over: (p) => overlaps(o, body(p)),
+        touches: (box) => meets(box, body(foe)),
+        spawn: (type, x, y, more) => addThing(s, o.owner, type, x, y, more || {}),
+        // Wraps the enemy up in this web.
+        wrap() {
+          const time = o.small ? COCOON >> 1 : COCOON;
+          Object.assign(foe, { cocoon: time, stun: time + 1, splat: 0, bounce: 0, pinned: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, x: o.x, y: Math.min(o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1), MAP.ground * ONE) });
+          events.push({ type: 'cocoon', player: 1 - o.owner, x: foe.x, y: o.y, dir: foe.face });
+        },
+        fx: (fx, more) => events.push(Object.assign({ type: 'fx', fx, player: o.owner, kind: me.kind, x: o.x, y: o.y, dir: o.vx < 0 ? -1 : 1, thing: o.type }, more)),
+        hurt: (m, dir) => (live && canHit(foe) ? land(s, events, { by: o.owner, m, id: 0, thing: o.type, face: dir, src: o, x: o.x, y: o.y }) : null),
+      };
+    };
     // Attacks can hit things too.
     if (live) s.players.forEach((p, i) => {
+      let frozen = 0;
       for (const { box } of areas(p)) for (const o of s.things) {
         if (o.wait || gone.has(o) || !overlaps(o, box)) continue;
         if (o.type === 'dung') {
@@ -480,30 +607,24 @@
           o.owner = i; o.hot = 1; o.wait = 6; o.age = 0;
           o.vx = p.face * px(7); o.vy = -px(1.6);
           say('knock', o, i);
-        } else if (o.owner !== i && THINGS[o.type].clash) { gone.add(o); say('crumble', o, i); }
+        } else if (o.owner !== i && THINGS[o.type].clash && !o.ride) {
+          gone.add(o); say('crumble', o, i);
+          if (THINGS[o.type].broken) THINGS[o.type].broken(tools(o));
+          if (o.type === 'ice' && !isSafe(p)) frozen = 1;
+        }
       }
+      if (frozen) freeze(p, i, events);
     });
     for (const o of s.things.slice()) {
       if (gone.has(o)) continue;
       const d = THINGS[o.type], me = s.players[o.owner], foe = s.players[1 - o.owner];
       const face = d.hit && d.hit.out || !o.vx ? (foe.x >= o.x ? 1 : -1) : o.vx > 0 ? 1 : -1;
-      const k = {
-        s, o, me, foe, live, safe: isSafe,
-        over: (p) => overlaps(o, body(p)),
-        touches: (box) => meets(box, body(foe)),
-        spawn: (type, x, y, more) => addThing(s, o.owner, type, x, y, more || {}),
-        // Wraps the enemy up in this web.
-        wrap() {
-          Object.assign(foe, { cocoon: COCOON, stun: COCOON + 1, splat: 0, bounce: 0, pinned: 0, launched: 0, vx: 0, vy: 0, ground: 0, coyote: 0, x: o.x, y: Math.min(o.y + ((FIGHTERS[foe.kind].h * ONE) >> 1), MAP.ground * ONE) });
-          events.push({ type: 'cocoon', player: 1 - o.owner, x: foe.x, y: o.y, dir: foe.face });
-        },
-        fx: (fx, more) => events.push(Object.assign({ type: 'fx', fx, player: o.owner, kind: me.kind, x: o.x, y: o.y, dir: o.vx < 0 ? -1 : 1, thing: o.type }, more)),
-        hurt: (m, dir) => (live && canHit(foe) ? land(s, events, { by: o.owner, m, id: 0, thing: o.type, face: dir, src: o, x: o.x, y: o.y }) : null),
-      };
+      const k = tools(o);
       o.age++;
       if (o.wait) o.wait--;
       if (o.type === 'dung') {
         rollBall(s, o);
+        carry(s, o, events, live);
         if (o.burst) { gone.add(o); say('crumble', o, o.owner); continue; }
         // The beetle picks his ball back up by touching it, unless someone just hit it at him.
         const maker = s.players[o.maker];
@@ -518,6 +639,7 @@
       else if (o.damage || o.up || o.big) m = Object.assign({}, m, o.damage ? { damage: o.damage } : null, o.up ? { push: [0.5, 7.2], stun: 44 } : null, o.big ? { push: [5, 6.5], breaks: 1, quiet: 1, stun: 50 } : null);
       const r = k.hurt(m, face), hit = r === 'hit' || r === 'break';
       if (d.silk && hit) gainSilk(me, 1);
+      if (r === 'parry' && d.clash) { gone.add(o); say('crumble', o, 1 - o.owner); continue; }
       if (d.every) o.wait = d.every; else o.done = 1;
       if (d.onHit) d.onHit(k, r);
       if (o.type === 'dung') { o.vx = -div(o.vx, 3); o.vy = -px(3); o.hot = 0; o.age = 0; o.done = 0; } else if (!d.keep) gone.add(o);
@@ -525,9 +647,31 @@
     s.things = s.things.filter((o) => !gone.has(o));
   }
   function gainSilk(p, n) { if (p.kind === 'narendra') p.silk = Math.min(SILK, p.silk + n); }
-  function gainEnergy(p, n) { p.energy = Math.min(ENERGY, p.energy + n); }
+  function gainEnergy(p, n) {
+    p.spare += n * p.charm;
+    p.energy = Math.min(ENERGY, p.energy + div(p.spare, 100)); p.spare %= 100;
+  }
+  // Hitting an ice copy freezes you.
+  function freeze(p, i, events) {
+    Object.assign(p, { move: 0, stun: FREEZE, frozen: FREEZE, combo: 0, wear: 0, launched: 0, charge: 0, hidden: 0, lag: 0, roll: 0, dash: 0, block: 0, wantFor: 0, vx: 0 });
+    p.vy = Math.max(p.vy, 0);
+    events.push({ type: 'freeze', player: i, x: p.x, y: p.y, dir: p.face });
+  }
+  // A thrown ball with someone stuck in it bursts on a wall, after a long fall, or when it stops.
+  function carry(s, o, events, live) {
+    const q = s.players[1 - o.maker];
+    if (!q.trapped || o.age < 2) return;
+    const x0 = wallAt(MAP.leftWall, clamp(o.y >> 8, 113, MAP.ground)) + o.w + 1, x1 = wallAt(MAP.rightWall, clamp(o.y >> 8, 0, MAP.ground)) - o.w - 1;
+    const wall = o.x <= x0 * ONE || o.x >= x1 * ONE, crash = o.act;
+    if (!wall && !crash && o.hot && o.age < 110) return;
+    q.trapped = 0; q.cocoon = 0; q.stun = 1; o.burst = 1;
+    if (live && (o.hot || wall || crash)) land(s, events, { by: o.maker, m: { damage: 150, stun: 46, push: [wall ? -2.4 : 1.6, 6.4], breaks: 1, any: 1 }, id: 0, thing: 'dung', face: o.vx < 0 ? -1 : 1, src: o, x: o.x, y: o.y });
+  }
   function rollBall(s, o) {
-    const r = o.h * ONE, from = o.y + r;
+    const r = o.h * ONE, from = o.y + r, maker = s.players[o.maker];
+    // Magnet Dung: once it's done rolling, it comes back.
+    const pull = maker.c_magnet && !maker.ball && o.age > 30 && (!o.hot || o.owner === o.maker && o.age > 70);
+    if (pull) { o.hot = 0; o.vx = toward(o.vx, (maker.x > o.x ? 1 : -1) * px(2.6), px(0.3)); }
     o.vy = Math.min(o.vy + px(0.28), px(7));
     o.x += o.vx; o.y += o.vy;
     const y = clamp(o.y >> 8, 113, MAP.ground), lo = wallAt(MAP.leftWall, y) * ONE + r, hi = wallAt(MAP.rightWall, y) * ONE - r;
@@ -538,7 +682,9 @@
     const top = platformAt(o.x, 0, from, o.y + r), floor = o.y + r >= MAP.ground * ONE ? MAP.ground * ONE : top ? top.y * ONE : 0;
     if (!floor) return;
     o.y = floor - r;
+    if (o.vy > px(5.5)) o.act = 1; // hit the floor hard
     o.vy = o.vy > px(1.6) ? -div(o.vy, 2) : 0;
+    if (pull && maker.y < o.y - 40 * ONE && Math.abs(maker.x - o.x) < 60 * ONE) o.vy = -px(6.6);
     o.vx = toward(o.vx, 0, px(0.05));
     if (Math.abs(o.vx) < px(1.4)) o.hot = 0;
   }
@@ -559,13 +705,13 @@
   function hitBox(p) {
     const m = p.move ? moveOf(p.kind, p.move) : null;
     if (!m || !m.box) return null;
-    const t = timing(p.kind, m);
+    const t = timing(p.kind, m, p.quick);
     if (p.time < t.start || p.time >= t.start + t.on) return null;
     return areaOf(p, p.move);
   }
   function areaOf(p, id) {
     const m = moveOf(p.kind, id), f = FIGHTERS[p.kind], half = f.w >> 1, x = p.x >> 8, y = p.y >> 8;
-    const far = half + m.box[1] + f.reach + (id === M.BIG ? BIG[p.kind].reach | 0 : 0), near = m.both ? -far : half + m.box[0];
+    const far = half + m.box[1] + (p.reach === undefined ? f.reach : p.reach) + (id === M.BIG ? BIG[p.kind].reach | 0 : 0), near = m.both ? -far : half + m.box[0];
     return {
       x0: p.face > 0 ? x + near : x - far, x1: p.face > 0 ? x + far : x - near,
       y0: y - (m.flat || f.h + m.box[3]), y1: y - m.box[2],
@@ -591,9 +737,19 @@
       if (!canHit(q)) continue;
       if (k >= 0 && !m.every) p.bits |= 1 << k;
       p.landed = 1;
+      const high = !q.ground;
       const r = land(s, events, { by: i, m, id, charged, face, src: p, x: (q.x + p.x) >> 1, y: q.y - ((FIGHTERS[q.kind].h * ONE) >> 1) });
+      const hit = r === 'hit' || r === 'break';
+      if (hit) p.hitIt = 1;
+      if (hit && k < 0) {
+        const heavy = MOVES[id].breaks && id !== M.BIG;
+        if (id !== M.THROW && id !== M.BIG) p.lastMove = id;
+        if (p.c_echo && !p.echoWait && (heavy || id === M.L3)) { p.echoWait = 60; addThing(s, i, 'echo', p.x, p.y - 17 * ONE, { act: id, delay: 18, share: 45, near: 1 }); }
+        if (p.c_thunder && heavy && high && !p.thunderWait) { p.thunderWait = 100; addThing(s, i, 'thunder', q.x, 134 * ONE, {}); }
+      }
+      if (r === 'hit' && p.c_rolled && id === M.roller && q.health > 0) trap(s, i, events);
       if (r === 'block' && k < 0) p.vx = -face * px(1);
-      if (m.hop && r) { p.vy = -px(m.hop); p.fast = 0; }
+      if (m.hop && r && r !== 'parry') { p.vy = -px(m.hop); p.fast = 0; }
       if (r === 'counter' || r === 'absorb') p.landed = 2; // nothing to follow up on
       if ((r === 'hit' || r === 'break') && !m.multi) gainSilk(p, 2);
     }
@@ -608,6 +764,17 @@
       doing.countered(context(s, 1 - i, events, 0, 0, 0));
       return 'counter';
     }
+    // A parry: nothing happens to you, and the attacker is left open.
+    if (q.parry && !q.stun && !m.grabs) {
+      Object.assign(q, { parry: 0, parryRest: 0, parried: 14, lag: PARRY_FREE, mercy: 8, vx: 0, block: 0, dash: 0, wantFor: 0, face: src.x >= q.x ? 1 : -1 });
+      if (!thing && !m.quiet && p.move) {
+        Object.assign(p, { move: 0, hidden: 0, charge: 0, lag: PARRY_STUCK, wantFor: 0, vx: (p.x < q.x ? -1 : 1) * px(2.4) });
+        if (!p.ground) p.vy = -px(2);
+      }
+      gainEnergy(q, 12);
+      say('parry');
+      return 'parry';
+    }
     if (doing && within(doing.absorb, q.time)) { q.stored += m.damage; say('absorb'); return 'absorb'; }
 
     const guarding = q.block && !m.grabs && (m.any || q.face === -face);
@@ -620,18 +787,26 @@
       say('block', { heavy: m.breaks | 0 });
       return 'block';
     }
-    if (broke) { q.guard = GUARD; q.guardWait = 0; }
+    if (broke) { q.guard = q.guardMax; q.guardWait = 0; }
 
     // A hit that repeats, like a spin, doesn't tire the combo out. Every other hit makes the next one weaker.
     q.combo++;
     if (!m.multi || !q.wear) q.wear++;
-    let damage = div(div(m.damage * f.power, 100) * damageScale(q.wear), 100);
+    let damage = div(div(m.damage * p.power, 100) * damageScale(q.wear), 100);
     if (charged) damage = div(damage * 3, 2);
     if (broke) damage >>= 1;
     const armored = doing && q.health > 0 && (q.move === M.BIG && BIG[q.kind].armor || within(doing.armor, q.time) && !q.stage || doing.armorHold && q.charge > 0 && !q.stage) && !(m.quiet && m.breaks);
     if (armored) damage >>= 1;
     q.health = Math.max(m.multi && m.quiet || armored ? 1 : 0, q.health - damage);
     q.calm = 0; s.quiet = 0;
+    // Just a Log: the blow that would end it hits a log instead.
+    if (q.health <= 0 && q.c_lastlog && !q.saved) {
+      addThing(s, 1 - i, 'log', q.x, q.y - 14 * ONE, { vy: -px(2) });
+      Object.assign(q, { saved: 1, health: div(q.maxHealth, 10), stun: 0, move: 0, roll: 0, combo: 0, wear: 0, launched: 0, pinned: 0, bounce: 0, splat: 0, burn: 0, frozen: 0, hidden: 0, charge: 0, mercy: 50, vx: 0, vy: 0, ground: 0, coyote: 0, x: clamp(p.x - p.face * 40 * ONE, 60 * ONE, 480 * ONE), y: Math.min(p.y, (MAP.ground - 4) * ONE) });
+      q.face = p.x >= q.x ? 1 : -1;
+      say('saved');
+      return 'counter';
+    }
     p.best = Math.max(p.best, q.combo);
     if (!m.quiet) gainEnergy(p, 3 + (damage >> 3));
     gainEnergy(q, damage >> 3);
@@ -641,7 +816,7 @@
     if (q.kind === 'defeater' && q.ball && (m.breaks || m.grabs)) dropBall(s, 1 - i, face * px(1.5), -px(4), 0);
     q.stun = broke ? 42 : Math.max(8, m.stun - Math.max(0, q.wear - 7) * 2);
     q.move = 0; q.roll = 0; q.lag = 0; q.block = 0; q.fast = 0; q.rising = 0; q.wantFor = 0; q.hidden = 0; q.charge = 0; q.airUsed = 0; q.face = -face;
-    q.cocoon = 0; q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = m.splat | 0;
+    q.cocoon = 0; q.frozen = 0; q.dash = 0; q.parry = 0; q.sticky = m.multi | 0; q.pinned = m.pin | 0; q.bounce = m.bounce | 0; q.splat = m.splat | 0;
     if (m.drag) {
       q.vx = src.vx; q.vy = src.ground || thing ? -px(1.4) : src.vy - px(0.3);
     } else if (m.hold) {
@@ -652,15 +827,16 @@
       if (!broke && m.push[1] < 0 && q.ground) { q.vy = -px(5); q.bounce = 0; } else if (!broke && (m.push[1] || !q.ground)) q.vy = -px(m.push[1] || 2.4);
     }
     if (!broke && q.vy < 0) { q.ground = 0; q.coyote = 0; q.launched = 1; }
+    if (p.c_ember && m.light && p.linked) q.burn = BURN;
     if (q.health <= 0) { q.stun = 200; q.pinned = 0; q.bounce = 1; q.vx = face * px(5); q.vy = -px(5); q.ground = 0; q.launched = 1; }
     say(broke ? 'break' : m.grabs ? 'throw' : 'hit', { damage, combo: q.combo, hard: damage > 45 || m.breaks ? 1 : 0 });
     return broke ? 'break' : 'hit';
   }
-  // Rounds: get ready, fight until someone drops, first to three.
-  function referee(s, events) {
+  // Rounds: get ready, fight until someone drops, choose cards, and again.
+  function referee(s, inputs, events) {
     const [a, b] = s.players;
     if (s.practice) {
-      for (const p of s.players) if (!p.stun && ++p.calm > 45) p.health = FIGHTERS[p.kind].health;
+      for (const p of s.players) if (!p.stun && ++p.calm > 45) { p.health = p.maxHealth; p.saved = 0; }
       // In practice, energy and silk come back when nobody has been hit for a moment.
       if (++s.quiet > 75) for (const p of s.players) { p.energy = ENERGY; p.silk = SILK; }
       return;
@@ -673,14 +849,47 @@
     } else if (s.phase === 0 || s.phase === 2) {
       if (--s.timer > 0) return;
       if (s.phase === 0) { s.phase = 1; events.push({ type: 'fight', player: 0, x: 0, y: 0, dir: 1 }); }
-      else if (s.winner >= 0 && s.wins[s.winner] >= WINS_NEEDED) s.phase = 3;
+      else if (s.winner >= 0 && s.wins[s.winner] >= s.rules.wins) s.phase = 3;
       else {
-        s.round++; s.phase = 0; s.timer = READY; s.winner = -1;
-        s.players = [makePlayer(a.kind, 200, 1), makePlayer(b.kind, 360, -1)];
-        s.players[0].energy = a.energy; s.players[1].energy = b.energy;
-        s.things = [];
+        const n = s.rules.cards;
+        if (n) deal(s, [0, 1].map((i) => (s.rules.loserOnly && s.winner === i ? 0 : n)));
+        else nextRound(s);
       }
-    }
+    } else if (s.phase === 4) choose(s, inputs, events);
+  }
+  function nextRound(s) {
+    const energy = s.players.map((p) => p.energy);
+    s.phase = 0; s.timer = READY; s.pick = null; s.things = [];
+    s.round++; s.winner = -1;
+    s.players = s.players.map((p, i) => Object.assign(makePlayer(p.kind, i ? 360 : 200, i ? -1 : 1, s.cards[i], s.rules), { energy: energy[i] }));
+  }
+  // Both players choose at the same time. Before the first round s.round is 0. left: how many cards this player may still take.
+  // asking: the card that needs one more choice, such as which spell goes into the mines.
+  function deal(s, amounts) {
+    s.phase = 4;
+    s.pick = amounts.map((left, i) => ({ left, total: left, at: 0, age: 0, prev: -1, lost: s.round && s.winner !== i ? 1 : 0, asking: '', offers: [] }));
+    s.pick.forEach((q, i) => { if (q.left) q.offers = Cards.offer(s, i, q.lost); });
+  }
+  function choose(s, inputs, events) {
+    s.pick.forEach((q, i) => {
+      if (!q.left) return;
+      const input = inputs[i] | 0, hit = input & ~q.prev, size = q.asking ? Cards.CARDS[q.asking].choices.length : q.offers.length;
+      q.prev = input; q.age++;
+      if (hit & IN.RIGHT) q.at = (q.at + 1) % size;
+      if (hit & IN.LEFT) q.at = (q.at + size - 1) % size;
+      const click = (hit >> PICK_BIT) & 31;
+      let take = q.age > 20 && hit & (IN.LIGHT | IN.HEAVY) ? 1 : 0;
+      for (let n = 0; n < size; n++) if ((click >> n) & 1) { q.at = n; take = 1; }
+      if (!size) { q.left = 0; return; }
+      if (!take) return;
+      const id = q.asking || q.offers[q.at];
+      if (!q.asking && Cards.CARDS[id].choices) { q.asking = id; q.at = 0; return; }
+      Cards.add(s.cards[i], id, q.asking ? q.at + 1 : 0);
+      events.push({ type: 'card', player: i, x: 0, y: 0, dir: 1, card: id });
+      q.asking = ''; q.left--; q.at = 0; q.age = 0;
+      if (q.left) q.offers = Cards.offer(s, i, q.lost);
+    });
+    if (s.pick.every((q) => !q.left)) nextRound(s);
   }
 
   function move(p, f, say) {
@@ -731,7 +940,7 @@
     p.ground = land;
     if (land) {
       p.y = floor; p.vy = 0; p.fast = 0; p.wall = 0;
-      p.airJumps = f.airJumps; p.airRoll = 1;
+      p.airJumps = p.jumps; p.airRoll = 1; p.airDash = p.airDashes; p.bellies = 0; p.fly = FLY; p.cling = 0;
       p.airHits = 0; p.hover = HOVER; p.airUsed = 0; p.airJumped = 0;
       if (!was) {
         say('land');
@@ -790,7 +999,7 @@
     if (live) strike(s, events);
     stepThings(s, events, live);
     stepBall(s, events);
-    referee(s, events);
+    referee(s, inputs, events);
     return events;
   }
 
@@ -798,10 +1007,10 @@
   const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     leftAt: (y) => (y < 113 ? 0 : wallAt(MAP.leftWall, y)), rightAt: (y) => wallAt(MAP.rightWall, y),
-    normalBox: (p) => hitBox(p), moveOf, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
+    normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, TRAPPED, FREEZE, BURN, CHARGE, isCharged, create, makePlayer, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

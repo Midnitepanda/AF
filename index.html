@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Law of the Wild: playtest</title>
-<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, throw, cast specials and chain combos as animal fighters on a mountain and sea map with floating platforms. A training dummy lets one person practice.">
+<meta name="claude:search" content="A two-player test for a pixel art animal fighting game, similar to a Smash Bros. stage. Two people share one keyboard to run, jump, roll, block, dash, parry, throw, cast specials and chain combos as animal fighters on a mountain and sea map with floating platforms. Between rounds they pick upgrade cards, like a roguelike. A training dummy lets one person practice.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
 <style>
@@ -15,7 +15,8 @@ main{max-width:min(1500px,calc((100vh - 260px)*2.089));min-width:min(100%,560px)
 header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:10px}
 h1{margin:0;font-size:32px;line-height:1.05;color:var(--sun)}
 .stage{position:relative;line-height:0;border:4px solid var(--deep)}
-canvas{width:100%;height:auto;aspect-ratio:564/270;display:block}
+canvas{display:block}
+#game{width:100%;height:auto;aspect-ratio:564/270}
 #menu{position:absolute;inset:0;display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#092019b0;line-height:1.1;text-align:center}
 #menu strong{font-size:clamp(24px,4.5vw,64px);color:var(--sun)}
 #menu .tools{justify-content:center}
@@ -44,6 +45,50 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 p{margin:8px 0 0;color:var(--soft)}
 b{color:var(--ink)}
 .tools{display:flex;flex-wrap:wrap;gap:8px}
+#setup{background:var(--deep);border:4px solid #2f5b52;padding:18px clamp(14px,3vw,34px) 24px}
+#setup h2{font-size:30px;color:var(--sun);margin-bottom:14px}
+#setup h3{margin:0 0 6px;font-size:20px;font-weight:400;color:var(--ink)}
+.versus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px 32px;margin-bottom:18px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px 32px;margin-bottom:22px}
+.rules .pick2{margin-top:0}
+#setup button{background:var(--bg)}
+#setup .pick button[aria-pressed=true]{background:var(--c)}
+#setup .pick2 button{min-width:52px}
+#setup .pick2 button[aria-pressed=true],#setup .go{background:#a83a1c;border-color:var(--ink)}
+#setup .go{font-size:24px;padding:8px 26px}
+.choosing .players .pick,.choosing .players .keep{display:none}
+#cards{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0 clamp(10px,2.4vw,36px);padding:clamp(56px,8.5vw,120px) clamp(8px,2vw,30px) 10px;background:#092019c4;line-height:1.2}
+.side{display:flex;flex-direction:column;gap:14px}
+.side h2{margin:0;font-size:clamp(18px,2vw,30px);justify-content:center;text-align:center}
+.side p{margin:0;text-align:center;font-size:clamp(14px,1.25vw,18px)}
+.hand{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(5px,.7vw,12px)}
+.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 12px;min-height:clamp(200px,20vw,300px);background:#143a33;border:4px solid var(--tier);color:var(--ink);text-align:center;font-size:clamp(14px,1.2vw,18px);line-height:1.2}
+.card canvas{width:clamp(52px,5.4vw,78px);aspect-ratio:1;image-rendering:pixelated}
+.card strong{font-size:1.15em;line-height:1.1}
+.card small{font-size:.9em;color:var(--tier)}
+.card span{color:var(--soft)}
+.card.on{background:#1f5a4e;outline:4px solid var(--ink);outline-offset:0;transform:translateY(-8px)}
+.card.on span{color:var(--ink)}
+.card:hover{border-color:var(--tier);background:#1f5a4e}
+.t0{--tier:#a9bfb2}.t1{--tier:#6fdc84}.t2{--tier:#6db6ff}.t3{--tier:#ffb83d}
+.done{padding:20px 0;font-size:clamp(20px,2.4vw,34px);text-align:center;color:var(--sun)}
+.try{margin-top:12px}
+.try h3{margin:0 0 6px;font-size:18px;font-weight:400;color:var(--sun)}
+.try .grid{display:flex;flex-wrap:wrap;gap:6px}
+.try button{position:relative;padding:3px;min-height:0;width:48px;height:48px;border-color:#2f5b52}
+.try button canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;opacity:.55}
+.try button[data-n]{border-color:var(--tier);background:#1f5a4e}
+.try button[data-n] canvas,.try button:hover canvas{opacity:1}
+.try button[data-n]:after{content:attr(data-n);position:absolute;right:1px;bottom:-3px;font-size:16px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.try p{min-height:2.8em}
+.list{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.list div{display:grid;grid-template-columns:52px 1fr;gap:0 12px;align-items:start}
+.list canvas{width:52px;height:52px;grid-row:span 2;image-rendering:pixelated}
+.list dt{color:var(--tier)}
+.moves h3{margin:18px 0 0;font-size:20px;font-weight:400}
+@media(max-width:860px){#cards{position:static;padding:14px 8px}.card{min-height:0}}
+@media(max-width:620px){#cards{grid-template-columns:1fr;gap:18px}.hand{grid-auto-flow:row}}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .08s}}
 </style>
 </head>
 <body>
@@ -55,21 +100,36 @@ b{color:var(--ink)}
       <button type="button" id="reset">Start over (Enter)</button>
     </div>
   </header>
+  <section id="setup" hidden>
+    <h2>Match settings</h2>
+    <div class="versus">
+      <div><h3>Player 1</h3><div class="pick" data-player="0"></div></div>
+      <div><h3>Player 2</h3><div class="pick" data-player="1"></div></div>
+    </div>
+    <div class="rules" id="rules"></div>
+    <div class="tools">
+      <button type="button" id="go" class="go">Start match</button>
+      <button type="button" id="normal">Back to normal settings</button>
+    </div>
+  </section>
   <div class="stage">
     <canvas id="game" aria-label="The arena with two fighters"></canvas>
     <div id="menu">
       <strong id="menuTitle">Law of the Wild</strong>
       <div class="tools">
+        <button type="button" id="again" hidden>Rematch</button>
         <button type="button" id="alone">Practice alone</button>
         <button type="button" id="versus">Two players</button>
       </div>
     </div>
+    <div id="cards" hidden><div class="side"></div><div class="side"></div></div>
   </div>
   <div class="players">
     <section>
       <h2>Player 1</h2>
       <div class="pick" data-player="0"></div>
       <p><b>A D</b> run, <b>W</b> jump, <b>S</b> down, <b>F</b> roll<br><b>G</b> light, <b>H</b> heavy, <b>R</b> block, <b>T</b> special</p>
+      <div class="try" data-player="0" hidden></div>
       <dl id="how0" class="how"></dl>
     </section>
     <section>
@@ -77,6 +137,7 @@ b{color:var(--ink)}
       <div class="pick" data-player="1"></div>
       <div class="pick2" id="dummy" hidden></div>
       <p id="keys2"><b>← →</b> run, <b>↑</b> jump, <b>↓</b> down, <b>/</b> roll<br><b>.</b> light, <b>,</b> heavy, <b>M</b> block, <b>L</b> special (or number pad 1, 2, 3, 5 and 0 to roll)</p>
+      <div class="try" data-player="1" hidden></div>
       <dl id="how1" class="how"></dl>
     </section>
   </div>
@@ -95,6 +156,8 @@ b{color:var(--ink)}
   <section class="moves">
     <h2>Moves</h2>
     <dl>
+      <div><dt>Dash</dt><dd>tap left or right twice. In the middle of a combo, dash right after a hit lands to stay on them. Works once per jump in the air</dd></div>
+      <div><dt>Parry</dt><dd>tap block just before a hit lands. It does nothing to you, and you can move first. Works in the air, and on arrows and magic, but not on throws</dd></div>
       <div><dt>Easy combo</dt><dd>light, light, light, heavy</dd></div>
       <div><dt>Mix your lights</dt><dd>after a light lands, any other light or a heavy can follow. Each direction works once per string</dd></div>
       <div><dt>Juggle</dt><dd>down + light, up + light, jump, up + light</dd></div>
@@ -114,8 +177,16 @@ b{color:var(--ink)}
       <div><dt>Escape a combo</dt><dd>hold a direction. It works better the longer the combo</dd></div>
     </dl>
   </section>
+  <section class="moves">
+    <h2>Cards</h2>
+    <p>After each round both players choose a card. They add up until the match ends, and whoever lost the round has a better chance at rare ones. Most cards can be taken more than once.</p>
+    <h3>For everyone</h3>
+    <dl class="list" id="list"></dl>
+    <div id="own"></div>
+  </section>
 </main>
 <script src="js/attacks.js"></script>
+<script src="js/cards.js"></script>
 <script src="js/specials.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/rigs.js"></script>
@@ -125,6 +196,7 @@ b{color:var(--ink)}
 <script src="js/poses-defeater.js"></script>
 <script src="js/poses-narendra.js"></script>
 <script src="js/acting.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/render.js"></script>
 <script src="js/main.js"></script>
 </body>

@@ -5,8 +5,8 @@
 // The fighters are drawn from moving parts: acting.js picks the pose and puppet.js turns it into pixels.
 (function (root) {
   'use strict';
-  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, WINS_NEEDED, GUARD, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, ballSize, isCharged, isSafe, areaOf, timing, within } = root.Sim;
-  const { Puppet, Acting } = root;
+  const { ONE, FIGHTERS, MOVES, moveOf, M, THINGS, MAP, BALL_R, CHARGE, SUPERS, SILK, BALL_MAX, ENERGY, AIM, COCOON, TRAPPED, ballSize, isCharged, isSafe, areaOf, timing, within } = root.Sim;
+  const { Puppet, Acting, Icons } = root;
   // base, light and dark are the body colors. magic is what their attacks glow with.
   const LOOK = {
     victor: { base: '#7a32d0', light: '#b678ff', dark: '#431a80', magic: '#a24bff', hot: '#f0c8ff', night: '#1a0636' },
@@ -35,6 +35,7 @@
     const [small, g] = layer(W, H), [litCanvas, lit] = layer(W, H), [blur, soft] = layer(W >> 2, H >> 2);
     g.imageSmoothingEnabled = lit.imageSmoothingEnabled = false;
 
+    let where = [[0, 0], [0, 0]], shades = new WeakMap(); // where the fighters are drawn, and the ghosts that repeat their attacks
     let bits, ghosts, words, sparks, rings, lines, flashes, cracks, combo, shown, said, shake, dark, night, cut, cam, white, rests, denied, wobble, actors, clones, frame = 0;
     function clear() {
       bits = []; ghosts = []; words = []; sparks = []; rings = []; lines = []; flashes = []; cracks = [];
@@ -107,6 +108,13 @@
           case 'airjump': actors[e.player].airjump(); ring(x, y, 3, 18, 12, look.hot, 0.35); burst(x, y, 6, [look.light], { speed: 1.6, life: 14 }); break;
           case 'wall': burst(x - e.dir * 12, y - 14, 12, ['#ffe0a0', '#ffffff'], { speed: 2.4, dir: e.dir, life: 14 }); break;
           case 'roll': puff(8, -e.dir); break;
+          case 'dash': puff(9, -e.dir * 1.4); line(x - e.dir * 16, y - 13, 0, 74, 9, look.light, 4); line(x - e.dir * 8, y - 5, 0, 52, 7, '#ffffff', 2); break;
+          case 'parry': say(x, y - 30, 'Parry!', '#ffffff', 52); ring(x, y, 2, 20, 9, '#ffffff', 1, 2); burst(x, y, 14, ['#ffffff', look.hot, look.light], { speed: 4, life: 14 }); jolt(3); break;
+          case 'freeze': say(x, y - 44, 'Frozen!', '#dffaff', 48); ring(x, y - 14, 34, 6, 12, '#8fe4ff', 1, 3); burst(x, y - 14, 26, ['#dffaff', '#8fe4ff', '#ffffff'], { speed: 3.6, size: 3, life: 26 }); jolt(5); break;
+          case 'burn': burst(x, y - 14, 6, ['#ffe08a', '#ff8a3a', '#e8432a'], { speed: 1.6, grav: -0.06, size: 3, life: 20 }); break;
+          case 'trapped': wobble[e.player] = 14; say(x, y - 44, 'Rolled up!', '#e2ffb8', 52); burst(x, y - 14, 34, dirt, { speed: 4.6, glow: 0, size: 4, life: 30 }); ring(x, y - 14, 46, 8, 14, by.hot, 1, 3); jolt(10); punch(0.02); break;
+          case 'tumble': white[e.player] = 2; burst(x, y - 14, 7, dirt, { speed: 2.6, glow: 0, size: 3 }); jolt(2); break;
+          case 'saved': say(who.x / ONE, who.y / ONE - 46, 'Just a log!', '#f0c8ff', 64); effect({ fx: 'smoke', player: e.player }, x, y, look, s); effect({ fx: 'smoke', player: e.player }, who.x / ONE, who.y / ONE - 16, look, s); ring(who.x / ONE, who.y / ONE - 16, 4, 60, 18, '#ffffff', 1, 3); jolt(9); punch(0.05); break;
           case 'dodge': burst(x, y - 14, 16, ['#a8f0ff'], {}); break;
           case 'block': burst(x, y, e.heavy ? 14 : 7, ['#a8f0ff', '#ffffff'], { speed: 3, dir: e.dir }); ring(x, y, 3, e.heavy ? 26 : 15, 9, '#a8f0ff'); if (e.heavy) jolt(4); break;
           case 'charged': case 'armor': ring(x, y - (e.type === 'charged' ? 14 : 0), 24, 6, 10, '#ffd27a'); burst(x, y - 10, 12, ['#ffd27a', '#ffffff'], {}); if (e.type === 'armor') say(x, y - 24, 'Armor!', '#6fe0b8'); break;
@@ -122,7 +130,7 @@
           case 'mash': wobble[e.player] = 7; burst(x, y - 12, 5, ['#ffffff', '#dfe6f4'], { speed: 2.6, size: 3, life: 20, glow: 0 }); jolt(1.5); break;
           case 'free': ring(x, y - 12, 6, 46, 14, '#ffffff', 1, 3); burst(x, y - 12, 34, ['#ffffff', '#dfe6f4', '#cfd8e8'], { speed: 4.6, size: 4, life: 34, glow: 0 }); jolt(6); break;
           case 'empty': if (who.kind === 'narendra') say(x, y - 34, 'Out of silk!', '#ffb0a8'); break;
-          case 'crumble': burst(x, y, 22, e.thing === 'dung' ? dirt : [by.light, look.light, '#ffffff'], { speed: 3.2, glow: e.thing === 'dung' ? 0 : 1, size: 3 }); break;
+          case 'crumble': burst(x, y, 22, e.thing === 'dung' ? dirt : e.thing === 'ice' ? ['#dffaff', '#8fe4ff', '#ffffff'] : [by.light, look.light, '#ffffff'], { speed: 3.2, glow: e.thing === 'dung' ? 0 : 1, size: 3 }); break;
           case 'knock': burst(x, y, 14, ['#ffe9a8', '#ffffff'], { dir: e.dir * 2 }); ring(x, y, 3, 24, 10, '#ffe9a8'); jolt(4); break;
           case 'pickup': burst(x, y, 8, dirt, { speed: 1.6, glow: 0 }); break;
           case 'ko': jolt(22); punch(0.1); flash(x, y, 200, '#ffffff', 16); break;
@@ -176,6 +184,7 @@
         case 'rock': burst(x, MAP.ground, 9, dirt, { speed: 4, angle: -Math.PI / 2, spread: 1.4, grav: 0.24, glow: 0, size: 3, life: 28 }); burst(x, y, 6, [look.hot, look.magic], { speed: 4, angle: -Math.PI / 2, spread: 1 }); jolt(4); break;
         case 'shock': ring(x, y, 6, 74, 18, look.hot, 1, 5); ring(x, y, 6, 58, 24, look.magic, 1, 4); flash(x, y, 130, look.magic, 14); burst(x, y, 34, [look.hot, look.magic, '#ffffff'], { speed: 7 }); jolt(6 + e.size / 14); punch(0.04); break;
         case 'thread': line(x, y - 80, -Math.PI / 2, 170, 14, '#ffffff', 2); burst(x, y, 10, ['#ffffff'], { speed: 2.4 }); break;
+        case 'thunder': flash(x, MAP.ground, 130, '#ffe98a', 10); ring(x, MAP.ground, 4, 44, 14, '#ffe98a', 0.3, 3); burst(x, MAP.ground - 2, 18, ['#ffffff', '#ffe98a', '#8fb4ff'], { speed: 5, angle: -Math.PI / 2, spread: 2.6, life: 18 }); jolt(7); break;
         case 'charged': ring(x, y, 36, 6, 12, look.hot, 1, 3); flash(x, y, 60, look.magic, 10); break;
         case 'rumble': jolt(6); burst(x, MAP.ground, 6, dirt, { speed: 5, angle: -Math.PI / 2, spread: 2, grav: 0.24, glow: 0, size: 3, life: 30 }); break;
       }
@@ -202,7 +211,9 @@
       // Supers turn the lights down.
       const star = s.players.find((p) => p.move && MOVES[p.move].isSuper), sky = s.things.find((o) => o.type === 'night'), ball = s.things.find((o) => o.type === 'world');
       if (star) night = LOOK[star.kind].night; else if (sky) night = LOOK.evenfall.night;
-      const want = sky ? 0.78 : star ? 0.7 : ball ? 0.45 : 0;
+      const pitch = s.phase < 3 && s.players.some((p) => p.c_dark); // Evenfall's Pitch Black
+      if (pitch && !star && !sky) night = LOOK.evenfall.night;
+      const want = sky ? 0.78 : star ? 0.7 : pitch ? 0.6 : ball ? 0.45 : 0;
       dark += (want - dark) * 0.12;
       const tz = star ? 1.1 : 1, tx = star ? (s.players[0].x + s.players[1].x) / 2 / ONE : W / 2, ty = star ? star.y / ONE - 30 : H / 2;
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
@@ -219,10 +230,13 @@
       const x = p.x / ONE, y = p.y / ONE, f = FIGHTERS[p.kind], c = LOOK[p.kind], m = p.move ? MOVES[p.move] : null, mid = y - f.h / 2;
       const speed = Math.hypot(p.vx, p.vy) / ONE;
       if (p.roll && s.frame % 3 === 0) ghost(dolls[i], x, y, c.light, 10, 0.4);
+      if (p.dash && s.frame % 2) ghost(dolls[i], x, y, c.light, 9, 0.4);
+      if (p.burn && s.frame % 3 === 0) burst(x + rnd(-f.w / 2, f.w / 2), y - rnd(0, f.h), 1, ['#ffe08a', '#ff8a3a', '#e8432a'], { speed: 0.6, grav: -0.08, size: 4, life: 18 });
+      if (p.flying && s.frame % 3 === 0) burst(x - p.face * 8, y - 16, 2, ['#bff6dc', c.light], { speed: 1.8, angle: Math.PI / 2, spread: 1.2, life: 14, glow: 0 });
       if (p.energy >= ENERGY && s.frame % 5 === 0) bits.push({ x: x + rnd(-14, 14), y: y - rnd(0, 8), vx: 0, vy: -rnd(0.6, 1.4), life: 26, color: pick([c.hot, c.magic]), grav: 0, drag: 1, glow: 1, size: 2 });
       if (p.stun && p.launched && speed > 3 && s.frame % 2 === 0) burst(x, mid, 2, ['#ffffff', '#cfe0ff'], { speed: 0.6, life: 14, glow: 0 });
       if (!m) return;
-      if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move)).start) strike(p, c); return; }
+      if (!m.special) { if (p.time === timing(p.kind, moveOf(p.kind, p.move), p.quick).start) strike(p, c); return; }
       if (p.hidden) return;
       if (speed > 6 && s.frame % 2) ghost(dolls[i], x, y, c.magic, 12, 0.42);
       switch (m.id) {
@@ -248,7 +262,7 @@
       }
     }
     // A clone acts like a fighter who only ever attacks.
-    const shadow = (o, s) => ({ ...s.players[o.maker], face: o.face, x: o.x, y: o.y + o.h * ONE, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0, cocoon: 0, stage: 0, health: 1 });
+    const shadow = (o, s) => ({ ...s.players[o.maker], face: o.face, x: o.x, y: o.y + o.h * ONE, vx: 0, vy: 0, ground: 1, move: o.act, time: o.time, roll: 0, stun: 0, lag: 0, block: 0, charge: 0, cocoon: 0, stage: 0, health: 1, dash: 0, parried: 0, cling: 0, flying: 0, frozen: 0, quick: 100 });
     function trail(o, s) {
       const x = o.x / ONE, y = o.y / ONE, c = LOOK[s.players[o.maker].kind];
       const dots = (n, colors, more) => burst(x, y, n, colors, Object.assign({ speed: 1, life: 18, grav: 0.01, dir: 0 }, more));
@@ -258,6 +272,10 @@
           if (s.frame % 5 === 0) dots(1, ['#4a2a78', c.magic], { speed: 0.8, grav: -0.04 });
           clones[o.maker].step(shadow(o, s), s); break;
         }
+        case 'echo': { if (!shades.has(o)) shades.set(o, Acting.create()); shades.get(o).step(shadow(o, s), s); if (s.frame % 4 === 0) dots(1, [c.light, '#ffffff'], { speed: 0.6, grav: -0.03 }); break; }
+        case 'ice': if (o.age === 1) shades.set(o, Acting.create()); if (shades.has(o) && o.age < 3) shades.get(o).step(shadow(o, s), s); if (s.frame % 9 === 0) burst(x + rnd(-o.w, o.w), y + rnd(-o.h, o.h), 1, ['#ffffff', '#dffaff'], { speed: 0.3, grav: 0.02, life: 20 }); break;
+        case 'grove': if (o.stuck && o.age < 40 && s.frame % 3 === 0) burst(x + rnd(-10, 10), y + o.h, 2, ['#9be86a', '#4fae4a', ...dirt], { speed: 2, angle: -Math.PI / 2, spread: 1.6, glow: 0 }); break;
+        case 'comet': if (o.age < 20 || o.age > 54) dots(6, ['#ffe08a', '#ff8a3a', '#e2ffb8', '#22e08c'], { size: 5, speed: 2, grav: -0.04, life: 24 }); break;
         case 'kunai': if (!o.stuck) dots(1, [c.light], { life: 10 }); else if (o.age % 10 === 0) dots(2, ['#ff8a3a'], {}); break;
         case 'moon': dots(3, [c.hot, c.magic, '#ffffff'], { life: 26 }); if (o.age % 8 === 0) ring(x, y, 4, 15, 14, c.magic); break;
         case 'feather': if (Math.abs(o.vx) + Math.abs(o.vy) > 5 * ONE) { dots(2, [c.hot, c.magic], { speed: 0.4, life: 14 }); } break;
@@ -279,7 +297,7 @@
     }
 
     // ---- Drawing the fighters ----
-    const healthOf = (p) => p.health / FIGHTERS[p.kind].health;
+    const healthOf = (p) => p.health / p.maxHealth;
     const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
     // The path of a sword, claw, horn, wing or leg: a thin ribbon behind it that closes up.
     function ribbons(list, c, a) {
@@ -321,6 +339,20 @@
       const img = art.boulder, k = (r * 2) / 22;
       ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(turn); ctx.scale(k, k); ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
     }
+    // Rolled Up: arms, legs and a head sticking out of the ball.
+    function stuckInBall(p, i, s, doll) {
+      const owner = s.players[1 - i], o = s.things.find((q) => q.type === 'dung' && q.maker === 1 - i), f = FIGHTERS[p.kind], r = ballSize(BALL_MAX), rolling = owner.move && MOVES[owner.move].id === 'roller' && owner.time > 7 && owner.time < 50;
+      const [ox, oy] = where[1 - i], x = o ? o.x / ONE : rolling ? ox : ox - owner.face * (FIGHTERS[owner.kind].w / 2 + r * 0.45), y = o ? o.y / ONE : oy - r, turn = x / r + Math.sin(frame * 1.7) * wobble[i] * 0.04;
+      g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(turn); g.drawImage(doll.canvas, -Puppet.OX, -Puppet.OY + Math.round(f.h / 2)); g.restore();
+      rock(g, x, y, r * 0.86, turn);
+    }
+    // A block of ice around a frozen fighter, or a fighter-shaped statue of it.
+    function ice(x, y, w, h, a) {
+      const pts = [[-w, -h * 0.2], [-w * 0.7, -h * 0.8], [-w * 0.1, -h], [w * 0.7, -h * 0.84], [w, -h * 0.3], [w * 0.94, h], [-w * 0.94, h]].map(([u, v]) => [x + u, y + v]);
+      poly(g, pts, '#5ac4f0', 0.42 * a); outline(g, pts, '#dffaff', 1);
+      poly(g, [[x - w * 0.7, y - h * 0.1], [x - w * 0.5, y - h * 0.66], [x - w * 0.2, y - h * 0.8], [x - w * 0.5, y + h * 0.4]], '#ffffff', 0.55 * a);
+      poly(lit, pts, '#8fe4ff', 0.12 * a);
+    }
     const lifts = [0, 0]; // how far above their feet each one is drawn
     function fighter(p, i, x, y, t, s) {
       const f = FIGHTERS[p.kind], c = LOOK[p.kind], m = p.move ? MOVES[p.move] : null, id = m && m.id, mid = y - f.h / 2, doll = dolls[i];
@@ -330,6 +362,9 @@
       lifts[i] = v[at.up];
       const solved = doll.draw(p.kind, v, p.face, front);
       if (p.hidden) return;
+      if (p.trapped) { lifts[i] = 0; stuckInBall(p, i, s, doll); return; }
+      // A thread holds her to the wall while she attacks from it.
+      if (p.cling && m) strand(x, mid, x + p.wall * (f.w / 2 + 4), mid - 10, '#ffffff', 1);
       ribbons(actors[i].trails, c, 1);
       if (v[at.disc] > 0.05) platform(x, y - v[at.up] + 3, v[at.disc], c);
       if (carries && !holds) {
@@ -346,10 +381,11 @@
       if (doll.glows) { lit.globalAlpha = 0.75; put(lit, doll.glow, x, y); lit.globalAlpha = 1; }
       if (holds) { const [u, w] = Puppet.tip(p.kind, solved, 'claw'); rock(g, x + u, Math.min(y - r, y + w - (id === 'crash' ? r : 0)), r, 0); }
       if (p.cocoon) cocoon(p, i, x, y);
+      if (p.frozen) ice(x, mid, f.w / 2 + 7, f.h / 2 + 5, 1);
       if (white[i]) put(g, tinted(doll, '#ffffff'), x, y);
       const shine = (color, a) => { lit.globalAlpha = a; put(lit, tinted(doll, color), x, y); lit.globalAlpha = 1; };
       if (isSafe(p)) shine(c.light, 0.12);
-      else if (p.mercy % 6 > 2) shine('#ffffff', 0.35);
+      else if (p.mercy % 6 > 2 && !p.parried) shine('#ffffff', 0.35);
       if (m && p.charge && !m.special) shine(isCharged(p) ? '#ffd27a' : c.magic, 0.15 + 0.35 * Math.min(1, p.charge / CHARGE));
       if (tough) shine('#22e08c', 0.07 + 0.04 * Math.sin(frame));
       if (m && m.isSuper && p.time < 26) shine(c.hot, 0.12 + 0.12 * Math.sin(frame * 0.8));
@@ -358,7 +394,7 @@
         // One piece of shield for each heavy it can still take
         const sx = x + p.face * (f.w / 2 + 6), color = p.lag ? '#ffffff' : p.guard === 1 ? '#ff8a5a' : '#6fd0ff';
         for (let k = 0; k < p.guard; k++) {
-          const top = y - f.h - 3 + ((f.h + 6) / GUARD) * (GUARD - 1 - k), hh = (f.h + 6) / GUARD - 2, d = p.face * 4;
+          const top = y - f.h - 3 + ((f.h + 6) / p.guardMax) * (p.guardMax - 1 - k), hh = (f.h + 6) / p.guardMax - 2, d = p.face * 4;
           poly(lit, [[sx, top], [sx + d, top + 1], [sx + d, top + hh - 1], [sx, top + hh], [sx - d * 0.6, top + hh / 2]], color, 0.85);
         }
       }
@@ -409,6 +445,46 @@
           g.globalAlpha = a; put(g, tinted(doll, '#2a1050'), x, y + o.h); g.globalAlpha = 1;
           lit.globalAlpha = 0.16 + 0.06 * Math.sin(frame * 0.2); put(lit, tinted(doll, c.magic), x, y + o.h); lit.globalAlpha = 1; break;
         }
+        case 'echo': case 'ice': {
+          const actor = shades.get(o), frost = o.type === 'ice', doll = dolls[2], feet = y + o.h;
+          if (!actor) break;
+          const { v, front } = actor.pose(shadow(o, s), 1), a = Math.min(1, o.age / 6) * Math.min(1, left / 10);
+          ribbons(actor.trails, c, 0.6); doll.draw(me.kind, v, o.face, front);
+          if (frost) { g.globalAlpha = 0.95; put(g, tinted(doll, '#4a9cd8'), x, feet); g.globalAlpha = 0.5; put(g, doll.canvas, x, feet); g.globalAlpha = 1; ice(x, y, o.w + 6, o.h + 4, left < 24 && frame % 6 < 3 ? 0.4 : 1); break; }
+          g.globalAlpha = 0.55 * a; put(g, tinted(doll, c.dark), x, feet); g.globalAlpha = 0.45 * a; put(g, doll.canvas, x, feet); g.globalAlpha = 1;
+          lit.globalAlpha = 0.22 * a; put(lit, tinted(doll, c.light), x, feet); lit.globalAlpha = 1; break;
+        }
+        case 'thunder': {
+          if (o.age < 13) { lit.globalAlpha = 0.25 + 0.4 * (frame % 2); lit.fillStyle = '#8fb4ff'; lit.fillRect(X, 26, 1, MAP.ground - 26); lit.globalAlpha = 1; break; }
+          const pts = [[x, 14]]; for (let k = 1; k < 9; k++) pts.push([x + (k % 2 ? 1 : -1) * rnd(3, 10), 14 + k * 24]); pts.push([x, MAP.ground]);
+          const a = Math.max(0, 1 - (o.age - 16) / 12); lit.lineJoin = 'miter';
+          for (const [w, color] of [[8, '#3f5cc8'], [5, '#ffe98a'], [2, '#ffffff']]) { lit.globalAlpha = a; lit.strokeStyle = color; lit.lineWidth = w; lit.beginPath(); pts.forEach(([u, v], k) => (k ? lit.lineTo(u, v) : lit.moveTo(u, v))); lit.stroke(); }
+          lit.globalAlpha = 1; break;
+        }
+        case 'grove': {
+          const up = Math.min(1, o.age / 16) * Math.min(1, left / 12), base = y + o.h, sway = Math.sin(frame * 0.07) + (o.wait > 56 ? Math.sin(frame) * 3 : 0);
+          [[-8, 30], [1, 40], [9, 33]].forEach(([u, tall], n) => {
+            const h = tall * up, X0 = Math.round(x + u);
+            for (let k = 0; k < h; k += 1) { const off = Math.round(sway * (k / 30) ** 2 * (n + 1) * 0.6), node = k % 9 === 8; g.fillStyle = '#12132a'; g.fillRect(X0 + off - 1, Math.round(base - k), 6, 1); g.fillStyle = node ? '#2c6a34' : '#4fae4a'; g.fillRect(X0 + off, Math.round(base - k), 4, 1); if (!node) { g.fillStyle = '#9be86a'; g.fillRect(X0 + off, Math.round(base - k), 1, 1); } }
+            const tx = X0 + sway * (n + 1) * 0.6, ty = base - h; if (up > 0.7) { poly(g, [[tx + 2, ty + 6], [tx + 12, ty - 1], [tx + 5, ty + 10]], '#b6f07a'); poly(g, [[tx + 2, ty + 14], [tx - 8, ty + 8], [tx, ty + 18]], '#7ed65a'); }
+          });
+          break;
+        }
+        case 'quill': poly(g, [[x, y - 8], [x + 3, y - 3], [x + 1, y + 7], [x, y + 9], [x - 3, y - 2]], '#12132a'); poly(g, [[x, y - 7], [x + 2, y - 3], [x, y + 7], [x - 2, y - 2]], '#e0a468'); poly(lit, [[x - 1, y + 1], [x + 1, y + 1], [x, y + 9]], c.hot, 0.8); break;
+        case 'spider': {
+          const d = o.vx < 0 ? -1 : 1, hop = o.vy < 0;
+          for (let k = 0; k < 6; k++) { const side = k < 3 ? -1 : 1, n = k % 3, step = hop ? 0 : Math.sin(frame * 0.7 + k * 2.1) * 1.6; g.strokeStyle = '#4a1030'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + side * (4 + n), Y - 4 + n + (hop ? 3 : 0)); g.lineTo(X + side * (5 + n * 1.6) + step, Y + 4); g.stroke(); }
+          poly(g, ngon(x, y - 1, 4.4, 8, 0.3), '#12132a'); poly(g, ngon(x, y - 1, 3.4, 8, 0.3), '#ab2744'); g.fillStyle = '#f0585c'; g.fillRect(X - 1, Y - 4, 2, 1); g.fillStyle = '#ffe09a'; g.fillRect(X + d, Y - 1, 1, 1); g.fillRect(X + d * 3, Y - 1, 1, 1); break;
+        }
+        case 'comet': {
+          if (o.age >= 20 && o.age < 200) { // where it will land
+            const hot = o.age > 44 ? frame % 4 < 2 : frame % 10 < 6, r = 30 - Math.min(14, (o.age - 20) * 0.45);
+            if (hot) { lit.strokeStyle = '#ff8a3a'; lit.lineWidth = 2; lit.beginPath(); lit.ellipse(x, MAP.ground, r, r * 0.26, 0, 0, TAU); lit.stroke(); poly(lit, [[x - 5, MAP.ground - 22], [x + 5, MAP.ground - 22], [x, MAP.ground - 12]], '#ff8a3a'); }
+          }
+          if (y < -20) break;
+          if (o.vy > 0) { poly(lit, [[x - 13, y], [x - 4, y - 74], [x, y - 40], [x + 6, y - 90], [x + 13, y]], '#ff8a3a', 0.8); poly(lit, [[x - 8, y], [x, y - 50], [x + 8, y]], '#ffe08a', 0.9); }
+          rock(g, x, y, o.w, frame * 0.3); break;
+        }
         case 'log': g.save(); g.translate(X, Y); g.rotate(o.age * 0.08); g.fillStyle = '#12132a'; g.fillRect(-7, -15, 14, 30); g.fillStyle = '#7fae4a'; g.fillRect(-6, -14, 12, 28); g.fillStyle = '#b6dc72'; g.fillRect(-6, -14, 4, 28); g.fillStyle = '#4c7a34'; for (const v of [-6, 4]) g.fillRect(-6, v, 12, 2); g.restore(); break;
         case 'kunai': {
           const a = o.stuck ? 0.9 : Math.atan2(o.vy, o.vx), hot = o.stuck && frame % (left < 40 ? 6 : 14) < (left < 40 ? 3 : 5);
@@ -434,6 +510,9 @@
         }
         case 'rune': {
           const on = o.age >= 30, r = on ? 11 : (11 * o.age) / 30, col = on ? c.light : c.dark;
+          // In Pitch Black a mine is only a glint now and then.
+          if (me.c_dark && o.age > 40) { if ((o.age + (X % 7) * 19) % 150 < 7) { lit.fillStyle = c.light; lit.fillRect(X - 2, Y, 5, 1); lit.fillRect(X, Y - 2, 1, 5); } break; }
+          if (on && me.c_store) { const spell = ['#dba066', '#d8f2ff', '#ffffff'][me.c_store - 1]; for (let k = 0; k < 3; k++) { const a = frame * 0.09 + (k * TAU) / 3; lit.fillStyle = spell; lit.fillRect(Math.round(x + Math.cos(a) * 15) - 1, Math.round(y + Math.sin(a) * 15) - 1, 3, 3); } }
           outline(lit, ngon(x, y, r, 4, frame * 0.04), col, 2); outline(lit, ngon(x, y, r, 4, -frame * 0.04), col, 1);
           if (on) { ball2(x, y, 3 + Math.sin(frame * 0.15), c.hot); lit.fillStyle = c.light; lit.fillRect(X, Y - 6, 1, 12); lit.fillRect(X - 6, Y, 12, 1); } break;
         }
@@ -448,7 +527,7 @@
           if (o.age < 17) { lit.globalAlpha = 0.35 + 0.4 * (frame % 2); lit.fillStyle = c.light; lit.fillRect(X, 30, 1, MAP.ground - 30); outline(lit, [[x - 14, MAP.ground - 1], [x, MAP.ground - 5], [x + 14, MAP.ground - 1], [x, MAP.ground + 3]], c.light, 1); lit.globalAlpha = 1; } else for (const [k, col] of [[1.5, '#1c3f90'], [1, c.magic], [0.66, c.hot], [0.35, '#ffffff']]) { lit.fillStyle = col; lit.fillRect(Math.round(x - w * k), 0, Math.round(w * k * 2), MAP.ground); }
           break;
         }
-        case 'dung': rock(g, x, y, o.w, x / o.w); if (o.hot) { lit.globalAlpha = o.size === BALL_MAX ? 0.45 : 0.2; ball2(x, y, o.w + 1, o.size === BALL_MAX ? '#ff7a2a' : '#0f6b58'); lit.globalAlpha = 1; } break;
+        case 'dung': if (s.players[1 - o.maker].trapped) break; rock(g, x, y, o.w, x / o.w); if (o.hot) { lit.globalAlpha = o.size === BALL_MAX ? 0.45 : 0.2; ball2(x, y, o.w + 1, o.size === BALL_MAX ? '#ff7a2a' : '#0f6b58'); lit.globalAlpha = 1; } break;
         case 'world': rock(g, x, y, o.w, x / o.w); outline(lit, ngon(x, y, o.w + 2, 12, x / o.w), c.magic, 2); lit.globalAlpha = 0.18; ball2(x, y, o.w, c.magic); lit.globalAlpha = 1; break;
         case 'pillar': {
           if (o.h < 1) break;
@@ -464,6 +543,9 @@
         }
         case 'hook': poly(lit, ngon(x, y, 5, 5, frame * 0.4), '#ffffff'); break;
         case 'web': {
+          // Royal Loom: threads reach for whoever is near.
+          const foe = s.players[1 - o.maker], fy = foe.y / ONE - 14;
+          if (me.c_loom && !foe.cocoon && Math.abs(foe.x / ONE - x) < 150 && Math.abs(fy - y) < 70) for (const v of [-8, 0, 8]) { lit.globalAlpha = 0.4; strand(x, y + v, foe.x / ONE, fy + v * 0.6, '#ffd8d0', 1); lit.globalAlpha = 1; }
           const { w, h } = o, a = left < 90 && o.age % 10 < 5 ? 0.35 : 1, grow = Math.min(1, o.age / 7), sway = Math.sin(frame * 0.08) * 1.5 + (o.held ? rnd(-1.5, 1.5) : 0);
           const rim = [[-w - 3, -h * 0.75], [0, -h - 3], [w + 3, -h * 0.75], [w + 1, 0], [w + 3, h * 0.75], [0, h], [-w - 3, h * 0.75], [-w - 1, 0]].map(([u, v]) => [u * grow, v * grow]);
           for (const [ctx, much] of [[g, 0.9], [lit, 0.22]]) {
@@ -488,8 +570,9 @@
       for (const ctx of [g, lit]) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); }
       for (const c of cracks) { lit.strokeStyle = c.color; lit.globalAlpha = Math.min(1, c.life / 40) * 0.9; lit.lineWidth = 1; lit.beginPath(); for (const r of c.rays) { r.forEach(([u, v], k) => (k ? lit.lineTo(c.x + u, c.y + v) : lit.moveTo(c.x + u, c.y + v))); } lit.stroke(); lit.globalAlpha = 1; }
       const at = s.players.map((p, i) => { const q = prev.players[i], jump = Math.abs(p.x - q.x) > 40 * ONE; return jump ? [p.x / ONE, p.y / ONE] : [mix(q.x, p.x), mix(q.y, p.y)]; });
+      where = at;
       s.players.forEach((p, i) => {
-        if (p.hidden) return;
+        if (p.hidden || p.trapped) return;
         // A shadow shows where you'd land on the ground.
         g.fillStyle = 'rgba(8,24,20,.4)';
         const w = Math.max(8, FIGHTERS[p.kind].w + 6 - (MAP.ground - at[i][1]) / 8);
@@ -498,7 +581,13 @@
       for (const q of ghosts) { const k = q.life / q.max; g.globalAlpha = k * q.strength; put(g, q.pic, q.x, q.y); }
       g.globalAlpha = 1;
       lit.globalAlpha = g.globalAlpha = 1;
-      const spots = s.things.map((o) => [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE]), behind = { clone: 1, night: 1, web: 1, rune: 1, nest: 1 };
+      const spots = s.things.map((o) => (o.ride ? [o, at[o.maker][0] - s.players[o.maker].face * 9, at[o.maker][1] - FIGHTERS[s.players[o.maker].kind].h - 13] : [o, (o.x - o.vx * (1 - t)) / ONE, (o.y - o.vy * (1 - t)) / ONE])), behind = { clone: 1, night: 1, web: 1, rune: 1, nest: 1, grove: 1, ice: 1 };
+      // Tripwire: the line between mines
+      s.players.forEach((p, i) => {
+        if (!p.c_wire) return;
+        const mines = spots.filter(([o]) => o.type === 'rune' && o.maker === i && o.age >= 30), c = LOOK[p.kind];
+        for (let k = 1; k < mines.length; k++) { const [o, x0, y0] = mines[k - 1], [, x1, y1] = mines[k], hot = o.zap > 30; lit.globalAlpha = hot ? 1 : p.c_dark ? 0.12 : 0.55 + 0.15 * Math.sin(frame * 0.2 + k); strand(x0, y0, x1, y1, hot ? '#ffffff' : c.magic, hot ? 4 : 2); if (!p.c_dark) strand(x0, y0, x1, y1, c.hot, 1); lit.globalAlpha = 1; }
+      });
       for (const [o, x, y] of spots) if (behind[o.type]) thing(o, x, y, s);
       // Whoever is attacking is drawn in front.
       const order = s.players[0].move && !s.players[1].move ? [1, 0] : [0, 1];
@@ -533,11 +622,11 @@
       out.globalCompositeOperation = 'source-over';
       s.players.forEach((p, i) => {
         if (p.hidden) return;
-        const up = Math.max(0, lifts[i]);
+        const up = Math.max(0, lifts[i]) + (s.things.some((o) => o.ride && o.maker === i) ? 24 : 0);
         if (p.cocoon) {
-          const px = at[i][0] * Z, py = (at[i][1] - FIGHTERS[p.kind].h - 22) * Z, w = 180;
+          const px = at[i][0] * Z, py = (at[i][1] - FIGHTERS[p.kind].h - (p.trapped ? 40 : 22)) * Z, w = 180;
           text('Mash any button!', px, py - wobble[i], 46 + wobble[i] * 2, frame % 16 < 8 ? '#ffffff' : '#ffd27a');
-          out.fillStyle = '#0c1024'; out.fillRect(px - w / 2 - 5, py + 12, w + 10, 20); out.fillStyle = '#ffffff'; out.fillRect(px - w / 2, py + 17, Math.round(w * Math.min(1, p.cocoon / COCOON)), 10);
+          out.fillStyle = '#0c1024'; out.fillRect(px - w / 2 - 5, py + 12, w + 10, 20); out.fillStyle = '#ffffff'; out.fillRect(px - w / 2, py + 17, Math.round(w * Math.min(1, p.cocoon / (p.trapped ? TRAPPED : COCOON))), 10);
           return;
         }
         text('P' + (i + 1), at[i][0] * Z, (at[i][1] - FIGHTERS[p.kind].h - 14 - up) * Z, 34, i ? '#ffd27a' : '#ffffff');
@@ -590,7 +679,7 @@
         bar(1, '#3a2230'); bar(shown[i], '#fff6d8'); bar(h, h < 0.25 ? '#ff5a4a' : c.light);
         box(x, Y + BH - 12, BW, 12, 'rgba(0,0,0,.18)');
         text(FIGHTERS[p.kind].name, edge, Y + BH + 52, 44, '#ffffff', side);
-        if (!s.practice) for (let k = 0; k < WINS_NEEDED; k++) {
+        if (!s.practice) for (let k = 0; k < s.rules.wins; k++) {
           const px = i ? x + k * 44 : x + BW - 32 - k * 44;
           box(px - 5, Y + BH + 17, 42, 42, '#0c1024'); box(px + 1, Y + BH + 23, 30, 30, k < s.wins[i] ? '#ffd27a' : '#40505c');
         }
@@ -600,6 +689,14 @@
           const px = i ? x + BW - 46 - k * 54 : x + k * 54, py = Y + BH + 74, fill = clampNum(pips[1] - k, 0, 1);
           box(px, py, 46, 26, '#0c1024'); box(px + 5, py + 5, 36, 16, '#40505c'); box(px + 5, py + 5, 36 * fill, 16, pips[2]);
         }
+        // The cards they have
+        const cards = s.cards[i], size = Math.min(52, Math.floor((BW - 190) / Math.max(1, cards.length)) - 6);
+        out.imageSmoothingEnabled = false;
+        cards.forEach(([id, n], k) => {
+          const px = i ? x + k * (size + 6) : x + BW - size - k * (size + 6), py = Y + BH + 70;
+          out.drawImage(Icons.icon(id), px, py, size, size);
+          if (n > 1) text('×' + n, px + size - 6, py + size + 6, 26, '#ffffff');
+        });
         // Energy, in three parts, along the bottom
         const full = p.energy >= ENERGY, ew = 200, ey = canvas.height - 62;
         for (let k = 0; k < 3; k++) {
@@ -613,7 +710,7 @@
         if (said[i]) { out.globalAlpha = Math.min(1, said[i].life / 14); text(said[i].name, edge, 346, 40, '#ffffff', side); out.globalAlpha = 1; }
       });
       const mid = canvas.width / 2;
-      text(s.practice ? 'Practice' : 'Round ' + s.round, mid, 76, 46, '#ffffff');
+      text(s.practice ? 'Practice' : s.phase === 4 ? 'Choose cards' : 'Round ' + s.round, mid, 76, 46, '#ffffff');
       if (s.phase === 0) text(s.timer > 30 ? 'Round ' + s.round : 'Fight!', mid, 480, 170, '#ffd27a');
       if (s.phase === 2) text(s.winner < 0 ? 'Double knockout!' : FIGHTERS[s.players[s.winner].kind].name + ' wins the round', mid, 480, 120, '#ffd27a');
     }

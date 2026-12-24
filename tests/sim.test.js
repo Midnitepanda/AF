@@ -1,4 +1,4 @@
-// Run with: node --test tests/
+// Run with: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
 const Sim = require('../js/sim.js');
@@ -225,7 +225,7 @@ test('a sweep and then a side heavy is not the big move', () => {
   assert.strictEqual(r.s.players[0].move, M.HEAVY_SIDE);
 });
 test('a match ends when someone wins three rounds', () => {
-  const s = Sim.create(['victor', 'narendra']);
+  const s = Sim.create(['victor', 'narendra'], { rules: { cards: 0 } });
   let kos = 0;
   for (let i = 0; i < 6000 && s.phase !== 3; i++) {
     if (s.phase === 1) { s.players[1].x = s.players[0].x + 30 * ONE; s.players[1].health = 1; }

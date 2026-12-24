@@ -1,0 +1,110 @@
+// The upgrade cards: what they are called, who can get them, and how they are drawn from the deck.
+//
+// tier 0 common and 1 uncommon are for everyone. tier 2 rare and 3 legendary belong to one fighter (kind).
+// most: how many times one player can take it. stats(p, n): number changes for a player holding n of it.
+// Cards without stats do something in the fight. Look for c_ and the card's id in sim.js and specials.js.
+// choices: picking the card asks one more question, and the answer is kept as p.c_id, from 1.
+// Whole numbers only, and no Math.random(): the match carries its own seed, so both sides of an online game see the same cards.
+(function (root) {
+  'use strict';
+  const part = (v, percent) => Math.trunc((v * percent) / 100);
+
+  const CARDS = {
+    // ---------------------------------------------------------------- Common
+    hide: { name: 'Thick Hide', tier: 0, most: 5, text: '12% more health', stats(p, n) { p.maxHealth = part(p.maxHealth, 100 + 12 * n); } },
+    claws: { name: 'Sharp Claws', tier: 0, most: 5, text: 'Everything you do hurts 8% more', stats(p, n) { p.power = part(p.power, 100 + 8 * n); } },
+    feet: { name: 'Swift Paws', tier: 0, most: 4, text: 'Run and dash 10% faster', stats(p, n) { p.run = part(p.run, 100 + 10 * n); p.dashSpeed = part(p.dashSpeed, 100 + 10 * n); } },
+    strikes: { name: 'Quick Strikes', tier: 0, most: 3, text: 'Light and heavy attacks are 10% faster', stats(p, n) { p.quick -= 10 * n; } },
+    reach: { name: 'Long Reach', tier: 0, most: 3, text: 'Light and heavy attacks reach further', stats(p, n) { p.reach += 5 * n; } },
+    heart: { name: 'Wild Heart', tier: 0, most: 3, text: 'Energy fills 25% faster', stats(p, n) { p.charm += 25 * n; } },
+    stone: { name: 'Stone Guard', tier: 0, most: 2, text: 'Your block holds against one more heavy', stats(p, n) { p.guardMax += n; } },
+
+    // ---------------------------------------------------------------- Uncommon
+    breath: { name: 'Deep Breath', tier: 1, most: 2, text: 'Specials come back 20% sooner', stats(p, n) { p.rests -= 20 * n; } },
+    cloud: { name: 'Cloud Step', tier: 1, most: 2, text: 'One more jump and one more dash in the air', stats(p, n) { p.jumps += n; p.airDashes += n; } },
+    ember: { name: 'Ember Paw', tier: 1, most: 1, text: 'The second light hit in a string sets them on fire' },
+    frost: { name: 'Frost Roll', tier: 1, most: 1, text: 'Rolling leaves an ice copy of you. Whoever hits it freezes' },
+    thunder: { name: 'Thunder Drop', tier: 1, most: 1, text: 'A heavy hit on someone in the air calls down lightning' },
+    echo: { name: 'Echo Charm', tier: 1, most: 1, text: 'A ghost of you repeats your heavy hits and string enders' },
+    bell: { name: 'Cursed Bell', tier: 1, most: 1, text: '30% more damage, but you can’t block or parry', stats(p) { p.power = part(p.power, 130); } },
+
+    // ---------------------------------------------------------------- Victor
+    water: { name: 'Endless Water', tier: 2, kind: 'victor', most: 1, text: 'Countering a hit makes Still water ready again right away' },
+    belly: { name: 'Belly Bounce', tier: 2, kind: 'victor', most: 1, text: 'Meteor belly bounces you off them and is ready again, up to 3 times' },
+    grove: { name: 'Bamboo Grove', tier: 2, kind: 'victor', most: 1, text: 'Bamboo cyclone plants bamboo that launches whoever walks into it' },
+    shade: { name: 'Shadow Panda', tier: 3, kind: 'victor', most: 1, text: 'Every roll leaves a shadow that repeats your last hit' },
+    lastlog: { name: 'Just a Log', tier: 3, kind: 'victor', most: 1, text: 'Once a round, the hit that would knock you out hits a log. You’re behind them with a little health left' },
+
+    // ---------------------------------------------------------------- Evenfall
+    store: { name: 'Stored Spell', tier: 2, kind: 'evenfall', most: 1, text: 'Put a spell in your mines. It comes out when they blow up', choices: [
+      { name: 'Updraft', text: 'A tornado rises out of the mine' },
+      { name: 'Razor feathers', text: 'Five feathers fly out and hunt them' },
+      { name: 'Moonbeam', text: 'A beam of moonlight falls on the mine' },
+    ] },
+    wire: { name: 'Tripwire', tier: 2, kind: 'evenfall', most: 1, text: 'A line of light joins your mines and hurts whoever crosses it' },
+    molt: { name: 'Falling Feathers', tier: 2, kind: 'evenfall', most: 1, text: 'Sharp feathers rain down while you glide' },
+    dark: { name: 'Pitch Black', tier: 3, kind: 'evenfall', most: 1, text: 'Night falls, your mines turn invisible, and you can have 5' },
+    trip: { name: 'Round Trip', tier: 3, kind: 'evenfall', most: 1, text: 'Warping to a mine plants a new one where you were, and warp comes back twice as fast' },
+
+    // ---------------------------------------------------------------- Dung Defeater
+    magnet: { name: 'Magnet Dung', tier: 2, kind: 'defeater', most: 1, text: 'A lost ball rolls back to you by itself' },
+    snow: { name: 'Snowball', tier: 2, kind: 'defeater', most: 1, text: 'Your ball grows as you run' },
+    flight: { name: 'Hidden Wings', tier: 2, kind: 'defeater', most: 1, text: 'Hold jump in the air to fly for a moment' },
+    rolled: { name: 'Rolled Up', tier: 3, kind: 'defeater', most: 1, text: 'Dung roller sticks them inside the ball. Roll them around, or throw it with them in it' },
+    comet: { name: 'Dung Meteor', tier: 3, kind: 'defeater', most: 1, text: 'A full-size ball flies up and drops on them from the sky' },
+
+    // ---------------------------------------------------------------- Narendra
+    climb: { name: 'Wall Crawler', tier: 2, kind: 'narendra', most: 1, text: 'Climb walls, hang from them and shoot from there. Hold toward the wall, then up or down' },
+    sticky: { name: 'Sticky Bolts', tier: 2, kind: 'narendra', most: 1, text: 'A bolt that hits a wall turns into a small web' },
+    brood: { name: 'Little Ones', tier: 2, kind: 'narendra', most: 1, text: 'Three baby spiders come out of every web that breaks or fades' },
+    loom: { name: 'Royal Loom', tier: 3, kind: 'narendra', most: 1, text: 'Your webs pull enemies in, sting them and last twice as long' },
+    back: { name: 'Royal Guard', tier: 3, kind: 'narendra', most: 1, text: 'The Ballista nest rides on your back, so nobody can break it' },
+  };
+  for (const [id, c] of Object.entries(CARDS)) c.id = id;
+  const LIST = Object.keys(CARDS);
+  const TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+  // Out of 100, for each tier: [whoever won the round, whoever lost it].
+  const LUCK = [
+    { name: 'Normal', odds: [[60, 28, 10, 2], [45, 30, 19, 6]] },
+    { name: 'Lucky', odds: [[35, 33, 23, 9], [25, 30, 30, 15]] },
+    { name: 'Only rare and legendary', odds: [[0, 0, 72, 28], [0, 0, 60, 40]] },
+  ];
+  // What you can set before a match. The first number of each is the normal one.
+  const RULES = { wins: 3, cards: 1, choice: 3, loserOnly: 0, start: 0, luck: 0, health: 100 };
+
+  function random(s, n) {
+    s.seed = (Math.imul(s.seed, 1103515245) + 12345) & 0x7fffffff;
+    return (s.seed >> 8) % n;
+  }
+  // held is a list of [id, how many, choice].
+  const count = (held, id) => { const h = held.find((q) => q[0] === id); return h ? h[1] : 0; };
+  // Cards to choose from, all different.
+  function offer(s, i, lost) {
+    const kind = s.players[i].kind, odds = LUCK[s.rules.luck].odds[lost ? 1 : 0], out = [];
+    const free = (tier) => LIST.filter((id) => { const c = CARDS[id]; return c.tier === tier && (!c.kind || c.kind === kind) && count(s.cards[i], id) < c.most && !out.includes(id); });
+    while (out.length < s.rules.choice) {
+      let roll = random(s, 100), tier = 0;
+      while (tier < 3 && roll >= odds[tier]) roll -= odds[tier++];
+      // If that tier is used up, take the nearest one that isn't.
+      const from = [tier, tier - 1, tier + 1, tier - 2, tier + 2, tier - 3, tier + 3].map(free).find((list) => list.length);
+      if (!from) break;
+      out.push(from[random(s, from.length)]);
+    }
+    return out;
+  }
+  function add(held, id, choice) {
+    const h = held.find((q) => q[0] === id);
+    if (h) h[1]++; else held.push([id, 1, choice | 0]);
+  }
+  // Gives a new player everything their cards do.
+  function equip(p, held) {
+    for (const [id, n, choice] of held) {
+      const c = CARDS[id];
+      p['c_' + id] = choice || n;
+      if (c.stats) c.stats(p, n);
+    }
+  }
+
+  const api = { CARDS, LIST, TIERS, LUCK, RULES, offer, add, count, equip };
+  if (typeof module !== 'undefined') module.exports = api; else root.Cards = api;
+})(typeof self !== 'undefined' ? self : this);

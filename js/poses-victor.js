@@ -24,6 +24,10 @@
     wall: { body: [-10, 4, 0], head: 6, armF: -56, foreF: -20, armB: 150, foreB: 120, sword: 150, FF: [10, -18, -70], FB: [18, -4, -40] },
     roll: { keys: [tuck], spin: 1 },
     block: { keys: [{ body: [-5, -3, 4], head: 6, armF: 6, foreF: -78, armB: 24, foreB: -58, sword: [-84, 1.5], FF: [8, 0, 0], FB: [-8, 0, 0] }], len: 60, front: blade },
+    // Goes low, sword trailing, one long stride
+    dash: { len: 11, once: 1, front: blade, keys: [{ go: -3, body: [20, -2, 12], head: -6, armF: 120, foreF: 90, armB: 170, foreB: 160, sword: [176, 1.2], FF: [-8, -10, 20], FB: [-10, 0, 20] }, { go: 5, body: [40, 4, 10], head: -28, armF: 176, foreF: 188, armB: 188, foreB: 184, sword: [180, 1.7], FF: [34, -4, -24], FB: [-38, -4, 56] }, { go: 5, body: [38, 4, 10], head: -26, armF: 172, foreF: 184, armB: 184, foreB: 182, sword: [180, 1.6], FF: [30, -2, -14], FB: [-34, -8, 60] }] },
+    // Flicks the attack away with the flat of the sword
+    parry: { len: 15, once: 1, front: blade, keys: [{ body: [-8, -4, 5], head: 4, armF: 150, foreF: 110, armB: [30, 1.1], foreB: [40, 1.1], sword: [60, 1.4], FF: [8, 0, 0], FB: [-10, 0, 0] }, { go: 4, body: [10, 0, -3], head: -8, armF: 164, foreF: 140, armB: [-46, 1.4], foreB: [-52, 1.3], sword: [-70, 1.9], FF: [18, 0, 0], FB: [-12, 0, 10] }, { go: 3, body: [2, 0, -2], head: -4, armF: 160, foreF: 134, armB: [-96, 1.2], foreB: [-112, 1.1], sword: [-150, 1.7], FF: [16, 0, 0], FB: [-10, 0, 6] }, { go: 1, body: [2, 0, 0], armB: [-60, 1.1], foreB: -80, sword: [-120, 1.5], FF: [10, 0, 0], FB: [-8, 0, 0] }] },
     land: { body: [8, 0, 13], head: [6, 0, 5], armF: 80, foreF: 30, armB: 120, foreB: 100, sword: 170, FF: [9, 0, 0], FB: [-9, 0, 0] },
     hurt: { body: [-18, -5, 2], head: -16, armF: 6, foreF: 30, armB: 60, foreB: 20, sword: 110, FF: [8, -4, -18], FB: [-4, 0, 0] },
     launched: { ...spread, body: -6, head: -12 },
