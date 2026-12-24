@@ -50,6 +50,17 @@
         },
       },
     ],
+    wiggles: [
+      { name: 'Good knight', look: { base: '#c98a20', light: '#ffd76a', dark: '#5a2c12', magic: '#ffb52e', hot: '#fff4cc', night: '#1a1230' } },
+      {
+        name: 'Black knight', look: { base: '#a01c34', light: '#ff8a80', dark: '#3a0a1a', magic: '#ff3c4a', hot: '#ffe0d8', night: '#18060e' },
+        swap: {
+          '#38425e': '#15131d', '#6d7ea2': '#2c2838', '#aebfdb': '#4c4660', '#f0f6ff': '#8a84a4', // armor
+          '#182458': '#240a14', '#2c48ac': '#5a1626', '#a8691a': '#5c6478', '#ffca48': '#b8c4d8', '#fff0b0': '#ffffff', // cape and trim
+          'head #ffca48': '#ff5a4a', 'sword #6d7ea2': '#7a8094', 'sword #f0f6ff': '#dfe4f0', 'bite #6d7ea2': '#7a8094', 'bite #f0f6ff': '#dfe4f0',
+        },
+      },
+    ],
   };
   const has = (kind, n) => Object.hasOwn(SKINS, kind) && Number.isInteger(n) && n >= 0 && n < SKINS[kind].length;
   const look = (kind, n) => SKINS[kind][has(kind, n) ? n : 0].look;
