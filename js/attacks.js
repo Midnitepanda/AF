@@ -87,6 +87,16 @@
       airup: { box: [0, 14, 6, 42] },
       airheavydown: { box: [0, 8, -42, 0] },
     },
+    // Sword and shield: honest reach in front, a mean kick behind, and paws that dig on whoever is below
+    wiggles: {
+      light3: { push: [2, 0], box: [-6, 31, 4, 0] },
+      side: { damage: 46, box: [-4, 50, 6, -4] },
+      heavyside: { box: [-6, 55, 2, 4] },
+      heavydown: { box: [0, 34, -2, 0] },
+      airback: { damage: 60, push: [5.4, 3.2] },
+      airdown: { on: 10, damage: 36 },
+      airheavydown: { damage: 90, box: [0, 9, -40, 0] },
+    },
   };
 
   const ID = Object.fromEntries(LIST.map((m, i) => (m ? [m.id, i] : ['none', 0])));

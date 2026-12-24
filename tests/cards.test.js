@@ -100,7 +100,7 @@ test('cards: the same seed gives the same cards, all different, and never anothe
       for (const id of list) { const c = Cards.CARDS[id]; assert.ok(!c.kind || c.kind === kind); if (!luck) seen[n % 2][c.tier]++; if (luck === 2) assert.ok(c.tier > 1); }
     }
   }
-  const share = seen.map((list) => list.map((n) => Math.round((n / 9000) * 100)));
+  const share = seen.map((list) => list.map((n) => Math.round((n / (KINDS.length * 2250)) * 100)));
   [[60, 28, 10, 2], [45, 30, 19, 6]].forEach((want, k) => want.forEach((v, t) => assert.ok(Math.abs(share[k][t] - v) <= 2, `${share[k]}`)));
 });
 test('skipping a card gives one hand with no commons and something rare after the next round, to whoever skipped', () => {
@@ -127,10 +127,10 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 47 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
+test('every card is complete, and 54 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 12, 16, 12]);
+  assert.deepStrictEqual(tiers, [7, 12, 20, 15]);
   for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
@@ -304,6 +304,29 @@ test('Narendra: Sticky Bolts, Little Ones, Royal Loom and Royal Guard', () => {
   assert.deepStrictEqual(hits, [1, 1, 0], 'two hits knock it off');
 });
 
+test('Mr. Wiggles: Good Boy, Rubber Shield, Wet Dog and Holes in the Yard', () => {
+  const real = (s, p) => { s.practice = 0; s.phase = 1; p.health = 600; }, fetch = press([0, SPECIAL, 3], [75, SPECIAL, 3]);
+  const good = (cards, gap) => duel(['wiggles', 'victor'], { frames: 130, gap, cards: [cards, []], one: fetch, at: real }).p.health;
+  assert.deepStrictEqual([good([], 70), good(['good'], 70), good(['good'], 300)], [600, 628, 600]);
+  const hits = (cards) => duel(['wiggles', 'victor'], { frames: 200, gap: 70, cards: [cards, []], one: press([0, SPECIAL, 3]) }).of('hit', 1).filter((e) => e.thing === 'shield').length;
+  assert.ok(hits(['rubber']) > hits([]), `${hits(['rubber'])}`);
+  const wet = (cards) => duel(['wiggles', 'victor'], { frames: 80, gap: 60, cards: [cards, []], one: press([0, LIGHT]), at: (s, p) => air(p, 60) }).of('hit', 1).filter((e) => e.thing === 'drop').length;
+  assert.strictEqual(wet([]), 0); assert.ok(wet(['wet']) > 0);
+  const hole = (cards) => duel(['wiggles', 'victor'], { frames: 140, gap: 60, cards: [cards, []], one: press([0, DOWN | SPECIAL], [14, LEFT, 60]), two: (i) => (i > 40 ? LEFT : 0) }).of('root', 1).length;
+  assert.deepStrictEqual([hole([]), hole(['hole'])], [0, 1]);
+});
+test('Mr. Wiggles: Little Brother fetches and goes away after a hit, the pack runs, and Last Howl comes once', () => {
+  const pups = (s) => s.things.filter((o) => o.type === 'pup').length;
+  const fetch = duel(['wiggles', 'victor'], { frames: 260, gap: 300, cards: [['pup'], []], one: press([0, SPECIAL, 3]), each: (i, s) => { const o = s.things.find((q) => q.type === 'shield'); if (i === 40) Object.assign(o, { type: 'dropped', w: 9, h: 5, life: 420, age: 0, act: 0, stuck: 0 }); } });
+  assert.deepStrictEqual([fetch.p.bare, pups(fetch.s), fetch.of('fx').some((e) => e.thing === 'pup' && e.fx === 'whistle')], [0, 1, true]);
+  let gone = 1;
+  const hit = duel(['wiggles', 'victor'], { frames: 520, gap: 200, cards: [['pup'], []], each: (i, s) => { if (i === 10) s.things = s.things.filter((o) => o.type !== 'pup'); if (i === 300) gone = pups(s); } });
+  assert.deepStrictEqual([gone, pups(hit.s)], [0, 1]);
+  const pack = (cards) => duel(['wiggles', 'victor'], { frames: 120, gap: 160, cards: [cards, []], one: press([0, BLOCK | SPECIAL]) }).of('hit', 1).filter((e) => e.thing === 'pack').length;
+  assert.strictEqual(pack([]), 0); assert.ok(pack(['pack']) >= 1);
+  const last = duel(['wiggles', 'victor'], { frames: 500, gap: 200, cards: [['last'], []], at: (s, p) => { s.practice = 0; s.phase = 1; p.health = 200; } });
+  assert.deepStrictEqual([last.of('fx').filter((e) => e.fx === 'transform').length, last.of('calm').length, last.p.wolf], [1, 1, 0]);
+});
 test('fights with every card stay exact, in whole numbers, inside the arena, and never get stuck', () => {
   const play = (kinds, seed) => {
     const own = (kind) => Cards.LIST.filter((id) => !Cards.CARDS[id].kind || Cards.CARDS[id].kind === kind).filter((id) => id !== 'bell').map((id) => [id, Cards.CARDS[id].most, Cards.CARDS[id].choices ? 1 + seed % 3 : 0]);

@@ -1,0 +1,149 @@
+// The yard: a place to try one new fighter before he goes in the game. It runs the real rules and the real drawing.
+(function () {
+  'use strict';
+  const { IN, FIGHTERS, ONE } = Sim, { LEFT: L, RIGHT: R, DOWN: D, JUMP: J, ROLL, LIGHT, HEAVY, BLOCK, SPECIAL: S } = IN;
+  const KEYS = { KeyA: L, ArrowLeft: L, KeyD: R, ArrowRight: R, KeyW: J, ArrowUp: J, Space: J, KeyS: D, ArrowDown: D, KeyG: LIGHT, KeyH: HEAVY, KeyT: S, KeyR: BLOCK, KeyF: ROLL };
+  // Every move, and the buttons that show it: [from step, to step, buttons]. gap: how far away the other fighter stands. them: what the other one presses.
+  const tap = (at, bits, long = 4) => [at, at + long, bits], throwIt = [tap(0, S)];
+  const SHOW = [
+    ['Specials', [
+      ['T', 'Fetch', 'Throws the shield. It hangs there, turning. Tap again and it flies back, bringing them along.', { gap: 74, keys: [...throwIt, tap(75, S, 3)], len: 150 }],
+      ['T, then hold T', 'Go get it', 'He leaps to the shield himself, sword in his teeth, through whoever is in between.', { gap: 74, keys: [...throwIt, tap(75, S, 20)], len: 150 }],
+      ['D + T', 'Zoomies', 'Sprints on all fours. Press the other way to skid around, up to twice.', { gap: 70, keys: [[0, 24, R], tap(1, S), [34, 60, L], [68, 90, R]], len: 140 }],
+      ['D + T, then W', 'Flying bite', 'Jump out of the zoomies: he clamps on and slams them down. Also works in the air.', { gap: 110, keys: [[0, 20, R], tap(1, S), tap(18, J)], len: 100 }],
+      ['W + T', 'Rising fang', 'Spins upward behind his sword.', { gap: 26, keys: [tap(0, J | S)], len: 90 }],
+      ['T, then W + T', 'Shield kick', 'Rising fang near the shield: he kicks off it, goes higher, and spikes it down at them.', { gap: 130, keys: [...throwIt, [28, 80, R], tap(84, J | S)], len: 170 }],
+      ['S + T', 'Dig', 'Goes under. Steer with left and right, press T to burst out.', { gap: 90, keys: [tap(0, D | S), [14, 32, R], tap(33, S)], len: 110 }],
+      ['S + T in the air', 'Nosedive', 'Dives nose first, straight through the floor.', { gap: 60, keys: [[0, 14, J], tap(24, D | S), [48, 64, R], tap(66, S)], len: 130 }],
+      ['R + T', 'Howl', 'Pushes them away and breaks shots and traps.', { gap: 34, keys: [tap(0, BLOCK | S)], len: 90 }],
+      ['T, then R + T', 'Howl and bell', 'The shield rings along, wherever it is.', { gap: 130, keys: [...throwIt, tap(60, BLOCK | S)], len: 140 }],
+      ['H + T', 'Full moon', 'His super. The wolf is faster, stronger, and T is a pounce.', { gap: 70, keys: [tap(0, HEAVY | S), tap(92, S), tap(136, LIGHT), tap(148, LIGHT), tap(160, LIGHT), tap(176, HEAVY | R), tap(224, BLOCK | S)], len: 300 }],
+    ]],
+    ['Attacks on the ground', [
+      ['G G G', 'Lights', 'Cut down, cut up, then the shield in the teeth.', { gap: 34, keys: [tap(0, LIGHT), tap(11, LIGHT), tap(23, LIGHT)], len: 75 }],
+      ['D + G', 'Lunge', 'Everything behind the point.', { gap: 50, keys: [tap(0, R | LIGHT)], len: 60 }],
+      ['W + G', 'Rainbow cut', 'Starts a juggle.', { gap: 18, keys: [tap(0, J | LIGHT)], len: 70 }],
+      ['S + G', 'Spin and sweep', 'Turns his back and takes their legs.', { gap: 32, keys: [tap(0, D | LIGHT)], len: 70 }],
+      ['H', 'Skyward cut', 'Hold it to charge.', { gap: 32, keys: [tap(0, HEAVY)], len: 80 }],
+      ['D + H', 'Full turn', 'All the way around, blade last.', { gap: 50, keys: [tap(0, R | HEAVY)], len: 90 }],
+      ['W + H', 'Shield up', 'A battering ram straight overhead.', { gap: 18, keys: [tap(0, J | HEAVY)], len: 90 }],
+      ['S + H', 'Plant the sword', 'Hits on both sides.', { gap: 30, keys: [tap(0, D | HEAVY)], len: 90 }],
+      ['S, D + H', 'Shield charge', 'His big move: head down, all of him behind it.', { gap: 60, keys: [[0, 3, D], [3, 10, R], tap(6, R | HEAVY)], len: 90 }],
+      ['R + G', 'Chew toy', 'Grabs them with his teeth, shakes them and lets go.', { gap: 26, keys: [tap(0, BLOCK | LIGHT)], len: 90 }],
+    ]],
+    ['Attacks in the air', [
+      ['G', 'Shake dry', 'You know the one.', { gap: 22, keys: [[0, 5, J], tap(8, LIGHT)], len: 70 }],
+      ['D + G', 'Flying cut', '', { gap: 46, keys: [[0, 6, J], [6, 20, R], tap(10, R | LIGHT)], len: 70 }],
+      ['Back + G', 'Back legs', 'Kicks out behind him.', { gap: -40, keys: [[0, 5, J], tap(10, L | LIGHT)], len: 80 }],
+      ['W + G', 'Snap', 'Sword in his teeth, straight up.', { gap: 14, them: [[0, 12, J]], keys: [[4, 9, J], tap(12, J | LIGHT)], len: 70 }],
+      ['S + G', 'Dig on their head', '', { gap: 60, keys: [[0, 12, J | R], [12, 24, R], tap(26, D | LIGHT, 8)], len: 90 }],
+      ['H', 'Cartwheel', 'Sword and shield, all the way around.', { gap: 26, keys: [[0, 5, J], tap(8, HEAVY)], len: 80 }],
+      ['D + H', 'Big chop', 'Sticks them to a wall.', { gap: 46, keys: [[0, 6, J], [6, 20, R], tap(8, R | HEAVY)], len: 90 }],
+      ['W + H', 'Corkscrew', '', { gap: 16, keys: [[0, 6, J], tap(10, J | HEAVY)], len: 80 }],
+      ['S + H', 'Pogo', 'Rides the sword down and plants them in the floor.', { gap: 44, keys: [[0, 12, J | R], [12, 20, R], tap(19, D | HEAVY)], len: 100 }],
+    ]],
+    ['Combos', [
+      ['', 'Fetch, bring them back, launch', '', { gap: 60, keys: [...throwIt, tap(75, S, 3), tap(96, J | LIGHT), tap(106, J), tap(112, LIGHT), tap(126, J | HEAVY)], len: 190 }],
+      ['', 'Cut, sweep, zoomies', '', { gap: 34, keys: [tap(0, LIGHT), tap(11, D | LIGHT), tap(20, R | S), [21, 40, R]], len: 110 }],
+      ['', 'Block, parry, move', 'Just his stances.', { gap: 110, keys: [[0, 40, BLOCK], [50, 90, R], tap(92, ROLL), [120, 150, L], tap(152, L, 3), tap(158, L, 3)], len: 190 }],
+    ]],
+  ];
+  const DUMMY = [
+    ['stand', 'Stand still', () => 0],
+    ['block', 'Block', (s, to) => BLOCK | to],
+    ['jump', 'Jump', (s) => (s.frame % 70 < 14 ? J : 0)],
+    ['attack', 'Attack', (s, to, gap) => { if (gap > 46) return to; const n = Math.floor(s.frame / 60) % 8; return s.frame % 60 ? 0 : (n % 4 === 3 ? HEAVY : LIGHT) | [0, to, D | to, 0, J | to, 0, to, to][n]; }],
+    ['special', 'Use specials', (s, to) => { const n = Math.floor(s.frame / 95), at = s.frame % 95; if (at === 0) return n % 8 === 7 ? S | HEAVY | to : S | [to, D | to, J | to, BLOCK, 0][n % 5]; return at === 1 || at > 40 ? 0 : n % 5 === 4 && at < 30 ? S : 0; }],
+  ];
+
+  const $ = (id) => document.getElementById(id), make = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+  const held = new Set(), tapped = new Set();
+  let state, prev, view, pace = 1, foe = 'victor', dummy = 0, skin = 0, show = null, at = 0, free = false;
+
+  function reset(gap) {
+    state = Sim.create(['wiggles', foe], { practice: true, seed: 1 });
+    const [a, b] = state.players;
+    a.energy = b.energy = Sim.ENERGY;
+    if (gap !== undefined) { a.x = 235 * ONE; b.x = (235 + gap) * ONE; b.face = gap < 0 ? 1 : -1; }
+    prev = structuredClone(state);
+    if (view) { view.clear(); view.wear([skin, 0], ['', '']); }
+  }
+  function watch(demo, button) {
+    show = demo; at = -14; held.clear(); reset(demo.gap);
+    document.querySelectorAll('#moves button').forEach((b) => b.setAttribute('aria-pressed', b === button));
+    $('told').hidden = false; $('told').textContent = [button.dataset.name, button.dataset.keys].filter(Boolean).join(': ');
+  }
+  function stop() { show = null; $('told').hidden = true; document.querySelectorAll('#moves button').forEach((b) => b.setAttribute('aria-pressed', false)); }
+  function inputs() {
+    let mine = 0, theirs = 0;
+    if (show) {
+      for (const [from, to, bits] of show.keys) if (at >= from && at < to) mine |= bits;
+      for (const [from, to, bits] of show.them || []) if (at >= from && at < to) theirs |= bits;
+      if (++at > show.len) stop();
+    } else {
+      for (const k of [...held, ...tapped]) mine |= KEYS[k] || 0;
+      const [a, b] = state.players, away = (a.x - b.x) / ONE;
+      theirs = DUMMY[dummy][2](state, away < 0 ? L : R, Math.abs(away));
+    }
+    tapped.clear();
+    return [mine, theirs];
+  }
+  function choices(box, list, first, pick) {
+    list.forEach(([id, label]) => {
+      const b = make('button', label); b.type = 'button'; b.setAttribute('aria-pressed', id === first);
+      b.addEventListener('click', () => { [...box.children].forEach((o) => o.setAttribute('aria-pressed', o === b)); b.blur(); pick(id); });
+      box.append(b);
+    });
+  }
+
+  for (const [title, list] of SHOW) {
+    $('moves').append(make('h2', title));
+    for (const [keys, name, text, demo] of list) {
+      const b = make('button'); b.type = 'button'; b.dataset.name = name; b.dataset.keys = keys; b.setAttribute('aria-pressed', false);
+      b.append(make('i', keys), make('b', name), make('span', text));
+      b.addEventListener('click', () => { b.blur(); watch(demo, b); });
+      $('moves').append(b);
+    }
+  }
+  $('keys').append(...[['A D', 'run (twice: dash)'], ['W', 'jump'], ['S', 'down'], ['G', 'light'], ['H', 'heavy'], ['T', 'special'], ['R', 'block'], ['F', 'roll']].map(([k, what]) => { const s = make('span'); s.append(make('kbd', k), ' ' + what); return s; }));
+  choices($('pace'), [[1, 'Normal'], [0.5, 'Half'], [0.2, 'Very slow']], 1, (v) => { pace = v; });
+  choices($('foe'), Object.entries(FIGHTERS).map(([id, f]) => [id, f.name]), foe, (id) => { foe = id; stop(); reset(); });
+  choices($('dummy'), DUMMY.map((d, n) => [n, d[1]]), 0, (n) => { dummy = n; });
+  choices($('skin'), Skins.SKINS.wiggles.map((s, n) => [n, s.name]), 0, (n) => { skin = n; if (view) view.wear([skin, 0], ['', '']); });
+  const toggle = (id, does) => $(id).addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.blur(); does(on); });
+  toggle('boxes', (on) => { if (view) view.show.boxes = on ? 1 : 0; });
+  toggle('rest', (on) => { free = on; });
+  $('reset').addEventListener('click', (e) => { e.currentTarget.blur(); stop(); reset(); });
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code] || e.code === 'Space' && e.target.closest('button')) return;
+    e.preventDefault();
+    if (!e.repeat) { if (show) stop(); tapped.add(e.code); }
+    held.add(e.code);
+  });
+  addEventListener('keyup', (e) => held.delete(e.code));
+  addEventListener('blur', () => held.clear());
+
+  function step() {
+    prev = structuredClone(state);
+    const events = Sim.step(state, inputs()), [a] = state.players;
+    if (free) { for (let k = 0; k < 5; k++) a['cool' + k] = 0; a.energy = Sim.ENERGY; }
+    view.react(events, state); view.tick(state);
+    return events;
+  }
+  reset();
+  Render.loadAll().then((art) => {
+    view = Render.create($('game'), art); view.wear([skin, 0], ['', '']);
+    const fit = () => view.size($('stage').clientWidth, $('stage').clientHeight);
+    fit(); addEventListener('resize', fit);
+    let last = performance.now(), owed = 0;
+    const still = /still/.test(location.hash);
+    function frame(now) {
+      const each = 1000 / 60 / pace; owed = Math.min(owed + now - last, 100 / pace); last = now;
+      while (owed >= each) { owed -= each; step(); }
+      view.draw(prev, state, owed / each);
+      if (!still) requestAnimationFrame(frame);
+    }
+    if (!still) requestAnimationFrame(frame);
+    window.yard = { step, watch, SHOW, get state() { return state; }, draw: () => view.draw(prev, state, 1) }; // for tests
+  }).catch((e) => { console.error(e); $('told').hidden = false; $('told').textContent = 'The pictures did not load. Refresh to try again.'; });
+})();

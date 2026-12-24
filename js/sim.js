@@ -15,6 +15,7 @@
   const px = (n) => Math.round(n * ONE); // only for the constants below
   const IN = { LEFT: 1, RIGHT: 2, DOWN: 4, JUMP: 8, ROLL: 16, LIGHT: 32, HEAVY: 64, BLOCK: 128, SPECIAL: 256 };
   const PICK_BIT = 9; // clicking card n sets bit PICK_BIT + n, so a click travels like any other button
+  const PAUSE = 1 << 14, BACK = 60; // the pause button, and how long everyone gets to be ready again afterwards
 
   const FIGHTERS = {
     victor: {
@@ -45,6 +46,13 @@
       rollSpeed: px(5.2), rollFrames: 18, rollSafe: 9, rollRest: 10, glide: 0,
       dash: px(7.2), dashFrames: 8,
     },
+    wiggles: {
+      name: 'Mr. Wiggles', speed: 92, power: 120, reach: 4, health: 1220,
+      w: 22, h: 31, run: px(2.75), groundAccel: px(0.44), airAccel: px(0.26),
+      gravity: px(0.31), jump: px(6.8), airJump: px(6), airJumps: 1, maxFall: px(6.2),
+      rollSpeed: px(4.6), rollFrames: 22, rollSafe: 13, rollRest: 10, glide: 0,
+      dash: px(6.8), dashFrames: 9,
+    },
   };
 
   // The basic attacks are in attacks.js, and the specials are added after them at the bottom of this file.
@@ -66,6 +74,7 @@
     evenfall: { name: 'Night swoop', rise: px(3), fast: 1 },
     defeater: { name: 'Horn charge', armor: 1 },
     narendra: { name: 'Leg lance', reach: 14 },
+    wiggles: { name: 'Shield charge', fast: 1 },
   };
   // A guard holds until it has blocked this many heavy or big moves. A fully charged heavy breaks it in one.
   const GUARD = 3, GUARD_WAIT = 120, GUARD_REFILL = 60;
@@ -155,6 +164,7 @@
       stage: 0, again: 0, marked: 0, bits: 0, stored: 0, aim: 3, tx: 0, ty: 0, hang: 0, hidden: 0, airUsed: 0, airJumped: 0, upFor: 0, dropY: 0,
       wear: 0, sticky: 0, pinned: 0, bounce: 0, splat: 0, cocoon: 0, // what being hit does
       burn: 0, venom: 0, chill: 0, trapped: 0, tied: 0, rooted: 0, toRoot: 0, wasRooted: 0, // more of that
+      bare: 0, caught: 0, wolf: 0, tameQuick: 0, tamePower: 0, tameReach: 0, tameRests: 0, fed: 0, pup: 0, pupRest: 0, howled: 0, // Mr. Wiggles: his shield is out, he just caught it, steps left as a wolf, and his numbers from before that. fed: the shield hit someone. pup, pupRest: Little Brother is here, or away. howled: Last Howl is used up
       thunderWait: 0, echoWait: 0, frostWait: 0, stompWait: 0, swooped: 0, lastMove: 0, saved: 0, bellies: 0, ran: 0, fly: FLY, flying: 0, molt: 0, cling: 0, // what the cards keep track of
     };
     Cards.equip(p, held || []);
@@ -187,6 +197,7 @@
       phase: o.practice ? 1 : 0, // 0 get ready, 1 fight, 2 knocked out, 3 match over, 4 choosing cards
       timer: READY, round: 1, wins: [0, 0], winner: -1, pick: null, lucky: [0, 0], // lucky: skipped a card, so the next ones are better
       players: [], things: [], quiet: 0,
+      paused: 0, back: 0, pausing: [0, 0], // paused: 1 or 2 is the player who stopped the fight. pausing: who holds the button
       ball: { on: o.ball ? 1 : 0, x: 280 * ONE, y: 60 * ONE, vx: px(2.3), vy: px(1.7) },
     };
     if (o.dev) s.dev = o.dev;
@@ -212,6 +223,7 @@
     for (const t of ['buffer', 'rest', 'wallLock', 'drop', 'hitWait', 'dodgeWait', 'mercy', 'lag', 'downFor', 'motion', 'wantFor', 'upFor', 'leftFor', 'cool0', 'cool1', 'cool2', 'cool3', 'cool4', 'tapFor', 'dashWant', 'dashRest', 'parry', 'parryRest', 'parried', 'chill', 'thunderWait', 'echoWait', 'frostWait', 'stompWait']) if (p[t]) p[t]--;
     if (p.ground) p.coyote = COYOTE; else if (p.coyote) p.coyote--;
     p.hang = 0; p.flying = 0;
+    if (p.kind === 'wiggles') tend(s, i, say, (type, x, y, more) => addThing(s, i, type, x, y, more));
     if (hit & IN.JUMP) { p.buffer = BUFFER; p.upFor = 12; }
     if (hit & (IN.LEFT | IN.RIGHT)) {
       const way = hit & IN.RIGHT ? 1 : -1;
@@ -368,8 +380,8 @@
     }
   }
   const part = (v, percent) => div(v * percent, 100);
-  // A chilled fighter is slower.
-  const slowed = (p, v) => (p.chill ? part(v, SLOW) : v);
+  // A chilled fighter is slower. Mr. Wiggles is faster without his shield, and faster still as a wolf.
+  const slowed = (p, v) => part(p.wolf ? part(v, 126) : p.bare ? part(v, 118) : v, p.chill ? SLOW : 100);
 
   function startDash(s, i, f, say) {
     const p = s.players[i];
@@ -825,7 +837,7 @@
     if (doing && within(doing.absorb, q.time)) { q.stored += m.damage; say('absorb'); return 'absorb'; }
 
     const guarding = q.block && !m.grabs && (m.any || q.face === -face);
-    if (guarding && m.breaks) { q.guard = charged || m.quiet ? 0 : q.guard - 1; q.guardWait = GUARD_WAIT; }
+    if (guarding && m.breaks) { q.guard = charged || m.quiet ? 0 : q.guard - (q.bare || q.wolf ? 2 : 1); q.guardWait = GUARD_WAIT; }
     const broke = guarding && q.guard <= 0;
     if (guarding && !broke) {
       q.lag = m.breaks ? 13 : 9;
@@ -1071,8 +1083,18 @@
     });
   }
 
+  // Either player can stop the fight. Only whoever stopped it can go on. It travels like any other button, so it works online too.
+  function stopped(s, inputs) {
+    const tap = s.pausing.map((was, i) => { const on = inputs[i] & PAUSE ? 1 : 0; s.pausing[i] = on; return on && !was; });
+    if (s.paused) { if (tap[s.paused - 1]) { s.paused = 0; s.back = s.practice ? 0 : BACK; } return true; }
+    if (s.phase !== 3 && (tap[0] || tap[1])) { s.paused = tap[0] ? 1 : 2; s.back = 0; return true; }
+    if (s.back) { s.back--; return true; }
+    return false;
+  }
+
   function step(s, inputs) {
     const events = [];
+    if (stopped(s, inputs)) return events;
     s.frame++;
     const live = s.phase === 1;
     s.players.forEach((p, i) => stepPlayer(s, i, live ? inputs[i] | 0 : 0, events));
@@ -1090,13 +1112,13 @@
   }
 
   const floorBetween = (x, from, to) => to >= from && platformAt(x, 0, from, to);
-  const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM } = Specials.build({
+  const { SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ballSize, AIM, tend } = Specials.build({
     ONE, px, div, clamp, toward, IN, FIGHTERS, MAP, floorBetween,
     leftAt: (y) => (y < 113 ? 0 : wallAt(MAP.leftWall, y)), rightAt: (y) => wallAt(MAP.rightWall, y),
     wireOn, normalBox: (p) => hitBox(p), moveOf, startOf: (kind, id) => timing(kind, moveOf(kind, id)).start, isNormal: (id) => id > 0 && id !== M.THROW && !MOVES[id].special,
   });
   for (const name of Object.keys(SPECIALS)) { M[name] = MOVES.length; MOVES.push(Object.assign(SPECIALS[name], { id: name, special: 1 })); }
 
-  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
+  const api = { ONE, IN, COCOON, FIGHTERS, MOVES, moveOf, M, BIG, SPECIALS, SLOTS, SUPERS, THINGS, SILK, BALL_MAX, ENERGY, WILD, AIM, ballSize, MAP, BALL_R, GUARD, PICK_BIT, PAUSE, BACK, TRAPPED, CHILL, ROOT, WIRE, wireOn, BURN, CHARGE, isCharged, create, makePlayer, retune, step, isSafe, hitBox, areaOf, areas, timing, within };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -6,15 +6,16 @@
 //   a limb (arms, wings, sword): the direction it points, 0 forward, 90 down, -90 up. Or [direction, stretch].
 //   any other bone (body, head): degrees, positive leans forward. Or [degrees, forward, down, stretch].
 //   FF and FB, the front and back foot: [forward, down, degrees] from where they stand. L0 to L5: Narendra's feet.
-//   single values: wings, bladeF, bladeB, fanF, fanB, loaded, pull, plant, aim, disc.
+//   single values: wings, bladeF, bladeB, fanF, fanB, loaded, pull, plant, aim, disc, held, grip, mouth, knight, wolf.
 (function (root) {
   'use strict';
   const Rigs = typeof module !== 'undefined' ? require('./rigs.js') : root.Rigs, Skins = typeof module !== 'undefined' ? require('./skins.js') : root.Skins;
 
   const W = 260, H = 190, OX = 130, OY = 126; // the little picture, and where the feet are in it
   // plant: 1 when Narendra's feet hold on to the ground as he walks. aim: 1 when he turns to point the ballista.
-  // disc: the rune platform under Evenfall.
-  const PARAMS = { wings: 0, bladeF: 0, bladeB: 0, loaded: 1, pull: 1, plant: 0, aim: 0, disc: 0 };
+  // disc: the rune platform under Evenfall. held, grip and mouth: whether Mr. Wiggles has his shield, and the sword in his paw or his teeth.
+  // knight and wolf: Mr. Wiggles as himself, and under the full moon.
+  const PARAMS = { wings: 0, bladeF: 0, bladeB: 0, loaded: 1, pull: 1, plant: 0, aim: 0, disc: 0, held: 1, grip: 1, mouth: 0, knight: 1, wolf: 0 };
   const OUTLINE = [12, 16, 36], RIM = [255, 224, 160];
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const pack = ([r, g, b]) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
