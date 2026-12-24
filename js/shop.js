@@ -5,7 +5,7 @@
   'use strict';
   const { FIGHTERS, M, MOVES, moveOf, timing, makePlayer } = root.Sim, { Puppet, Acting, Skins, Profile } = root;
   const $ = (id) => document.getElementById(id), KINDS = Object.keys(FIGHTERS), INK = '#0e0f0a';
-  const RARE = (s) => (s.boss ? ['Boss skin', '#e08aff'] : !s.price ? ['Basic', '#cfc7ae'] : s.fx ? ['Rare, with effects', '#ffce4a'] : s.price > 200 ? ['Uncommon', '#7cc0ff'] : ['Common', '#9be86a']);
+  const RARE = (s) => (s.boss ? ['Special', '#e08aff'] : !s.price ? ['Basic', '#cfc7ae'] : s.fx ? ['Rare, with effects', '#ffce4a'] : s.price > 200 ? ['Uncommon', '#7cc0ff'] : ['Common', '#9be86a']);
 
   // game: menu, make(tag, text, class), cursor, play(sound, loud, pitch)
   function create(game) {
@@ -25,7 +25,7 @@
     function state(n) {
       const s = Skins.SKINS[kind][n], name = FIGHTERS[kind].name;
       if (Profile.owns(kind, n)) return menu.worn[kind] === n ? ['Wearing', `${name} wears this now.`] : ['Wear', 'You own this one. Press to wear it.'];
-      if (s.boss) return ['Locked', `${s.boss} to get this skin.`];
+      if (s.boss) return ['Locked', 'This skin is locked.'];
       if (at === 'locker') return [`${s.price}`, `Costs ${s.price} coins. Press to see it in the shop.`];
       if (sure === n) return ['Buy it?', `Press again to buy ${s.name} for ${s.price} coins.`];
       return [`${s.price}`, Profile.coins < s.price ? `You need ${s.price - Profile.coins} more coins. Win fights against bots or online.` : `Press to buy ${s.name}.`];
@@ -59,7 +59,7 @@
         c.does.textContent = state(c.n)[0]; c.does.className = !mine && s.price && sure !== c.n ? 'coin' : '';
         c.button.classList.toggle('worn', mine && menu.worn[kind] === c.n); c.button.classList.toggle('dim', at === 'locker' && !mine);
       }
-      $('shutFighter').hidden = Profile.has(kind); $('shutFighter').textContent = Profile.has(kind) ? '' : `${FIGHTERS[kind].name} is locked. ${Profile.LOCKED[kind]} to unlock them.`;
+      $('shutFighter').hidden = Profile.has(kind); $('shutFighter').textContent = Profile.has(kind) ? '' : `${FIGHTERS[kind].name} is locked.`;
     }
     function open(name) { at = name; kind = KINDS.includes(menu.load('law-shown')) ? menu.load('law-shown') : KINDS[0]; sure = -1; last = performance.now(); draw(); }
 

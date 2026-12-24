@@ -2,7 +2,7 @@
 // One thing at a time fills the screen. Keys and controllers come in through press(), the mouse through the buttons.
 (function (root) {
   'use strict';
-  const { FIGHTERS, makePlayer } = root.Sim, { Campaign, Worldmap, Puppet, Acting, Cards, Skins, Maps } = root, { LEVELS, CHAPTERS, SCENES } = Campaign, { W, H } = Worldmap;
+  const { FIGHTERS, makePlayer } = root.Sim, { Campaign, Worldmap, Puppet, Acting, Cards, Skins, Maps } = root, { LEVELS, CHAPTERS, SCENES } = Campaign;
   const $ = (id) => document.getElementById(id), KEY = 'law-campaign';
   const NAMES = { fox: 'The fox', crow: 'Omen', hollow: 'King Hollow', letter: 'A letter', '': '' }; // until, or unless, a fighter brings its own name
 
@@ -10,7 +10,20 @@
   function create(game) {
     const { menu, make } = game, save = Campaign.restore(menu.load(KEY));
     const canvas = $('journeyView'), g = canvas.getContext('2d'), dolls = [Puppet.create(1.5), Puppet.create(1.5)], small = Puppet.create(0.5), places = {};
-    canvas.width = W; canvas.height = H;
+    let W = 314, H = 130; // the picture in big pixels: at least this much, and more when the window has room
+    // Fills everything between the two bars. One big pixel is always a whole number of the screen's own.
+    function size() {
+      const box = $('campaign'), w = box.clientWidth, h = box.clientHeight, [lw, lh] = Worldmap.LEAST, dpr = root.devicePixelRatio || 1;
+      if (!w || !h) return;
+      const q = Math.max(1, Math.floor(Math.min(w / lw, h / lh) * dpr)) / dpr;
+      W = Math.max(lw, Math.ceil(w / q)); H = Math.max(lh, Math.ceil(h / q));
+      canvas.width = W; canvas.height = H; canvas.style.width = `${W * q}px`; canvas.style.height = `${H * q}px`; box.style.setProperty('--q', `${q}px`);
+      Worldmap.size(W, H);
+      nodes.forEach((b, n) => { const [x, y] = Worldmap.spot(n); b.style.left = `${x * q}px`; b.style.top = `${y * q}px`; });
+      if (view !== 'map' || walker) paint();
+    }
+    let resized = 0;
+    new ResizeObserver(() => { clearTimeout(resized); resized = setTimeout(size, 80); }).observe($('campaign'));
     let view = 'map', at = 0, low = false, scene = null, line = 0, then = null, picked = 0, asking = '', clock = 0, last = 0, owed = 0, actors = [null, null], walker = null;
     const keep = () => menu.save(KEY, JSON.stringify(save)), now = () => Math.min(save.won, LEVELS.length - 1);
     const nameOf = (id) => { const b = root.Boss && root.Boss.LIST.find((q) => q.id === id); return id === 'you' ? FIGHTERS[save.kind].name : FIGHTERS[id] ? FIGHTERS[id].name : (b && b.name) || NAMES[id] || id; };
@@ -21,8 +34,8 @@
 
     // ---- The world map ----
     const nodes = LEVELS.map((l, n) => {
-      const [x, y] = Worldmap.NODES[l.chapter][n % 5], b = make('button');
-      b.type = 'button'; b.setAttribute('aria-label', `${l.id} ${l.name}`); b.style.left = `${(x / W) * 100}%`; b.style.top = `${(y / H) * 100}%`;
+      const b = make('button');
+      b.type = 'button'; b.setAttribute('aria-label', `${l.id} ${l.name}`);
       b.addEventListener('pointerenter', () => point(n)); b.addEventListener('focus', () => point(n));
       b.addEventListener('click', () => { b.blur(); point(n); enter(n); });
       $('journeyNodes').append(b);
@@ -90,7 +103,7 @@
     function backdrop(n) {
       const img = place(n);
       g.globalAlpha = 1; g.fillStyle = '#0e0f0a'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true;
-      if (img.complete && img.naturalWidth) { const h = (img.naturalWidth * H) / W; g.drawImage(img, 0, Math.max(0, (img.naturalHeight - h) * 0.7), img.naturalWidth, h, 0, 0, W, H); }
+      if (img.complete && img.naturalWidth) { const k = Math.min(img.naturalWidth / W, img.naturalHeight / H), w = W * k, h = H * k; g.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) * 0.7, w, h, 0, 0, W, H); }
       g.fillStyle = 'rgba(14,15,10,.42)'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = false;
     }
     // The King, as long as nobody has a picture of him: antlers and two cold eyes in the dark
@@ -114,36 +127,36 @@
     function paint() {
       if (view === 'map') {
         Worldmap.draw(g, { won: save.won, at: low ? -1 : at, time: game.still() ? 0 : clock / 60 });
-        const [x, y] = Worldmap.NODES[LEVELS[at].chapter][at % 5];
+        const [x, y] = Worldmap.spot(at);
         if (walker) figure(small, walker, x, y, 1, menu.worn[save.kind]);
       } else if (view === 'talk') {
         backdrop(scene.place);
-        const who = scene.lines[line][0];
+        const who = scene.lines[line][0], feet = H - 42; // just behind the box with the words
         [actors[1], actors[0]].forEach((a, k) => {
           if (!a) return;
-          const me = k === 1, x = me ? 72 : 242, on = me ? who === 'you' : who === a.kind;
+          const me = k === 1, x = Math.round(W / 2 + (me ? -1 : 1) * Math.min(W * 0.27, 130)), on = me ? who === 'you' : who === a.kind;
           g.globalAlpha = 1;
-          if (!me && scene.possessed) glow(x, 58, 60, '#8a5cff', 0.8 + 0.12 * Math.sin(clock * 0.06)); else if (on) glow(x, 62, 44, Skins.SKINS[a.kind] ? Skins.look(a.kind, 0).light : '#8a5cff', 0.35);
+          if (!me && scene.possessed) glow(x, feet - 30, 60, '#8a5cff', 0.8 + 0.12 * Math.sin(clock * 0.06)); else if (on) glow(x, feet - 26, 44, Skins.SKINS[a.kind] ? Skins.look(a.kind, 0).light : '#8a5cff', 0.35);
           g.globalAlpha = on || !who ? 1 : 0.55;
           if (!me) dolls[0].zoom = a.kind === 'hollow' ? 0.95 : 1.5; // the King is so tall that his head wouldn't fit
-          if (a.p) figure(dolls[k], a, x, 88, me ? 1 : -1, me ? menu.worn[a.kind] : 0, !me && scene.possessed); else shadow(x, 90);
+          if (a.p) figure(dolls[k], a, x, feet, me ? 1 : -1, me ? menu.worn[a.kind] : 0, !me && scene.possessed); else shadow(x, feet + 2);
           g.globalAlpha = 1;
         });
       } else backdrop(Campaign.chapterOf(save));
     }
 
-    function open() { at = now(); game.show(); if (!save.met) return talk('start', () => { save.met = 1; keep(); map(); }); map(); }
+    function open() { at = now(); game.show(); size(); if (!save.met) return talk('start', () => { save.met = 1; keep(); map(); }); map(); }
     const api = {
       save, open,
       // Back from a fight, to the map
-      back() { game.show(); map(); },
+      back() { game.show(); size(); map(); },
       // You won level n: saves it, and returns what the end of the fight says about it
       won(n) {
         const first = n === save.won, { Profile } = root, L = LEVELS[n], freed = Campaign.win(save, n);
         keep();
         const got = (Profile && Profile.earn && Profile.earn({ from: 'campaign', level: L.id, won: true, boss: L.boss || '' })) || {}, joined = freed.filter((id) => FIGHTERS[id]);
         if (Profile && Profile.unlock) joined.forEach((id) => Profile.unlock(id));
-        api.after = () => { at = n; game.show(); talk(`${L.id} won`, () => { at = now(); map(); }, first ? joined.map((id) => ['', `${FIGHTERS[id].name} joins you! You can play as them everywhere now.`]) : []); };
+        api.after = () => { at = n; game.show(); size(); talk(`${L.id} won`, () => { at = now(); map(); }, first ? joined.map((id) => ['', `${FIGHTERS[id].name} joins you! You can play as them everywhere now.`]) : []); };
         return [got.coins ? `${got.coins} coins` : '', got.skin ? `New skin: ${got.skin}` : ''].filter(Boolean).join('. ');
       },
       lost(n) { const { Profile } = root, got = (Profile && Profile.earn && Profile.earn({ from: 'campaign', level: LEVELS[n].id, won: false, boss: LEVELS[n].boss || '' })) || {}; return got.coins ? `${got.coins} coins for trying` : ''; },

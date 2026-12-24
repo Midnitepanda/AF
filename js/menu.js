@@ -14,7 +14,7 @@
     options: 'Change music, sounds, keys, controllers and more.',
     dev: 'Change damage, speed, jump and more, and try it right away.',
     shop: 'Buy skins with the coins you win. Q and E change the fighter, or L and R on a controller.',
-    locker: 'All your fighters and skins, and how to get the rest. Q and E change the fighter, or L and R on a controller.',
+    locker: 'All your fighters and skins. Q and E change the fighter, or L and R on a controller.',
     skins: 'Left and right change the skin. Q and E change the fighter, or L and R on a controller.',
     setup: 'Choose the rules, then start. After that you pick the fighters.',
   };
