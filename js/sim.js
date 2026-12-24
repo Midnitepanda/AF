@@ -54,7 +54,7 @@
       dash: px(6.8), dashFrames: 9,
     },
     bogwick: {
-      name: 'Bogwick', speed: 94, power: 104, reach: 5, health: 1100,
+      name: 'Bogwick', speed: 92, power: 124, reach: 5, health: 1220,
       w: 22, h: 27, run: px(2.6), groundAccel: px(0.4), airAccel: px(0.3),
       gravity: px(0.3), jump: px(7.4), airJump: px(6.2), airJumps: 1, maxFall: px(5.8),
       rollSpeed: px(4.8), rollFrames: 20, rollSafe: 11, rollRest: 11, glide: 0,

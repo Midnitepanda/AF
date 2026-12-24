@@ -127,10 +127,10 @@ test('cards: clicking a card takes it, and Stored Spell asks which spell', () =>
   Sim.step(s, [0, 0]); Sim.step(s, [1 << (Sim.PICK_BIT + 2), 0]);
   assert.deepStrictEqual([s.phase, s.round, s.cards[0], s.players[0].c_store], [0, 1, [['store', 1, 3]], 3]);
 });
-test('every card is complete, and 54 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
+test('every card is complete, and 61 of them make a pool of 7 common, 12 uncommon and 7 for each fighter', () => {
   const tiers = [0, 0, 0, 0];
   for (const c of Object.values(Cards.CARDS)) { tiers[c.tier]++; assert.ok(c.name && c.text && c.most); assert.strictEqual(c.tier > 1, !!c.kind); }
-  assert.deepStrictEqual(tiers, [7, 12, 20, 15]);
+  assert.deepStrictEqual(tiers, [7, 12, 24, 18]);
   for (const kind of KINDS) assert.strictEqual(Object.values(Cards.CARDS).filter((c) => c.kind === kind).length, 7);
 });
 
