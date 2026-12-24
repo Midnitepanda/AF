@@ -212,7 +212,7 @@
         does.textContent = s && !Profile.has(s.kind) ? 'Locked' : foe ? (foe.ready ? 'Ready!' : 'Choosing...') : !s ? '' : s.locked ? 'Ready!' : plan.solo && i !== turn() ? 'Next' : `Press ${game.answer(plan.solo ? 0 : i, 0)}`;
       });
       const waits = plan.foe && seats[0].locked, shut = seats.find((s) => !Profile.has(s.kind));
-      frames.forEach((f) => { f.name.textContent = FIGHTERS[f.kind].name + (Profile.has(f.kind) ? '' : ' (locked)'); });
+      frames.forEach((f) => { f.name.textContent = Profile.has(f.kind) ? FIGHTERS[f.kind].name : 'Locked'; });
       $('hint').textContent = shut ? `${FIGHTERS[shut.kind].name} is locked. ${Profile.LOCKED[shut.kind]} to unlock them.` : waits ? (plan.foe.ready ? 'Here we go...' : `Waiting for ${plan.foe.name}. ${game.answer(0, 1)} to choose again.`) : (plan.solo && seats[0].locked ? 'Now choose who you fight. ' : '') + 'Left and right: fighter. Up and down: skin.';
     }
 

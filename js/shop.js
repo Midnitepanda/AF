@@ -20,7 +20,7 @@
       $('shelf').append(b);
       return b;
     });
-    function turnTo(k) { kind = k; menu.save('law-shown', k); sure = -1; game.play('menu-move', 0.8); draw(); }
+    function turnTo(k) { kind = k; menu.save('law-shown', k); sure = -1; game.play('menu-move', 0.8); draw(); menu.hint(menu.HINTS[at]); }
     // What a card says at the bottom, and what the bottom bar says about it
     function state(n) {
       const s = Skins.SKINS[kind][n], name = FIGHTERS[kind].name;

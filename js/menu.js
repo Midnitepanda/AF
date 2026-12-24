@@ -189,7 +189,7 @@
 
     let owed = 0, last = 0, time = 0;
     return {
-      show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; }, tell,
+      HINTS, show, worn, wear, cleanName, save, load, hint(text) { $('hint').textContent = text; }, tell,
       press(what) { if (DOES[what]) DOES[what](); },
       get where() { return where; },
       get name() { return cleanName(field.value); },

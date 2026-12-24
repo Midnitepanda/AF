@@ -147,13 +147,13 @@
     const list = [], { shape, colors } = fx, frac = (v) => v - Math.floor(v);
     for (let k = 0; k < 12; k++) {
       const u = frac(t * 0.012 + k * 0.383), lap = Math.floor(t * 0.012 + k * 0.383), side = frac(Math.sin((k + lap * 7) * 12.99) * 43758.5) * 2 - 1, color = colors[k % 3], x = side * 21, up = -u * 58;
-      if (shape === 'flame') { const r = Math.round(4 * (1 - u)); list.push([side * 15 * (1 - u * 0.5) + Math.sin(t * 0.12 + k) * 2, up * 0.85, r + 1, r + 3, color, 1 - u]); }
+      if (shape === 'flame') { const r = Math.round(5 * (1 - u)), out = (side < 0 ? -1 : 1) * (14 + Math.abs(side) * 14); list.push([out * (1 - u * 0.35) + Math.sin(t * 0.12 + k) * 2, up * 1.05, r + 1, r + 3, color, 1 - u * u]); }
       else if (shape === 'ember') list.push([x + Math.sin(t * 0.05 + k * 2) * 4, up, 1 + (k % 2), 1 + (k % 2), color, 1 - u * u]);
       else if (shape === 'bubble') { const r = 2 + (k % 3), a = 1 - u * u, bx = x * 0.9 + Math.sin(t * 0.06 + k) * 2, by = up * 0.8; list.push([bx, by - r, r, 1, color, a], [bx, by + r, r, 1, color, a], [bx - r, by, 1, r, color, a], [bx + r, by, 1, r, color, a]); }
       else if (shape === 'glint' || shape === 'star') { const a = Math.sin(u * Math.PI), y = shape === 'star' ? -4 - frac(k * 0.618 + lap * 0.31) * 56 : up, r = Math.round(a * (k % 3 ? 2 : 4)); list.push([x, y, r * 2 + 1, 1, color, a], [x, y, 1, r * 2 + 1, color, a]); }
       else if (shape === 'wisp') { const q = t * 0.03 + k * 0.52, far = 23 + Math.sin(t * 0.02 + k) * 3; list.push([Math.cos(q) * far, -26 + Math.sin(q) * 9 + Math.sin(t * 0.015 + k * 2) * 16, 2 + (k % 2), 2 + (k % 2), color, 0.45 + 0.4 * Math.sin(q)]); }
       else if (shape === 'smoke') { const r = 3 + Math.round(u * 4); list.push([side * 16 + Math.sin(t * 0.03 + k) * 4, up * 0.7, r, r, color, 0.55 * (1 - u)]); }
-      else if (shape === 'bolt' && k < 4 && u < 0.16) { let px = x, py = -8 - k * 13; for (let j = 0; j < 9; j++) { const go = frac(Math.sin((k * 9 + lap * 5 + j) * 7.7) * 9437) > 0.5 ? 1 : -1; list.push([px, py, 2, 2, color, 1]); px += go * 2; py += 2; } }
+      else if (shape === 'bolt' && k < 8 && u < 0.2) { let px = side * 27, py = -4 - k * 6; for (let j = 0; j < 9; j++) { const go = frac(Math.sin((k * 9 + lap * 5 + j) * 7.7) * 9437) > 0.5 ? 1 : -1; list.push([px, py, 2, 2, color, 1]); px += go * 2; py += 2; } }
     }
     return list;
   }
