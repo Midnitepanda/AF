@@ -212,7 +212,7 @@
   // ---- Pausing. The fight itself knows who paused (js/sim.js), and this shows the menu for it. ----
   let stopped = 0, pausedAt = 0, leftAt = -1000; // leftAt: when the browser left full screen by itself
   function pressPause(i = 0) {
-    if (watching()) { peek = !peek && !state.paused; return; }
+    if (watching() || peek || (fight && stuck >= 40)) { peek = !peek && !state.paused; return; } // while your friend is silent the fight can't pause, but you can still leave
     clicks[i] |= Sim.PAUSE; pausedAt = performance.now(); if (!fight) state.pausing[i] = 0;
   }
   function pauses() {
@@ -223,7 +223,7 @@
     stopped = who; held.clear();
     if (!who) { pause.hide(); if (playing) battle(true); return; }
     const mine = !fight || peek || who - 1 === fight.me;
-    pause.show(peek ? 'The fight goes on' : fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
+    pause.show(peek ? (watching() ? 'The fight goes on' : 'Waiting for your friend') : fight ? (mine ? 'You paused' : `${worn[1][who - 1] || 'Your friend'} paused`) : practice() ? '' : `Player ${who} paused`, mine);
   }
   // ---- Controllers ----
   // Which player a controller belongs to, or -1. Alone or online, every controller is yours.
@@ -287,6 +287,7 @@
     const bits = { up: IN.JUMP, down: IN.DOWN, left: IN.LEFT, right: IN.RIGHT, yes: IN.LIGHT };
     for (const what of p.menu) {
       const way = ['up', 'down', 'left', 'right'].includes(what);
+      if (menu.where && menu.where !== 'home' && !cursor.at) { cursor.open($('home')); if (way || what === 'yes') continue; } // a link or the mouse opened this screen: first show where you are
       if (menu.where === 'home') menu.press(what === 'start' ? 'yes' : what);
       else if (menu.where) {
         const go = $({ setup: 'go', online: 'ready' }[menu.where] || 'toHome');
@@ -368,6 +369,7 @@
     view.react(events, state);
     if (moved && !state.paused && !state.back) view.tick(state);
     stuck = moved ? 0 : stuck + 1;
+    if (moved && peek && !watching()) peek = false; // your friend is back
     $('wait').hidden = stuck < 40;
     if (fight.sure.phase !== 3) return;
     state = prev = fight.sure;
@@ -533,10 +535,11 @@
     new ResizeObserver(() => { fit = true; }).observe($('stage'));
     if (fight) { view.you = fight.me; view.wear(...worn); }
     function frame(now) {
+      requestAnimationFrame(frame); // first, so one mistake below can't freeze the game
       owed = Math.min(owed + now - last, 100); last = now;
       control(now);
       if (fit) { fit = false; view.size($('stage').clientWidth, $('stage').clientHeight); }
-      if (menu.where) { menu.frame(now); if (!fight) { owed = 0; requestAnimationFrame(frame); return; } }
+      if (menu.where) { menu.frame(now); if (!fight) { owed = 0; return; } }
       const fast = mode === 'dev' ? dev.pace : 1; // 0: paused
       if (!fast) owed = dev.take() || state.paused || clicks[0] ? STEP : 0; // pausing still works then
       const pace = STEP * (fight ? fight.pace() : 1) / (fast || 1);
@@ -553,7 +556,6 @@
       }
       pauses(); dealt();
       view.draw(prev, state, playing && !stuck && !state.paused ? owed / pace : 1);
-      requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
   }).catch(() => { $('hint').textContent = 'The pictures did not load. Refresh to try again.'; });
