@@ -11,6 +11,7 @@
   'use strict';
   const Rigs = typeof module !== 'undefined' ? require('./rigs.js') : root.Rigs, Skins = typeof module !== 'undefined' ? require('./skins.js') : root.Skins;
 
+  if (typeof module !== 'undefined') require('./boss.js'); // the bosses' colors
   const W = 260, H = 190, OX = 130, OY = 126; // the little picture, and where the feet are in it
   // plant: 1 when Narendra's feet hold on to the ground as he walks. aim: 1 when he turns to point the ballista.
   // disc: the rune platform under Evenfall. held, grip and mouth: whether Mr. Wiggles has his shield, and the sword in his paw or his teeth.

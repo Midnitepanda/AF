@@ -154,12 +154,12 @@
         if (r < 1) rush(x, mid, r, home); drawn.push(() => bloom(x, y, r, home));
         if (f < FREE) { const q = 1 - part(f, BREAK + 60, FREE); drawn.push(() => { glow(x, mid, 20 + 6 * Math.sin(f * 0.2), home[0], 0.35 * q); glow(x, mid, 11, '#ffffff', 0.8 * q); }); }
       }
-      cue(BREAK + 30, () => { play('calm', 1); say(x, mid - 50, 'The magic goes home', home[0], 60); });
+      cue(BREAK + 30, () => { play('calm', 1); say(clamp(x, 110, 454), mid - 50, 'The magic goes home', home[0], 60); });
       // 4. Who was inside
       if (f >= FREE) {
         const t = f - FREE;
         if (!king) { l.hidden = 0; l.kind = b.soul; l.health = l.maxHealth; l.show = t > 70 ? 'win' : undefined; l.vx = 0; l.vy = 0; if (t < 66) arrive(l, t, (n, does) => cue(FREE + n, does), -d, x, y, Skins.look(b.soul, 0)); } else {
-          const walk = Math.max(0, t - 130); drawn.push(() => { glow(x - d * walk * 0.9, y - 16, 26, '#fff0c8', 0.18); deer(x - d * walk * 0.9, y, -d, walk, t > 50); });
+          const walk = Math.max(0, t - 130), way = x < 282 ? 1 : -1; drawn.push(() => { glow(x + way * walk * 0.7, y - 16, 26, '#fff0c8', 0.18); deer(x + way * walk * 0.7, y, way, walk, t > 50); });
         }
         cue(FREE + 2, () => { ring(x, y, 6, 90, 24, '#ffffff', 0.3, 4); flash(x, y - 20, 150, home[0], 20); });
       }
